@@ -31,7 +31,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
   // The next level as the game shows it: 10d 12h at 65.3%, waiting on Academy 29.
   assert.equal(await page.locator('#research-a3092 .research-next').textContent(), 'Level 6 · 10d 12h · needs Academy 29');
   assert.equal(await page.locator('#research-a3092').getAttribute('data-state'), 'blocked');
-  assert.deepEqual(await page.locator('#research-a3092 .research-cost li b').allTextContents(), ['3.6M', '3.6M', '730K', '180K', '100K']);
+  assert.deepEqual(await page.locator('#research-a3092 .research-cost li b').allTextContents(), await page.evaluate(() => [3600000, 3600000, 730000, 180000, 100000].map(n => BH.compact(n))));
   await page.evaluate(() => PlayerLedger.shared().setBuilding('academy', '29'));
   await page.waitForFunction(() => document.querySelector('#research-a3092').dataset.state === 'open');
   await page.locator('#research-a3092 select').selectOption('6');
