@@ -77,6 +77,31 @@ self: research
           </table>
           <p class="note" x-text="bonusesEmpty"></p>
         </details>
+        <section class="rs-spend" id="spend" aria-labelledby="rs-spend-title">
+          <h3 id="rs-spend-title" data-i18n="research.spend.title">Spend your speedups</h3>
+          <p class="note" data-i18n="research.spend.lede">Your research speedups, and any general ones you add, on the research that buys the most combat a minute, with your resources, gold, Truegold Dust and chests.</p>
+          <div class="rs-spend-inputs">
+            <label><span class="sheet-label" data-i18n="research.spend.general">General speedups to add (days)</span><input type="number" min="0" step="0.5" inputmode="decimal" placeholder="0" data-field="general" :value="generalDays" :max="Math.floor(generalHeld / 144) / 10" @change="setGeneral($event.target)"><small x-text="say('spend.held', 'of {days} held', { days: duration(generalHeld * 60) })"></small></label>
+            <label><span class="sheet-label" data-i18n="gov.priority">Priority</span><select data-field="profile" :value="priority" @change="profile = $event.target.value">{% include priority-options.html %}</select></label>
+          </div>
+          <p class="rs-spend-line" x-text="spend.line"></p>
+          <ul class="rs-spend-gains"><template x-for="g in spend.gains" :key="g.stat"><li><b x-text="g.text"></b> <span lang="en" x-text="g.stat"></span></li></template></ul>
+          <ol class="rs-spend-steps"><template x-for="s in spend.steps" :key="s.key + s.levels"><li>
+            <img :src="s.icon" alt="" width="40" height="40" loading="lazy">
+            <span class="rs-spend-name"><b lang="en" x-text="s.name"></b> <span x-text="s.levels"></span></span>
+            <span class="rs-spend-meta"><span x-text="s.gives" lang="en"></span> · <span x-text="s.time"></span></span>
+          </li></template></ol>
+          <p class="note" x-text="spend.more"></p>
+          <div class="sheet-strip rs-bill" :hidden="!spend.cost.length"><template x-for="cost in spend.cost" :key="cost.r"><div :title="cost.title"><img :src="cost.art" alt="" width="40" height="40" loading="lazy"><strong x-text="cost.amount"></strong><small x-text="cost.name"></small><small :class="cost.short === 'true' ? 'sheet-short' : 'sheet-left'" x-text="cost.have"></small></div></template></div>
+          <p class="note" x-text="spend.opened"></p>
+          <div class="rs-spend-kvk">
+            <p class="sheet-label" data-i18n="research.spend.kvkTitle">KvK points</p>
+            <p x-text="spend.kvk"></p>
+            <p x-text="spend.troops"></p>
+            <p class="rs-spend-forgone" x-text="spend.forgone"></p>
+          </div>
+          <template x-for="n in spend.notes" :key="n"><p class="note" x-text="n"></p></template>
+        </section>
         <output class="seal" role="status" :data-state="seal" x-text="sealText"></output>
       </div>
     </div>

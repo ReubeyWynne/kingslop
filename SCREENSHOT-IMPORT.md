@@ -43,12 +43,13 @@ Choose or drop a `.pcap` or `.pcapng` of your own game session, up to 256 MiB. I
 
 | Captured data | What the inbox proposes |
 | --- | --- |
-| Backpack | Recognised item counts, including hero shards and widgets, Master emblems and manuscripts, and speedup minutes from known denominations. It does not infer missing holdings or combine wallet resources with packaged items. |
+| Backpack | Recognised item counts, including hero shards and widgets, Master emblems and manuscripts, and speedup minutes from known denominations. Resource packs add up per resource and resource chests count by kind. It does not infer missing holdings or combine wallet resources with packaged items. |
 | Hero gear | Observed enhancement and mastery by equipped hero, with quality where the item and level identify it. A shared mythic/red item ID at enhancement 100 does not identify the quality. Choose the hero when several sets match the same troop type. |
 | Governor gear and charms | Grades, stars and charm levels in recognised slots, mapped from the mined gear and gem IDs. |
 | Heroes | Owned catalogue heroes, base level, star tier, widget level and observed Expedition skill levels. Training level does not replace base level. |
 | Masters | Affinity, Relationship Advancement, the four configured skill levels and the Special Research level where observed. The talent is not one of the four skills. |
 | Research | Completed Academy and War Academy levels. The capture does not set a queued research level or research speed. |
+| Resources | The city's bread, wood, stone, iron and gold from the login's resource snapshot, with the secured bread, wood, stone and iron added to each. Packs and resource chests in the backpack are proposed separately (`pack-bread`, `chest-custom-1` …). |
 
 The lazily loaded `js/capture-import-worker.mjs` streams the file into the [portable reader](packages/kingshot/README.md). It returns only mapped account snapshots and warnings. Unrelated traffic and credentials never leave the reader. The inbox does not upload the file or put it in IndexedDB. Leaving the page clears unsaved capture reviews.
 

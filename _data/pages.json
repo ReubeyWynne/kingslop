@@ -1206,7 +1206,13 @@
       "../js/page-deck.js",
       "../js/page-chrome.js",
       "../js/common.js",
+      "../js/event-data.js",
+      "../js/building-data.js",
+      "../js/troop-data.js",
+      "../js/hero-gear-engine.mjs",
+      "../js/troop-spend.mjs",
       "../js/research-plan.mjs",
+      "../js/research-spend.mjs",
       "../js/pages/research.mjs"
     ],
     "footMainKey": "research.kicker",

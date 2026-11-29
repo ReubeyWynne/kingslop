@@ -27,12 +27,15 @@ function propose(rows, kind, id, value, at, label, labelKey, icon) {
   rows.push({ kind, id, value, at, label, ...(labelKey && { labelKey }), ...(icon && { icon }) });
 }
 
-function addInventory(rows, section) {
+// The city's resources: bread, wood, stone and iron with their secured parts added, and gold.
+const WALLET = { bread: ['Bread', 'town.res.bread'], wood: ['Wood', 'town.res.wood'], stone: ['Stone', 'town.res.stone'], iron: ['Iron', 'town.res.iron'], gold: ['Gold', 'research.gold'] };
+
+function addInventory(rows, section, table = data.items, labels = data.inventory) {
   const balances = new Map();
   const seen = new Set();
   for (const item of section.rows) {
-    if (!Number.isSafeInteger(item?.id) || !Object.hasOwn(data.items, item.id)) continue;
-    const [id, factor = 1] = data.items[item.id];
+    if (!Number.isSafeInteger(item?.id) || !Object.hasOwn(table, item.id)) continue;
+    const [id, factor = 1] = table[item.id];
     const previous = balances.get(id);
     if (previous === null) continue;
     // A malformed or repeated denomination cannot be used to confirm a total.
@@ -42,7 +45,7 @@ function addInventory(rows, section) {
   }
   const at = time(section.at);
   for (const [id, amount] of balances) {
-    if (amount !== null) propose(rows, 'inventory', id, amount, at, ...data.inventory[id]);
+    if (amount !== null) propose(rows, 'inventory', id, amount, at, ...labels[id]);
   }
 }
 
@@ -199,6 +202,7 @@ function addResearch(rows, section, prefix) {
 export function projectCapture(account) {
   const rows = [];
   const backpack = snapshot(account, 'backpack');
+  const resources = snapshot(account, 'resources');
   const heroes = snapshot(account, 'heroes');
   const masters = snapshot(account, 'masters');
   const heroGear = snapshot(account, 'heroGear');
@@ -206,6 +210,7 @@ export function projectCapture(account) {
   const academy = snapshot(account, 'academy');
   const warAcademy = snapshot(account, 'warAcademy');
   if (backpack) addInventory(rows, backpack);
+  if (resources) addInventory(rows, resources, data.wallet, WALLET);
   if (heroes) addRoster(rows, heroes, 'heroes', data.heroes, heroPatch);
   if (masters) addRoster(rows, masters, 'masters', data.masters, masterPatch);
   if (governor) addGovernor(rows, governor);

@@ -2,7 +2,7 @@
 layout: page
 self: town
 ---
-{% assign rules = site.data.event_rules %}{% assign gov = site.data.governor %}{% assign troops = "inf,cav,arc" | split: "," %}{% assign slots = "helm,gloves,chest,boots" | split: "," %}{% assign speedups = "general,construction,research,training,learning,healing" | split: "," %}{% assign resources = "bread,wood,stone,iron" | split: "," %}{% assign buildings = site.data.buildings.buildings %}{% assign camps = site.data.troops.types %}
+{% assign rules = site.data.event_rules %}{% assign gov = site.data.governor %}{% assign troops = "inf,cav,arc" | split: "," %}{% assign slots = "helm,gloves,chest,boots" | split: "," %}{% assign speedups = "general,construction,research,training,learning,healing" | split: "," %}{% assign resources = "bread,wood,stone,iron,gold" | split: "," %}{% assign raw = "bread,wood,stone,iron" | split: "," %}{% assign buildings = site.data.buildings.buildings %}{% assign camps = site.data.troops.types %}
 <main class="town-main" x-data="townCentre" @tabs:select="select($event.detail)">
   <section class="section hero town-hero" id="top">
     <h1 data-i18n="town.title">Town Centre</h1>
@@ -56,13 +56,33 @@ self: town
     <div class="town-shelf" id="town-resources" role="tabpanel" data-shelf="resources" hidden :hidden="shelf !== 'resources'">
       <div class="town-bag">
       {% for id in resources %}
-        <button type="button" class="town-tile" data-count="{{ id }}" :data-state="count('{{ id }}').state" @click="edit('count', '{{ id }}', 'town.res.{{ id }}'); $refs.edit.showModal()">
+        <button type="button" class="town-tile" data-count="{{ id }}" :data-state="count('{{ id }}').state" @click="edit('count', '{{ id }}', '{% if id == 'gold' %}research.gold{% else %}town.res.{{ id }}{% endif %}'); $refs.edit.showModal()">
           <span class="town-tile-art"><img src="../img/items/{{ id }}.webp" width="56" height="56" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="count('{{ id }}').tally" :title="count('{{ id }}').title" x-text="count('{{ id }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="town.res.{{ id }}">{{ id | capitalize }}</span>
+          <span class="town-tile-name" data-i18n="{% if id == 'gold' %}research.gold{% else %}town.res.{{ id }}{% endif %}">{{ id | capitalize }}</span>
+        </button>
+      {% endfor %}
+      </div>
+      <h3 class="town-subhead" data-i18n="town.packs">In packs</h3>
+      <div class="town-bag">
+      {% for id in raw %}
+        <button type="button" class="town-tile" data-count="pack-{{ id }}" :data-state="count('pack-{{ id }}').state" @click="edit('count', 'pack-{{ id }}', 'town.pack.{{ id }}'); $refs.edit.showModal()">
+          <span class="town-tile-art town-pack-art"><img src="../img/items/{{ id }}.webp" width="56" height="56" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="count('pack-{{ id }}').tally" :title="count('pack-{{ id }}').title" x-text="count('pack-{{ id }}').text">?</output></span>
+          <span class="town-tile-name" data-i18n="town.pack.{{ id }}">{{ id | capitalize }} in packs</span>
+        </button>
+      {% endfor %}
+      </div>
+      <h3 class="town-subhead" data-i18n="town.chests">Resource chests</h3>
+      <div class="town-bag">
+      {% assign chests = "supply-1k:1K,supply-10k:10K,supply-100k:100K,custom-1:Lv.1,custom-2:Lv.2,custom-3:Lv.3" | split: "," %}
+      {% for chest in chests %}{% assign c = chest | split: ":" %}{% assign key = c[0] | remove: "-" %}
+        <button type="button" class="town-tile" data-count="chest-{{ c[0] }}" :data-state="count('chest-{{ c[0] }}').state" @click="edit('count', 'chest-{{ c[0] }}', 'town.chest.{{ key }}'); $refs.edit.showModal()">
+          <span class="town-tile-art town-chest-art" data-chest="{{ c[0] | split: '-' | first }}"><span class="town-chest-grid" aria-hidden="true">{% for id in raw %}<img src="../img/items/{{ id }}.webp" width="28" height="28" alt="" loading="lazy">{% endfor %}</span><b class="town-chest-tier">{{ c[1] }}</b><output class="town-tile-count inkwell" data-amount :data-tally="count('chest-{{ c[0] }}').tally" :title="count('chest-{{ c[0] }}').title" x-text="count('chest-{{ c[0] }}').text">?</output></span>
+          <span class="town-tile-name" data-i18n="town.chest.{{ key }}">{{ c[1] }} chest</span>
         </button>
       {% endfor %}
       </div>
       <p class="town-gloss" data-i18n="town.resNote">Gathering earns event points. What you hold doesn't.</p>
+      <p class="town-gloss" data-i18n="town.chestNote">Supply chests give a random resource; custom chests give the one you choose (Lv.1: 10K bread or wood, 2K stone or 500 iron; ten times that a level). Secured packs and chests count with the rest.</p>
     </div>
 
     <div class="town-shelf" id="town-buildings" role="tabpanel" data-shelf="buildings" hidden :hidden="shelf !== 'buildings'">

@@ -109,6 +109,17 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.locator('#research-bonuses > summary').click();
   assert(await page.locator('.rs-bonuses tbody tr').count() > 3);
   await page.locator('#planner').screenshot({ path: path.join(output, 'answer-390.png') });
+  // The spend guide: research speedups, plus general ones added, bought as research; the KvK line against troops.
+  assert.equal(await page.locator('#spend .rs-spend-line').textContent(), 'No speedups to plan with.');
+  await page.evaluate(() => { const s = PlayerLedger.shared(); s.setBalance('speedup-research', 3 * 1440); s.setBalance('speedup-general', 20 * 1440); s.setTraining('speed', 100); for (const c of ['inf', 'cav', 'arc']) s.setTraining(c, 10); });
+  await page.waitForFunction(() => document.querySelectorAll('#spend .rs-spend-steps li').length > 0);
+  assert.match(await page.locator('#spend .rs-spend-line').textContent(), / of 3d of speedups buy \d+ research steps\.$/);
+  await page.locator('[data-field="general"]').fill('5'); await page.locator('[data-field="general"]').press('Tab');
+  await page.waitForFunction(() => / of 8d of speedups/.test(document.querySelector('#spend .rs-spend-line').textContent));
+  assert.match(await page.locator('#spend .rs-spend-kvk').textContent(), /scores [\d,]+ points[\s\S]*T10 troops on day 4[\s\S]*give up [\d,]+ KvK points/);
+  await page.locator('[data-field="profile"]').selectOption('equal');
+  assert(await page.locator('#spend .rs-spend-gains li').count() > 0);
+  await page.locator('#spend').screenshot({ path: path.join(output, 'spend-390.png') });
   // Every language at every width: nothing overflows, on either half or the sheet.
   const langs = fs.readdirSync('i18n').filter(f => f.endsWith('.js')).map(f => f.slice(0, -3));
   for (const lang of langs) {
@@ -118,7 +129,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
       await page.setViewportSize({ width, height: 900 });
       for (const half of width <= 780 ? ['rs-mine-tab', 'rs-answer-tab'] : [null]) {
         if (half) await page.locator('#' + half).click();
-        const failures = await page.evaluate(() => [...document.querySelectorAll('.rs-console,.rs-trees,.rs-tree-row,.rs-row,.rs-fold,.rs-cell,.sheet-answer,.rs-bill,.topbar')].filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.tagName));
+        const failures = await page.evaluate(() => [...document.querySelectorAll('.rs-console,.rs-trees,.rs-tree-row,.rs-row,.rs-fold,.rs-cell,.rs-spend,.rs-spend-steps li,.sheet-answer,.rs-bill,.topbar')].filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.tagName));
         assert.deepEqual(failures, [], lang + ' at ' + width + (half ? ' ' + half : ''));
       }
     }

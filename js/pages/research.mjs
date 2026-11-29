@@ -9,6 +9,8 @@
    Town Centre. The sums are js/research-plan.mjs. */
 import { Alpine, words } from '../alpine.mjs';
 import R from '../research-plan.mjs';
+import Spend from '../research-spend.mjs';
+import Gear from '../hero-gear-engine.mjs';
 
 const NAMES = { bread: 'priority.item.bread', wood: 'priority.item.wood', stone: 'priority.item.stone', iron: 'priority.item.iron', gold: 'research.gold', 'truegold-dust': 'ks.available.item.truegold-dust', 'tempered-truegold': 'priority.item.tempered-truegold' };
 const EN = { bread: 'Bread', wood: 'Wood', stone: 'Stone', iron: 'Iron', gold: 'Gold', 'truegold-dust': 'Truegold Dust', 'tempered-truegold': 'Tempered Truegold' };
@@ -16,6 +18,8 @@ const TREE_EN = { growth: 'Growth', economy: 'Economy', battle: 'Battle', branch
 // The page's tabs: the Academy's three trees, and the War Academy's three troop branches side by side, then its advanced tree.
 const VIEWS = { growth: ['growth'], economy: ['economy'], battle: ['battle'], branches: ['infantry', 'cavalry', 'archer'], advanced: ['advanced'] };
 const EMPTY = { levels: {}, speed: null, buildings: {} };
+// The last spend plan, by what it was worked out from: the getter is read many times a render.
+let planned = { key: null, value: null };
 function read() {
   const snapshot = Alpine.store('ledger').snapshot;
   if (!snapshot) return EMPTY;
@@ -151,6 +155,64 @@ Alpine.data('researchPage', () => ({
   },
   get bonuses() {
     return R.stats(this.mine.levels).filter(row => row.value).map(row => ({ stat: row.stat, now: '+' + this.figure(row.value, row.percent), top: '+' + this.figure(row.top, row.percent) }));
+  },
+  /* ── The spend guide ───────────────────────────────────────────────────
+     Your research speedups, and the general ones you choose to add, spent on the research that
+     buys the most combat per minute (js/research-spend.mjs), with the KvK points it scores and
+     what the same general minutes would score as troops. */
+  general: 0, profile: null,
+  get priority() {
+    if (this.profile) return this.profile;
+    const snapshot = Alpine.store('ledger').snapshot, prefs = snapshot && snapshot.preferences && snapshot.preferences.heroGear;
+    return prefs && (prefs.profile === 'custom' || Gear.PROFILES[prefs.profile]) ? prefs.profile : 'bear';
+  },
+  get weights() {
+    const snapshot = Alpine.store('ledger').snapshot, prefs = snapshot && snapshot.preferences && snapshot.preferences.heroGear;
+    if (this.priority === 'custom') return prefs && prefs.weights ? prefs.weights : Gear.PROFILES.bear;
+    return Gear.PROFILES[this.priority];
+  },
+  get have() {
+    const snapshot = Alpine.store('ledger').snapshot, out = {};
+    if (!snapshot) return out;
+    Object.keys(snapshot.inventory || {}).forEach(id => { out[id] = globalThis.PlayerLedger.confirmed(snapshot, id); });
+    return out;
+  },
+  get generalHeld() { return this.have['speedup-general'] || 0; },
+  setGeneral(input) { const days = Number(String(input.value).replace(',', '.')); this.general = Number.isFinite(days) && days > 0 ? Math.min(Math.round(days * 1440), this.generalHeld) : 0; },
+  get generalDays() { return this.general ? Math.round(this.general / 144) / 10 : ''; },
+  get spend() {
+    const key = [Alpine.store('ledger').v, this.general, this.priority, globalThis.I18N && globalThis.I18N.locale].join('|');
+    if (planned.key !== key) planned = { key, value: this.workSpend() };
+    return planned.value;
+  },
+  workSpend() {
+    const snapshot = Alpine.store('ledger').snapshot, mine = this.mine, have = this.have;
+    const researchMinutes = have['speedup-research'], minutes = (researchMinutes || 0) + this.general;
+    const result = Spend.plan({ levels: mine.levels, buildings: mine.buildings, speed: mine.speed, minutes, have, overview: snapshot && snapshot.combat && snapshot.combat.overview, weights: this.weights });
+    const kvk = Spend.kvk(result, this.general, snapshot);
+    const minutesText = m => this.duration(m * 60);
+    const steps = result.steps.map(s => {
+      const tech = R.find(s.key), chips = [];
+      R.RESOURCES.forEach((r, i) => { if (s.cost[i]) chips.push({ r, art: '../img/items/' + r + '.webp', amount: this.amount(s.cost[i]), title: this.fmt(s.cost[i]) + ' ' + this.item(r) }); });
+      return { key: s.key, name: tech.name, icon: '../img/research/' + tech.icon + '.webp', levels: this.fmt(s.from) + ' → ' + this.fmt(s.to),
+        gives: this.value(tech, R.valueAt(tech, s.to) - R.valueAt(tech, s.from)) + ' ' + tech.stat, time: this.duration(s.seconds), chips };
+    });
+    const gains = Object.keys(result.gains).map(stat => ({ stat, text: '+' + this.figure(result.gains[stat].value, result.gains[stat].percent) }));
+    const notes = [];
+    if (researchMinutes === null || researchMinutes === undefined) notes.push(this.say('spend.noSpeedups', 'Record your research speedups on the Town Centre to plan with them.'));
+    if (!result.overviewKnown) notes.push(this.say('spend.noOverview', 'Without your Bonus Overview every stat counts from 0%, so the plan ranks stats by the priority alone. Read it in from the Bonus Overview screen for the real trade-offs.'));
+    if (result.unknown.length) notes.push(this.say('spend.unknown', 'Not recorded, so not limiting the plan: {items}.', { items: result.unknown.map(r => this.item(r)).join(', ') }));
+    if (result.unread.length && result.unread.length === R.TECHS.length) notes.push(this.say('spend.noLevels', 'No research levels recorded: the plan starts every research from 0.'));
+    const opened = [1, 2, 3].filter(lv => result.opened[lv]).map(lv => this.say('spend.chest', 'Lv.{lv} custom chests: {n}', { lv, n: this.fmt(result.opened[lv]) }));
+    return {
+      steps: steps.slice(0, 15), more: steps.length > 15 ? this.say('spend.more', 'and {n} more steps', { n: this.fmt(steps.length - 15) }) : '', gains, opened: opened.join(' · '), notes,
+      line: !minutes ? this.say('spend.none', 'No speedups to plan with.') : this.say('spend.line', '{used} of {budget} of speedups buy {n} research steps.', { used: minutesText(result.minutes), budget: minutesText(minutes), n: this.fmt(result.steps.length) }),
+      cost: this.costs({ cost: result.cost }, true),
+      kvk: this.say('spend.kvk', 'On KvK prep days 1 and 5 this research scores {points} points ({rate} a minute, {dust} a Truegold Dust).', { points: this.fmt(Math.round(kvk.research)), rate: this.fmt(kvk.minuteRate), dust: this.fmt(kvk.dustRate) }),
+      troops: kvk.troopRate === null ? this.say('spend.troopsUnknown', 'Record your training speed and camp tiers on the Town Centre to compare with troops.')
+        : this.say('spend.troops', 'A general minute trains T{tier} troops on day 4 for {rate} points at {speed}% training speed, against {minute} on research.', { tier: kvk.troopTier, rate: this.fmt(Math.round(kvk.troopRate * 10) / 10), speed: this.fmt(kvk.trainingSpeed), minute: this.fmt(kvk.minuteRate) }),
+      forgone: kvk.forgone ? this.say('spend.forgone', 'The {days} of general speedups you added give up {points} KvK points against troops, for stats that last.', { days: minutesText(this.general), points: this.fmt(Math.round(kvk.forgone)) }) : ''
+    };
   },
   get bonusesEmpty() { return this.bonuses.length ? '' : this.say('bonusesEmpty', 'Enter your research levels to see what they give.'); },
 
