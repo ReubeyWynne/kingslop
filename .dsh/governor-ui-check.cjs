@@ -81,12 +81,27 @@ withBrowser({ root }, async ({ browser, origin }) => {
     assert.equal(await target('weightsFold').evaluate(node => node.open), true, 'choosing Custom opens the weights, as on Hero gear');
     assert.deepEqual(await weights(), ['inf 1.5', 'cav 0', 'arc 4.2'], 'custom weights are kept');
     await page.click('[role="tab"][data-value="reach"]');
-    await target('reachTroop').selectOption('arc');
-    await target('gearTarget').selectOption('4');
+    // Cost to reach spends up to twice the bag by the priority; each piece and charm has a goal ink-well, the planner's pick in ghost ink.
     assert.equal(await target('billTitle').textContent(), 'Needs');
-    assert.match(await row('arc-1').locator('.gov-row-gear').textContent(), /→ Blue 0★ 1★|→ Blue 1★/);
-    assert.equal(await row('inf-1').getAttribute('data-moved'), 'false');
+    assert.ok(await target('profile').isVisible(), 'the priority orders Cost to reach too');
+    const goal = id => page.locator('.gov-row[data-item="' + id + '"] select.gov-goal[data-kind="gear"]');
+    assert.equal(await goal('arc-1').getAttribute('data-ghost'), '');
+    assert.equal(await goal('arc-1').inputValue(), '');
+    assert.equal(await page.locator('.gov-row[data-item="arc-2"] select.gov-goal').count(), 0, 'an unset piece has no goal');
     assert.equal(await page.locator('.gov-row-gear[data-tally="unknown"]').count(), 1);
+    // Twice 20,000 satin and 200 threads, with no vision: the ring goes as far as Blue 1★.
+    assert.match(await goal('arc-1').locator('option:checked').textContent(), /Blue 1★/);
+    assert.match(await row('arc-1').locator('.gov-pct').textContent(), /^\+[\d.]+%$/);
+    // A goal holds its piece there, writes the link and is priced in Needs; clearing it gives the choice back.
+    await goal('inf-1').selectOption('3');
+    assert.equal(await goal('inf-1').getAttribute('data-ghost'), null);
+    assert.match(await row('inf-1').locator('.gov-row-gear').textContent(), /→ Blue 0★/);
+    await page.waitForFunction(() => /^...[.]{3}/.test(window.PlayerLedger.shared().snapshot().preferences.governor.goals || ''));
+    await goal('inf-1').selectOption('');
+    await page.waitForFunction(() => !(window.PlayerLedger.shared().snapshot().preferences.governor || {}).goals);
+    await page.locator('#governor-gain > summary').click();
+    assert.match(await page.locator('#governor-gain .motif-names').textContent(), /attack and defence \+[\d.]+%/);
+    await page.locator('#governor-gain > summary').click();
     await page.click('[role="tab"][data-value="spend"]');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, 'no sideways scroll at ' + width);
     await page.screenshot({ path: path.join(output, width + '.png'), fullPage: true });
@@ -242,5 +257,5 @@ withBrowser({ root }, async ({ browser, origin }) => {
   assert.equal(await page.locator('a.event-card[href="governor-gear/"]').count(), 1);
   assert.deepEqual(errors, []);
   await context.close();
-  console.log('Governor gear UI: the shared profile and its editor, set all, the answer under Bear first and custom weights and by target, no inner scroll, saving as you go, the share link, start blank, load mine, save as mine from a link, reading a dropped screenshot, gear and charms applied apart, RTL and widths pass.');
+  console.log('Governor gear UI: the shared profile and its editor, set all, the answer under Bear first and custom weights and cost to reach with goals per piece, no inner scroll, saving as you go, the share link, start blank, load mine, save as mine from a link, reading a dropped screenshot, gear and charms applied apart, RTL and widths pass.');
 }).catch(error => { console.error(error); process.exitCode = 1; });

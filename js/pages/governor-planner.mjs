@@ -6,8 +6,9 @@
    whether it is counted, and a screenshot read by the import dock lands on the sheet.
 
    govPlanner, the answer: where each piece ends up and one bill, never a queue of single
-   steps. "With what I have" spends the bag by the chosen troop profile, "cost to reach" prices
-   a target for every piece or one troop. */
+   steps. "With what I have" spends the bag by the chosen troop profile; "cost to reach" prices
+   up to twice the bag by the same troop profile, with each piece or charm the player has set
+   a goal for held to it. */
 import { Alpine, words } from '../alpine.mjs';
 import Governor from '../governor-engine.mjs';
 import { levels, viewer } from './governor-profile.mjs';
@@ -24,6 +25,8 @@ const EN = {
   bagUnknown: 'Materials not counted count as none.',
   reached: 'Everything set is already there.', unverified: 'Includes a step only one table lists (◇).',
   pieceTroop: '{slot} · {troop}',
+  gain: '+{n}%', gainLine: '{troop}: attack and defence +{gear}%, lethality and health +{charms}%',
+  gainGear: '{troop}: attack and defence +{gear}%', gainCharms: '{troop}: lethality and health +{charms}%',
   applyGear: 'Mark gear applied', applyCharms: 'Mark charms applied', undoGear: 'Gear applied. Undo', undoCharms: 'Charms applied. Undo'
 };
 const TROOPS = { inf: 'Infantry', cav: 'Cavalry', arc: 'Archer' };
@@ -73,7 +76,7 @@ Alpine.data('govPlanner', () => {
  let memo = { key: null, value: null };
  return {
   ...words,
-  mode: 'spend', reachTroop: 'all',
+  mode: 'spend',
   // An apply stays undoable until either side of it changes: { gear: { before, after } }.
   undo: {},
   view: null, art: '',
@@ -82,7 +85,7 @@ Alpine.data('govPlanner', () => {
     this.view = viewer(this.art);
   },
   get plan() {
-    const key = [Alpine.store('ledger').v, Alpine.store('i18n').v, this.mode, this.reachTroop].join('|');
+    const key = [Alpine.store('ledger').v, Alpine.store('i18n').v, this.mode].join('|');
     if (memo.key !== key) memo = { key, value: this.work() };
     return memo.value;
   },
@@ -119,20 +122,24 @@ Alpine.data('govPlanner', () => {
         const plan = Governor.plan(kind, state, materials.amounts, { profile: options.profile, weights: options.weights, limit: 1000 });
         result[kind] = { from: state, to: plan.levels, cost: plan.spent, score: plan.score, steps: plan.steps.length, unverified: plan.steps.some(s => !s.verified) };
       } else {
-        const target = Governor.toTarget(kind, state, kind === 'gear' ? options.gearTarget : options.charmTarget, materials.amounts, { troop: this.reachTroop });
-        result[kind] = { from: state, to: target.levels, cost: target.cost, score: target.score, steps: target.steps, unverified: target.unverified };
+        const goals = Governor.readGoals(options.goals)[kind];
+        const reach = Governor.reach(kind, state, materials.amounts, goals, { profile: options.profile, weights: options.weights });
+        result[kind] = { from: state, to: reach.levels, cost: reach.cost, score: reach.score, steps: reach.steps, unverified: reach.unverified, spikes: reach.spikes, goals };
       }
       Object.keys(result[kind].cost).forEach(id => { cost[id] = result[kind].cost[id]; });
       if (result[kind].score === null) scoreKnown = false; else scoreTotal += result[kind].score;
     });
     const steps = result.gear.steps + result.charms.steps, notes = [];
     if (!steps) notes.push(t(mode === 'spend' ? 'nothing' : 'reached'));
-    if (mode === 'spend' && materials.unknown) notes.push(t('bagUnknown'));
+    if (materials.unknown) notes.push(t('bagUnknown'));
     if (steps && !scoreKnown) notes.push(t('scoreNone'));
     if (result.gear.unverified || result.charms.unverified) notes.push(t('unverified'));
+    const troops = this.troops(result.gear, result.charms);
     return {
       result, cost, amounts: materials.amounts, steps, options,
       rows: ORDER.map(id => this.row(id, result.gear, result.charms)),
+      troops,
+      gain: troops.length ? this.pct(Math.max(...troops.map(line => line.top))) : '',
       score: steps && scoreKnown ? t('scoreGain', { n: this.fmt(scoreTotal) }) : '',
       notes: notes.join(' ')
     };
@@ -142,17 +149,45 @@ Alpine.data('govPlanner', () => {
     const piece = Governor.data.gear.pieces.find(p => p.id === id), from = gear.from[id], to = gear.to[id], view = this.view;
     const gems = [1, 2, 3].map(c => {
       const cid = id + '-' + c, a = charms.from[cid], b = charms.to[cid];
-      return { c, state: view.state(b), src: view.charmArt(piece.troop, b), moved: String(a !== b), text: a === null ? '?' : a === b ? this.fmt(a) : this.fmt(a) + '→' + this.fmt(b) };
+      return { c, cid, spike: (charms.spikes || []).includes(cid), goal: this.goal('charms', cid, a, b, charms.goals), from: a === null ? '' : this.fmt(a), state: view.state(b), src: view.charmArt(piece.troop, b), moved: String(a !== b), text: a === null ? '?' : a === b ? this.fmt(a) : this.fmt(a) + '→' + this.fmt(b) };
     });
     return {
-      id, moved: String(from !== to || gems.some(gem => gem.moved === 'true')),
+      id, spike: (gear.spikes || []).includes(id), goal: this.goal('gear', id, from, to, gear.goals), from: from === null ? '' : view.level('gear', from), moved: String(from !== to || gems.some(gem => gem.moved === 'true')),
       card: { state: view.state(to), tier: view.tier(to), src: view.gearArt(id, to), stars: view.stars(to) },
       name: t('pieceTroop', { slot: t('slot.' + piece.slot), troop: this.t('gear.' + piece.troop, TROOPS[piece.troop]) }),
       gear: from === null ? t('notSet') : from === to ? view.level('gear', from) + ' · ' + t('stays') : view.level('gear', from) + ' → ' + view.level('gear', to),
       unset: from === null,
+      gearPct: from !== null && to !== null && to > from ? this.pct(Governor.stat('gear', to) - Governor.stat('gear', from)) : '',
       gems
     };
   },
+  /* A goal control: the level the planner picked shows in ghost ink as the first option,
+     every level from the current one up follows, and picking one holds the item there. */
+  goal(kind, id, from, to, goals) {
+    if (this.mode !== 'reach' || from === null || to === null) return null;
+    const held = goals && Object.hasOwn(goals, id) ? goals[id] : null, view = this.view, options = [];
+    for (let i = from; i <= Governor.max(kind); i++) options.push({ value: String(i), text: kind === 'gear' ? view.level('gear', i) : this.fmt(i) });
+    return { kind, id, value: held === null ? '' : String(Math.max(held, from)), auto: kind === 'gear' ? view.level('gear', to) : this.fmt(to), options };
+  },
+  setGoal(select) {
+    const goals = Governor.readGoals(this.prefs.goals), kind = select.dataset.kind;
+    if (select.value === '') delete goals[kind][select.dataset.id]; else goals[kind][select.dataset.id] = Number(select.value);
+    store().setGovernorPreference('goals', Governor.writeGoals(goals) || undefined);
+  },
+  // Percentages gained, per troop: gear gives its troop attack and defence, charms lethality and health.
+  troops(gear, charms) {
+    const out = {};
+    ['inf', 'cav', 'arc'].forEach(troop => { out[troop] = { gear: 0, charms: 0 }; });
+    Governor.data.gear.pieces.forEach(p => { const a = gear.from[p.id], b = gear.to[p.id]; if (a !== null && b !== null) out[p.troop].gear += Governor.stat('gear', b) - Governor.stat('gear', a); });
+    Governor.data.charms.slots.forEach(c => { const a = charms.from[c.id], b = charms.to[c.id]; if (a !== null && b !== null) out[c.troop].charms += Governor.stat('charms', b) - Governor.stat('charms', a); });
+    const n = x => this.fmt(Math.round(x * 10) / 10);
+    return ['inf', 'cav', 'arc'].filter(troop => out[troop].gear > 0 || out[troop].charms > 0).map(troop => {
+      const g = out[troop].gear, c = out[troop].charms, name = this.t('gear.' + troop, TROOPS[troop]);
+      const key = g > 0 && c > 0 ? 'gainLine' : g > 0 ? 'gainGear' : 'gainCharms';
+      return { troop, top: Math.max(g, c), text: t(key, { troop: name, gear: n(g), charms: n(c) }) };
+    });
+  },
+  pct(n) { return t('gain', { n: this.fmt(Math.round(n * 10) / 10) }); },
   // The bill: one tile per material, what is left or short beneath it (? until counted).
   get bill() {
     const plan = this.plan, need = this.mode === 'reach', api = globalThis.BH;
@@ -210,6 +245,5 @@ Alpine.data('govPlanner', () => {
     store().setGovernorPreference('weights', [weights.inf, weights.cav, weights.arc].join(':'));
     store().setGovernorPreference('profile', 'custom');
   },
-  setOption(select) { store().setGovernorPreference(select.dataset.option, Number(select.value)); }
  };
 });

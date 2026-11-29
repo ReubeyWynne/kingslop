@@ -95,6 +95,24 @@ assert.equal(G.toTarget('gear', { 'inf-1': 57 }, 58, {}).unverified, true);
 const archers = G.toTarget('gear', gear, 4, {}, { troop: 'arc' });
 assert.deepEqual(archers.unknown, ['arc-2']); assert.equal(archers.steps, 4); assert.equal(archers.levels['arc-1'], 4); assert.equal(archers.levels['inf-1'], 0);
 
+// Cost to reach: up to twice the bag, goals held where set, power spikes where a level is worth more than the one before.
+const doubled = G.reach('gear', gear, bag, {});
+assert.deepEqual(doubled.levels, G.plan('gear', gear, { satin: 40000, 'gilded-threads': 400, 'artisans-vision': 0 }, { limit: 5000 }).levels);
+assert.ok(doubled.cost.satin <= 40000 && doubled.cost.satin > 20000, 'it spends past the bag but not past twice it');
+assert.equal(doubled.levels['arc-2'], null);
+const held = G.reach('gear', gear, bag, { 'inf-1': 3, 'cav-1': 0 });
+assert.equal(held.levels['inf-1'], 3); assert.equal(held.levels['cav-1'], 0, 'a goal at the current level holds the piece there');
+assert.ok(held.cost.satin >= G.cost('gear', 0, 3).satin);
+const scoreGear = { 'inf-1': 22, 'inf-2': 22, 'cav-1': 22, 'cav-2': 22, 'arc-1': 22, 'arc-2': 22 };
+assert.ok(G.reach('gear', scoreGear, { satin: 2e6, 'gilded-threads': 2e4, 'artisans-vision': 4e3 }, {}, { profile: 'score' }).spikes.length > 0, 'Gold T3 is a score spike');
+const goalText = G.writeGoals({ gear: { 'inf-1': 3 }, charms: { 'arc-2-3': 12 } });
+assert.equal(goalText, '3' + '.'.repeat(22) + 'c');
+assert.deepEqual(G.readGoals(goalText), { gear: { 'inf-1': 3 }, charms: { 'arc-2-3': 12 } });
+assert.equal(G.writeGoals({ gear: {}, charms: {} }), '');
+assert.equal(G.encodeLink({ gear: {}, charms: {}, bag: {}, prefs: { goals: goalText } }).g, goalText);
+assert.equal(G.readLink('?gov=' + '.'.repeat(24) + '&g=' + goalText).prefs.goals, goalText);
+assert.deepEqual(G.readLink('?gov=' + '.'.repeat(24) + '&g=bad'), { invalid: true });
+
 // Events: score rows from the shared rules; Brawl gear 22 per score, charm 70 in prep.
 assert.deepEqual(G.events('gear', 100).map(e => [e.event, e.day, e.rate]), [['prep', 5, 36], ['brawl', 5, 22], ['brawl', 6, 22]]);
 assert.equal(G.events('charms', 1).length, 11);
