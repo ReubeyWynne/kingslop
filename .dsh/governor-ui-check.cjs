@@ -82,14 +82,25 @@ withBrowser({ root }, async ({ browser, origin }) => {
     assert.deepEqual(await weights(), ['inf 1.5', 'cav 0', 'arc 4.2'], 'custom weights are kept');
     await page.click('[role="tab"][data-value="reach"]');
     await target('reachTroop').selectOption('arc');
-    await target('gearTarget').selectOption('4');
+    // Cost to reach runs the greedy route on past the bag: each stop is a group on it, and the first past the bag is picked.
     assert.equal(await target('billTitle').textContent(), 'Needs');
-    assert.match(await row('arc-1').locator('.gov-row-gear').textContent(), /→ Blue 0★ 1★|→ Blue 1★/);
+    assert.ok(await target('profile').isVisible(), 'the priority orders the route too');
+    const gearStops = await target('gearStop').evaluate(s => [...s.options].map(o => ({ text: o.text, group: o.parentNode.label, selected: o.selected })));
+    assert.ok(gearStops.length > 1 && gearStops.every(o => /^Ring → /.test(o.text)), 'archers only, and the unset staff stays out: ' + JSON.stringify(gearStops));
+    assert.equal(gearStops.find(o => o.selected).group, 'Past what you hold');
     assert.equal(await row('inf-1').getAttribute('data-moved'), 'false');
+    assert.equal(await row('arc-1').getAttribute('data-moved'), 'true');
+    assert.match(await row('arc-1').locator('.gov-pct').first().textContent(), /^\+[\d.]+%$/);
     assert.equal(await page.locator('.gov-row-gear[data-tally="unknown"]').count(), 1);
-    // The way there, best value first: archer gear only, and short from the first step with no vision.
-    assert.ok(await page.locator('.gov-route-kind[data-kind="gear"] .gov-route-step').count() > 0);
-    assert.match(await page.locator('.gov-route-kind[data-kind="gear"] .gov-route-name').first().textContent(), /Ring|Staff/);
+    const short = async () => page.locator('[data-planner="bill"] [data-material="satin"] small').textContent();
+    const first = await short();
+    await target('gearStop').selectOption(String(gearStops.length - 1));
+    assert.notEqual(await short(), first, 'a later stop needs more');
+    await target('byTroop').click();
+    assert.ok(await page.locator('#governor-by-troop').isVisible());
+    assert.equal(await page.locator('[data-planner="troopTable"] tbody tr').count(), 3);
+    assert.match(await page.locator('[data-planner="troopTable"] tbody tr').nth(2).locator('td').first().textContent(), /^\+[\d.]+%$/);
+    await page.keyboard.press('Escape');
     await page.click('[role="tab"][data-value="spend"]');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, 'no sideways scroll at ' + width);
     await page.screenshot({ path: path.join(output, width + '.png'), fullPage: true });
@@ -245,5 +256,5 @@ withBrowser({ root }, async ({ browser, origin }) => {
   assert.equal(await page.locator('a.event-card[href="governor-gear/"]').count(), 1);
   assert.deepEqual(errors, []);
   await context.close();
-  console.log('Governor gear UI: the shared profile and its editor, set all, the answer under Bear first and custom weights and by target, no inner scroll, saving as you go, the share link, start blank, load mine, save as mine from a link, reading a dropped screenshot, gear and charms applied apart, RTL and widths pass.');
+  console.log('Governor gear UI: the shared profile and its editor, set all, the answer under Bear first and custom weights and by stop on the greedy route, no inner scroll, saving as you go, the share link, start blank, load mine, save as mine from a link, reading a dropped screenshot, gear and charms applied apart, RTL and widths pass.');
 }).catch(error => { console.error(error); process.exitCode = 1; });

@@ -110,8 +110,8 @@ assert.ok(G.ahead('gear', gear, 4, {}, { troop: 'arc' }).steps.every(step => ste
 const zeroCav = G.ahead('gear', gear, 4, {}, { profile: 'custom', weights: '1:0:1' });
 assert.ok(zeroCav.steps.filter(step => step.troop === 'cav').every(step => !step.valued), 'a troop at 0 comes last, with no gain');
 assert.equal(zeroCav.steps[zeroCav.steps.length - 1].troop, 'cav');
-// One charm's levels one after another are one group.
-assert.ok(G.ahead('charms', { 'arc-1-1': 4 }, 6, {}).groups.length === 1);
+// Identical charms taken through the same level one after another are one stop.
+assert.deepEqual(G.ahead('charms', { 'arc-1-1': 4, 'arc-1-2': 4 }, 5, {}).groups.map(g => g.ids), [['arc-1-1', 'arc-1-2']]);
 
 // Events: score rows from the shared rules; Brawl gear 22 per score, charm 70 in prep.
 assert.deepEqual(G.events('gear', 100).map(e => [e.event, e.day, e.rate]), [['prep', 5, 36], ['brawl', 5, 22], ['brawl', 6, 22]]);

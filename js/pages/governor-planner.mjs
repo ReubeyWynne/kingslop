@@ -6,9 +6,8 @@
    whether it is counted, and a screenshot read by the import dock lands on the sheet.
 
    govPlanner, the answer: where each piece ends up and one bill, never a queue of single
-   steps. "With what I have" spends the bag by the chosen troop profile, "cost to reach" prices
-   a target for every piece or one troop, then lists the way there best value first, with
-   what runs short after each group. */
+   steps. "With what I have" spends the bag by the chosen troop profile; "cost to reach" prices
+   the greedy route run on past the bag, up to the stop picked for gear and for charms. */
 import { Alpine, words } from '../alpine.mjs';
 import Governor from '../governor-engine.mjs';
 import { levels, viewer } from './governor-profile.mjs';
@@ -25,13 +24,14 @@ const EN = {
   bagUnknown: 'Materials not counted count as none.',
   reached: 'Everything set is already there.', unverified: 'Includes a step only one table lists (◇).',
   pieceTroop: '{slot} · {troop}',
-  routeGear: 'Gear, best value first', routeCharms: 'Charms, best value first',
-  routePast: 'Past what you hold', routeShort: 'short', routeCharmCount: '{n} charms', routeMore: '{n} more',
-  routeGain: '+{stat}% each · +{score} score', routeGainStat: '+{stat}% each', routeNoGain: 'No gain at this priority',
+  stopHeld: 'With what you hold', stopPast: 'Past what you hold', stopCharms: '{n} on {pieces}',
+  gain: '+{n}%', byTroop: 'Stats by troop', byTroopTitle: 'Stats gained', closeTable: 'Close',
+  statAttack: 'Attack', statDefence: 'Defence', statLethality: 'Lethality', statHealth: 'Health',
   applyGear: 'Mark gear applied', applyCharms: 'Mark charms applied', undoGear: 'Gear applied. Undo', undoCharms: 'Charms applied. Undo'
 };
 const TROOPS = { inf: 'Infantry', cav: 'Cavalry', arc: 'Archer' };
-const ROUTE_PAST = 4;
+// How many stops past the bag the gear and charm selects offer.
+const STOPS_PAST = 12;
 const ORDER = ['cav-1', 'cav-2', 'inf-1', 'inf-2', 'arc-1', 'arc-2'];
 function t(key, values) { return words.t((/^slot\./.test(key) ? 'gov.' : 'gov.answer.') + key, EN[key], values); }
 const store = () => Alpine.store('ledger').store;
@@ -79,6 +79,8 @@ Alpine.data('govPlanner', () => {
  return {
   ...words,
   mode: 'spend', reachTroop: 'all',
+  // The stop picked on each route, by index; null is the first one past the bag.
+  stop: { gear: null, charms: null },
   // An apply stays undoable until either side of it changes: { gear: { before, after } }.
   undo: {},
   view: null, art: '',
@@ -87,7 +89,7 @@ Alpine.data('govPlanner', () => {
     this.view = viewer(this.art);
   },
   get plan() {
-    const key = [Alpine.store('ledger').v, Alpine.store('i18n').v, this.mode, this.reachTroop].join('|');
+    const key = [Alpine.store('ledger').v, Alpine.store('i18n').v, this.mode, this.reachTroop, this.stop.gear, this.stop.charms].join('|');
     if (memo.key !== key) memo = { key, value: this.work() };
     return memo.value;
   },
@@ -124,10 +126,7 @@ Alpine.data('govPlanner', () => {
         const plan = Governor.plan(kind, state, materials.amounts, { profile: options.profile, weights: options.weights, limit: 1000 });
         result[kind] = { from: state, to: plan.levels, cost: plan.spent, score: plan.score, steps: plan.steps.length, unverified: plan.steps.some(s => !s.verified) };
       } else {
-        const goal = kind === 'gear' ? options.gearTarget : options.charmTarget;
-        const target = Governor.toTarget(kind, state, goal, materials.amounts, { troop: this.reachTroop });
-        const ahead = Governor.ahead(kind, state, goal, materials.amounts, { profile: options.profile, weights: options.weights, troop: this.reachTroop });
-        result[kind] = { from: state, to: target.levels, cost: target.cost, score: target.score, steps: target.steps, unverified: target.unverified, route: ahead.groups };
+        result[kind] = this.reach(kind, state, Governor.ahead(kind, state, Governor.max(kind), materials.amounts, { profile: options.profile, weights: options.weights, troop: this.reachTroop }).groups);
       }
       Object.keys(result[kind].cost).forEach(id => { cost[id] = result[kind].cost[id]; });
       if (result[kind].score === null) scoreKnown = false; else scoreTotal += result[kind].score;
@@ -140,7 +139,7 @@ Alpine.data('govPlanner', () => {
     return {
       result, cost, amounts: materials.amounts, steps, options,
       rows: ORDER.map(id => this.row(id, result.gear, result.charms)),
-      route: mode === 'reach' ? { gear: this.route('gear', result.gear.route), charms: this.route('charms', result.charms.route) } : null,
+      troops: this.troops(result.gear, result.charms),
       score: steps && scoreKnown ? t('scoreGain', { n: this.fmt(scoreTotal) }) : '',
       notes: notes.join(' ')
     };
@@ -158,36 +157,46 @@ Alpine.data('govPlanner', () => {
       name: t('pieceTroop', { slot: t('slot.' + piece.slot), troop: this.t('gear.' + piece.troop, TROOPS[piece.troop]) }),
       gear: from === null ? t('notSet') : from === to ? view.level('gear', from) + ' · ' + t('stays') : view.level('gear', from) + ' → ' + view.level('gear', to),
       unset: from === null,
+      gearPct: from !== null && to !== null && to > from ? this.pct(Governor.stat('gear', to) - Governor.stat('gear', from)) : '',
+      charmPct: (n => n > 0 ? this.pct(n) : '')([1, 2, 3].reduce((sum, c) => { const a = charms.from[id + '-' + c], b = charms.to[id + '-' + c]; return a !== null && b !== null ? sum + Governor.stat('charms', b) - Governor.stat('charms', a) : sum; }, 0)),
       gems
     };
   },
-  /* Cost to reach, in order: each group names its pieces, the levels, what it gains and
-     costs, and once the bag runs out, everything still short up to and including it. */
-  route(kind, groups) {
-    const view = this.view, api = globalThis.BH, materials = Governor.data[kind].materials;
-    const tiles = amounts => materials.filter(id => amounts[id] > 0).map(id => { const out = api.tileText(amounts[id]); return { id, src: this.art + id + '.webp', text: out.text, title: out.title || null }; });
-    const pieceOf = id => Governor.data.gear.pieces.find(p => p.id === (kind === 'gear' ? id : id.replace(/-\d$/, '')));
-    let past = false;
-    const rows = groups.map((g, i) => {
-        const pieces = [...new Set(g.ids.map(id => pieceOf(id)))], first = pieces[0];
-        const names = pieces.map(p => t('slot.' + p.slot)).join(', ');
-        const stat = this.fmt(Math.round(g.stat * 100) / 100);
-        const mark = !g.covered && !past;
-        if (mark) past = true;
-        return {
-          key: kind + i + g.ids.join() + g.from,
-          name: kind === 'gear' ? names : names + ' · ' + t('routeCharmCount', { n: this.fmt(g.ids.length) }),
-          levels: view.level(kind, g.from) + ' → ' + view.level(kind, g.to),
-          gain: !g.valued ? t('routeNoGain') : g.score === null ? t('routeGainStat', { stat }) : t('routeGain', { stat, score: this.fmt(g.score) }),
-          art: kind === 'gear' ? { gem: false, state: view.state(g.to), tier: view.tier(g.to), src: view.gearArt(first.id, g.to) } : { gem: true, state: view.state(g.to), src: view.charmArt(first.troop, g.to) },
-          cost: tiles(g.cost), short: g.covered ? [] : tiles(g.short),
-          covered: String(g.covered), mark, verified: g.verified
-        };
-      });
-    // Everything the bag covers and the next few groups past it show; the rest fold away.
-    const firstShort = rows.findIndex(row => row.covered === 'false'), cut = firstShort < 0 ? rows.length : firstShort + ROUTE_PAST;
-    return { title: t(kind === 'gear' ? 'routeGear' : 'routeCharms'), head: rows.slice(0, cut), rest: rows.slice(cut), more: t('routeMore', { n: this.fmt(rows.length - cut) }) };
+  /* Cost to reach: the greedy route run on past the bag, cut at the picked stop. Each stop
+     is the end of one group on the route, so the selects step from one power spike to the
+     next; the first one past the bag is picked until another is. */
+  reach(kind, state, groups) {
+    const held = groups.findIndex(g => !g.covered), last = held < 0 ? Math.min(groups.length, 40) : Math.min(groups.length, held + STOPS_PAST);
+    const offered = groups.slice(0, last), chosen = this.stop[kind];
+    const at = offered.length ? (chosen !== null && chosen < offered.length ? chosen : held < 0 ? offered.length - 1 : held) : -1;
+    const to = { ...state }, cost = {};
+    Governor.data[kind].materials.forEach(id => { cost[id] = 0; });
+    let score = 0, steps = 0, unverified = false;
+    offered.slice(0, at + 1).forEach(g => {
+      g.ids.forEach(id => { to[id] = g.to; });
+      Object.keys(g.cost).forEach(id => { cost[id] += g.cost[id]; });
+      score = score === null || g.score === null ? null : score + g.score;
+      steps += (g.to - g.from) * g.ids.length;
+      if (!g.verified) unverified = true;
+    });
+    const view = this.view, pieceOf = id => Governor.data.gear.pieces.find(p => p.id === (kind === 'gear' ? id : id.replace(/-\d$/, '')));
+    const stops = offered.map((g, i) => {
+      const pieces = [...new Set(g.ids.map(pieceOf))].map(p => t('slot.' + p.slot)).join(', ');
+      const who = kind === 'gear' ? pieces : t('stopCharms', { n: this.fmt(g.ids.length), pieces });
+      return { value: String(i), text: who + ' → ' + view.level(kind, g.to), held: g.covered };
+    });
+    return { from: state, to, cost, score, steps, unverified, stop: String(at), stops: { held: stops.filter(s => s.held), past: stops.filter(s => !s.held) } };
   },
+  pickStop(select) { this.stop = { ...this.stop, [select.dataset.kind]: select.value === '' ? null : Number(select.value) }; },
+  // Percentages gained, per troop: gear gives its troop attack and defence, charms lethality and health.
+  troops(gear, charms) {
+    const out = {};
+    ['inf', 'cav', 'arc'].forEach(troop => { out[troop] = { gear: 0, charms: 0 }; });
+    Governor.data.gear.pieces.forEach(p => { const a = gear.from[p.id], b = gear.to[p.id]; if (a !== null && b !== null) out[p.troop].gear += Governor.stat('gear', b) - Governor.stat('gear', a); });
+    Governor.data.charms.slots.forEach(c => { const a = charms.from[c.id], b = charms.to[c.id]; if (a !== null && b !== null) out[c.troop].charms += Governor.stat('charms', b) - Governor.stat('charms', a); });
+    return ['inf', 'cav', 'arc'].map(troop => ({ troop, name: this.t('gear.' + troop, TROOPS[troop]), cells: [out[troop].gear, out[troop].gear, out[troop].charms, out[troop].charms].map(n => n > 0 ? this.pct(n) : '—') }));
+  },
+  pct(n) { return t('gain', { n: this.fmt(Math.round(n * 10) / 10) }); },
   // The bill: one tile per material, what is left or short beneath it (? until counted).
   get bill() {
     const plan = this.plan, need = this.mode === 'reach', api = globalThis.BH;
@@ -245,6 +254,5 @@ Alpine.data('govPlanner', () => {
     store().setGovernorPreference('weights', [weights.inf, weights.cav, weights.arc].join(':'));
     store().setGovernorPreference('profile', 'custom');
   },
-  setOption(select) { store().setGovernorPreference(select.dataset.option, Number(select.value)); }
  };
 });

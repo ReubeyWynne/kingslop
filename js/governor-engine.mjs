@@ -179,12 +179,10 @@ function ahead(kind, state, target, bag, options) {
   });
   return { kind: kind, target: target, troop: troop || 'all', profile: profile, steps: steps, groups: group(kind, steps), cost: total };
 }
-/* The route as the page lists it: steps that take several items through the same levels
-   one after another become one group, and so do a group's next levels on the same items.
-   A group never spans the point where the bag runs out. */
+/* The route's stops: steps that take several items through the same levels one after
+   another become one group. A group never spans the point where the bag runs out. */
 function group(kind, steps) {
   var out = [];
-  function same(a, b) { return a.length === b.length && a.every(function (id, i) { return id === b[i]; }); }
   steps.forEach(function (step) {
     var last = out[out.length - 1];
     if (last && last.covered === step.covered && last.valued === step.valued && last.from === step.from && last.to === step.to && last.ids.indexOf(step.id) < 0) {
@@ -194,16 +192,8 @@ function group(kind, steps) {
     now.short = Object.assign({}, step.short);
     if (!step.verified) now.verified = false;
   });
-  // A finished group followed by the same items' next levels is one longer group.
-  var merged = [];
-  out.forEach(function (g) {
-    var last = merged[merged.length - 1];
-    if (last && same(last.ids, g.ids) && last.to === g.from && last.covered === g.covered && last.valued === g.valued) {
-      last.to = g.to; add(last.cost, g.cost); last.score = last.score === null || g.score === null ? null : last.score + g.score; last.short = g.short; last.verified = last.verified && g.verified;
-    } else merged.push(g);
-  });
-  merged.forEach(function (g) { g.stat = stat(kind, g.to) - stat(kind, g.from); });
-  return merged;
+  out.forEach(function (g) { g.stat = stat(kind, g.to) - stat(kind, g.from); });
+  return out;
 }
 // Event days that score governor score gains, with the points a score gain would be worth.
 function events(kind, gain) {
