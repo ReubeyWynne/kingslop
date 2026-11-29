@@ -5,7 +5,7 @@ const path = require('node:path');
 const { withBrowser } = require('./lib/browser-harness.cjs');
 const community = require('./import-fixtures/community/truth.json');
 const cases = {
-  'overview-resources.jpg': { adapter: 'overview-resources', values: { bread: 597910000, wood: 557270000, stone: 104680000, iron: 74320000 } },
+  'overview-resources.jpg': { adapter: 'overview-resources', values: { bread: 597910000, 'pack-bread': 207600000, wood: 557270000, 'pack-wood': 208990000, stone: 104680000, 'pack-stone': 8070000, iron: 74320000, 'pack-iron': 51850000, gold: 3850000 } },
   'other-d1.jpg': { adapter: 'backpack-items', values: { 'hero-widget-chest-gen3': 4, 'hero-widget-chest-gen2': 4, 'hero-widget-chest-gen1': 34 } },
   'pet-list.jpg': { adapter: 'pet-list', values: { lion: 70, 'grizzly-bear': 26, moose: 50, cheetah: 50, bison: 60, lynx: 40, 'gray-wolf': 50 } },
   ...Object.fromEntries(Object.entries(community).map(([file, truth]) => ['community/' + file, truth]))

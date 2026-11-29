@@ -85,6 +85,32 @@ for key, value in ids['items'].items():
             item(key, f'hero-widget-chest-gen{generation}', f'Gen {generation} widget chest')
 
 
+# Packaged resources: every pack of one resource adds to that resource's pack total, secured or not
+# (100 Bread, 1K Bread (Secured) ... 1M Iron). Resource chests are counted by kind: the Supply Chests
+# give a random resource, the Custom Chests the one you pick (Lv.1: 10K bread or wood, 2K stone or
+# 500 iron, x10 a level). Secured chests give the same amounts. Gold has no packs.
+UNITS = {'': 1, 'K': 1000, 'M': 1000000}
+for key, value in ids['items'].items():
+    name = value['name'] or ''
+    pack = re.fullmatch(r'(\d+)([KM]?) (Bread|Wood|Stone|Iron)( \(Secured\))?', name)
+    supply = re.fullmatch(r'(1|10|100)K (?:Secured )?Resource Supply Chest', name)
+    custom = re.fullmatch(r'Lv\.([1-3]) Custom (?:Secured )?Resource Chest', name)
+    if pack:
+        number, unit, resource, _ = pack.groups()
+        item(key, f'pack-{resource.lower()}', f'{resource} in packs', f'town.pack.{resource.lower()}', factor=int(number) * UNITS[unit])
+    elif supply:
+        item(key, f'chest-supply-{supply[1]}k', f'{supply[1]}K Resource Supply Chest', f'town.chest.supply{supply[1]}k')
+    elif custom:
+        item(key, f'chest-custom-{custom[1]}', f'Lv.{custom[1]} Custom Resource Chest', f'town.chest.custom{custom[1]}')
+for resource in ('bread', 'wood', 'stone', 'iron'):
+    assert f'pack-{resource}' in inventory, resource
+assert all(f'chest-supply-{n}k' in inventory for n in (1, 10, 100)) and all(f'chest-custom-{n}' in inventory for n in (1, 2, 3))
+
+# The resources the city holds (the login's produced-resource snapshot): bread, wood, stone, iron and
+# gold, and the secured bread, wood, stone and iron that items gave, which the town's totals include.
+wallet = {102: 'bread', 103: 'wood', 104: 'stone', 105: 'iron', 106: 'gold', 192: 'bread', 193: 'wood', 194: 'stone', 195: 'iron'}
+
+
 def normalized(name):
     return re.sub(r'[^a-z0-9]', '', name.lower())
 
@@ -165,7 +191,7 @@ catalogue = {'items': items, 'inventory': inventory, 'heroes': heroes, 'heroGear
              'governorPieces': governor_pieces,
              'governorGear': governor_ids(ids['lords_equipment'], len(governor['gear']['levels']), 6, 3),
              'governorCharms': governor_ids(ids['lords_gems'], len(governor['charms']['levels']), 3, 2),
-             'research': research}
+             'research': research, 'wallet': {k: [v] for k, v in wallet.items()}}
 
 # One compact line per table keeps generated diffs readable without shipping full game tables.
 out = '{\n' + ',\n'.join(json.dumps(key) + ':' + json.dumps(table, ensure_ascii=False, separators=(',', ':'), sort_keys=True)

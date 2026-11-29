@@ -5,7 +5,9 @@
      Speedups tab    "General Speedup 17 day(s)20 hr(s)1 min(s)"
 
    The right-hand In Stock column is already the total (bag items included),
-   so each resource takes that figure; speedups become minutes per kind. */
+   so each resource takes that figure, and the Items column, where it reads, is
+   what of it sits in packs (pack-bread ...). Gold has no items. Speedups become
+   minutes per kind. */
 (function (root, factory) {
   var deps = typeof module === 'object' && module.exports
     ? [require('../ocr-text.js'), require('../screen-import-core.js')]
@@ -21,6 +23,8 @@
     { id: 'stone', words: ['Stone'] },
     { id: 'iron', words: ['Iron'] }
   ];
+  // Gold, read by its English name: the mined labels do not carry it yet.
+  var GOLD = [{ id: 'gold', words: ['Gold'] }];
   // Checked in order: "Soldier Training Speedup" must not fall to a looser match.
   var SPEEDUPS = [
     { id: 'speedup-training', words: ['Training'] },
@@ -143,7 +147,7 @@
       if (!total) return [];
       return distinct(p.rows.flatMap(function (row) {
         if (row.cy <= total.cy) return [];
-        var spec = labelled(p, row, RESOURCES);
+        var spec = labelled(p, row, RESOURCES) || labelled(p, row, GOLD);
         // The column heading establishes which value is the total, including
         // when OCR drops the Items value. A lone Items value is never reused.
         var figures = row.items.filter(function (box) { return Math.abs(box.cx - total.cx) <= p.width * 0.13; })
@@ -151,7 +155,12 @@
         if (!spec && figures.length === 1 && row.items.some(function (box) { return box.cx >= p.width * 0.35 && box.cx < total.cx - p.width * 0.13 && T.parseShort(box.text) !== null; })) {
           spec = resourceIcon(p, row, tools && tools.pixels);
         }
-        return spec ? [proposal(spec, [row], p, figures.length === 1 ? figures[0] : null, 'count')] : [];
+        if (!spec) return [];
+        var out = [proposal(spec, [row], p, figures.length === 1 ? figures[0] : null, 'count')];
+        var items = row.items.filter(function (box) { return box.cx >= p.width * 0.35 && box.cx < total.cx - p.width * 0.13; })
+          .map(function (box) { return T.parseShort(box.text); }).filter(function (n) { return n !== null && n <= 1e15; });
+        if (spec.id !== 'gold' && items.length === 1) out.push(proposal({ id: 'pack-' + spec.id, words: [spec.words[0] + ' (items)'] }, [row], p, items[0], 'count'));
+        return out;
       }));
     }
   };

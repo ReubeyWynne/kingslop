@@ -177,6 +177,9 @@ jobs:
               - research/**
               - js/research-plan.mjs
               - js/pages/research.mjs
+              - js/research-spend.mjs
+              - js/troop-spend.mjs
+              - js/hero-gear-engine.mjs
               - _data/research.json
               - css/research.css
               - img/items/**
@@ -612,6 +615,9 @@ jobs:
       - name: Check research data, sums, save section and wiring
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/research-check.cjs
+      - name: Check research spend, simulator-checked stat values and KvK comparison
+        if: needs.changes.outputs.logic == 'true'
+        run: node .dsh/research-spend-check.cjs
       - name: Check pet data, Advances, care and wiring
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/pet-care-check.cjs
