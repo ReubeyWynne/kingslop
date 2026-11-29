@@ -19,6 +19,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
     const dock = page.locator('#screen-import'), launch = page.locator('#import-launch'), guide = dock.locator('#screenshot-help');
     await launch.click();
     await dock.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'import-title', 'the inbox receives focus as it opens');
     assert.equal(await guide.getAttribute('open'), null, 'the guide does not take over an empty inbox');
     assert.equal(await dock.locator('[data-import="pick"]').isVisible(), true);
     await page.keyboard.press('Escape');

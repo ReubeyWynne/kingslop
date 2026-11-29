@@ -141,6 +141,7 @@ function needsCheck(entry, p, conflicts) {
 Alpine.data('screenImport', () => {
   const view = restoreView(), urls = new Map();
   let self, queue, queueReady, reader, reading = false, opener = null, done = 0, download = null;
+  let focusOnOpen = false;
   let entries = [], activeId = view.id, conflicts = new Map(), added = 0, guestUndo = null;
   const active = () => entries.find(entry => entry.id === activeId);
   const inbox = () => Alpine.store('importInbox');
@@ -207,9 +208,9 @@ Alpine.data('screenImport', () => {
   function open(trigger, focus = true) {
     if (self.expanded) return;
     opener = trigger || document.getElementById('import-launch');
+    focusOnOpen = focus;
     inbox().expanded = true;
     scrollToSelection();
-    if (focus) self.$nextTick(() => self.$refs.heading.focus({ preventScroll: true }));
   }
   async function forget(entry) {
     const index = entries.indexOf(entry);
@@ -380,6 +381,13 @@ Alpine.data('screenImport', () => {
     },
 
     get expanded() { return inbox().expanded; },
+    syncDock(dock) {
+      dock.hidden = !this.expanded;
+      if (!dock.hidden && focusOnOpen) {
+        focusOnOpen = false;
+        this.$refs.heading.focus({ preventScroll: true });
+      }
+    },
     get hasFiles() { this.queueRev; return entries.length > 0; },
     get reading() { this.queueRev; return entries.some(waiting); },
     get entry() { this.rev; return active(); },

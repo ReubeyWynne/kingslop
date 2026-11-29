@@ -1,4 +1,4 @@
-<aside class="import-dock" id="screen-import" x-data="screenImport" :data-open="String(expanded)" :hidden="!expanded" hidden aria-labelledby="import-title" @keydown.escape.stop="close()">
+<aside class="import-dock" id="screen-import" x-data="screenImport" :data-open="String(expanded)" x-effect="syncDock($el)" hidden aria-labelledby="import-title" @keydown.escape.stop="close()">
   <section class="import-sheet" id="screenshot-import" data-import="sheet" :data-occupied="String(hasFiles)">
     <header class="import-head">
       <h2 id="import-title" tabindex="-1" x-ref="heading" data-i18n="import.chip">Import</h2>

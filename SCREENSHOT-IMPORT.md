@@ -2,6 +2,8 @@
 
 The shared header opens one inbox on every page. File selection, image paste and file drop use the same queue as the calculators' import buttons. Pasting into an editor leaves the editor alone. The `#screenshot-help` and `#screenshot-recipe` links open the illustrated guide, separate from the add and save controls.
 
+Opening Import from the header moves focus to the inbox heading as the inbox appears. Pressing Escape inside the inbox minimises it and returns focus to the control that opened it.
+
 ## The inbox keeps the active review in place
 
 `js/pages/screen-import.mjs` tracks selection by file ID. Enqueue happens in selection order, before hashing or reading. Another file finishing updates its own thumbnail and status without changing the selected file, focus, review scroll or action positions. Only the review body scrolls. The original crop stays beside each value, or above a group of fields that share evidence. Low-confidence fields start out unticked. The review can show only fields that need checking or all fields.
