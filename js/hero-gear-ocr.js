@@ -12,33 +12,54 @@
   var matchText = T.normalise;
   var MASTERY_LABEL = '(?:mastery|maestria|forja\\s*(?:nivel|level|maestria)?|forge\\s*(?:level|mastery))';
   var LEVEL_LABEL = '(?:enhancement\\s*(?:level)?|aprimoramento(?:\\s*(?:nivel|level))?|lv\\.?|level|nv\\.?|nivel)';
-  function parse(items) {
+  function parse(items, labels) {
     // A word joins a row while its centre sits within 65% of the smaller
     // height of the row's first word.
     var lines = T.rows(T.boxes(items), function (row, box) {
       var first = row.items[0];
       return Math.abs(first.cy - box.cy) < Math.max(5, Math.min(first.h, box.h) * 0.65);
-    }).map(function (row) { return row.text; });
-    var full = lines.join('\n'), normalized = matchText(full), out = { level: null, mastery: null, quality: null, slot: null, troop: null, text: full };
+    });
+    var full = lines.map(function (row) { return row.text; }).join('\n'), normalized = matchText(full);
+    var out = { level: null, mastery: null, quality: null, slot: null, troop: null, text: full, rows: [] };
     Object.keys(ALIASES).forEach(function (slot) { if (ALIASES[slot].test(normalized)) out.slot = out.slot ? 'ambiguous' : slot; });
     if (out.slot === 'ambiguous') out.slot = null;
-    if (/\binfantry\b/i.test(normalized)) out.troop = 'inf';
-    else if (/\bcavalry\b/i.test(normalized)) out.troop = 'cav';
-    else if (/\b(archer|archery)\b/i.test(normalized)) out.troop = 'arc';
+    var troops = [['inf', ['Infantry']], ['cav', ['Cavalry']], ['arc', ['Archer', 'Archery']]].filter(function (entry) {
+      return T.labelMatch(normalized, entry[1].concat(labels && labels['troop-' + entry[0]] || []));
+    });
+    if (troops.length === 1) out.troop = troops[0][0];
+    var knownLevels = (labels && labels.level || []).map(function (word) {
+      return matchText(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    });
+    var levelNames = knownLevels.length ? '(?:' + LEVEL_LABEL + '|' + knownLevels.join('|') + ')' : LEVEL_LABEL;
+    var levels = new Set(), masteries = new Set();
     if (/\b(red|ascended)\b/i.test(normalized)) out.quality = 'red';
     else if (/\bmythic\b/i.test(normalized)) out.quality = 'mythic';
     else if (/\bepic\b/i.test(normalized)) out.quality = 'epic';
-    lines.forEach(function (rawLine) {
-      var line = matchText(rawLine);
+    lines.forEach(function (row) {
+      var line = matchText(row.text);
       var mastery = line.match(new RegExp('(?<![\\p{L}])' + MASTERY_LABEL + '(?![\\p{L}])\\s*(?:lv\\.?|level|nv\\.?|nivel)?\\s*[:+\\-]?\\s*(\\d{1,2})(?![\\d\\p{L}])', 'iu'));
-      if (mastery && Number(mastery[1]) <= 20 && !/→|->/.test(line)) out.mastery = Number(mastery[1]);
+      if (out.slot && ALIASES[out.slot].test(line)) out.rows.push(row);
+      if (mastery && Number(mastery[1]) <= 20 && !/→|->/.test(line)) { masteries.add(Number(mastery[1])); out.rows.push(row); }
       if (new RegExp('(?<![\\p{L}])' + MASTERY_LABEL + '(?![\\p{L}])|\\d\\s*\\/\\s*\\d|%|→|->', 'iu').test(line)) return;
-      var levelLabel = '(?<![\\p{L}])' + LEVEL_LABEL + '(?![\\p{L}])';
+      var levelLabel = '(?<![\\p{L}])' + levelNames + '(?![\\p{L}])';
       var red = line.match(new RegExp(levelLabel + '\\s*[:.]?\\s*\\+\\s*(\\d{1,3})(?![\\d\\p{L}])', 'iu'));
-      if (red && Number(red[1]) <= 100) { out.level = 100 + Number(red[1]); out.quality = 'red'; return; }
+      if (red && Number(red[1]) <= 100) { levels.add(100 + Number(red[1])); out.quality = 'red'; out.rows.push(row); return; }
       var level = line.match(new RegExp(levelLabel + '\\s*[:.]?\\s*(\\d{1,3})(?![\\d\\p{L}])', 'iu'));
-      if (level && Number(level[1]) <= 200) out.level = Number(level[1]);
+      if (level && Number(level[1]) <= 200) { levels.add(Number(level[1])); out.rows.push(row); }
+      // Some details panels print the enhancement on the item tile instead of
+      // a level row. A plus may OCR as 中. Only accept it beside the named
+      // piece and below the explicit Gear Details heading.
+      if (!level && out.quality && out.slot && out.troop && /\bgear details\b/i.test(normalized)) {
+        var item = row.items.find(function (b) { return ALIASES[out.slot].test(b.text); });
+        var badge = item && row.items.find(function (b) { return b.x + b.w <= item.x && /^[+中]\s*\d{1,3}$/.test(matchText(b.text)); });
+        if (badge) {
+          var amount = Number(matchText(badge.text).slice(1));
+          if (amount <= 100) { levels.add(amount + (out.quality === 'red' ? 100 : 0)); out.rows.push(row); }
+        }
+      }
     });
+    if (levels.size === 1) out.level = levels.values().next().value;
+    if (masteries.size === 1) out.mastery = masteries.values().next().value;
     if (out.level > 100) out.quality = 'red';
     return out;
   }
@@ -147,9 +168,6 @@ function signature(image,tile,dx,dy){
   function canvas(width, height) {
     var out = document.createElement('canvas'); out.width = width; out.height = height; return out;
   }
-  function blob(canvas) {
-    return new Promise(function (resolve, reject) { canvas.toBlob(function (out) { if (out) resolve(out); else reject(new Error('Image unavailable')); }, 'image/png'); });
-  }
   function labelBand(bitmap, x, y, size, mastery) {
     var width = Math.round(size * .76), height = Math.round(size * (mastery ? .24 : .35));
     var band = canvas(width, height), ctx = band.getContext('2d', { willReadFrequently: true });
@@ -196,42 +214,36 @@ function signature(image,tile,dx,dy){
     }
     return { canvas: band, raw: raw, digits: digits, present: anchors.length > 0, clipped: clipped };
   }
-  async function overview(file, recognise) {
-    var bitmap = await createImageBitmap(file);
-    try {
-      if (bitmap.height < bitmap.width * 1.2 || bitmap.height > bitmap.width * 3.5) return null;
-      var scaled = canvas(360, Math.round(bitmap.height * 360 / bitmap.width)), ctx = scaled.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(bitmap, 0, 0, scaled.width, scaled.height);
-      var pixels = ctx.getImageData(0, 0, scaled.width, scaled.height), tiles = detect(pixels);
-      if (!tiles) return null;
-      var type = troop(pixels, tiles), scale = bitmap.width / scaled.width, result = [];
-      for (var i = 0; i < tiles.length; i++) {
-        var tile = tiles[i], x = tile.x * scale, y = tile.y * scale, size = tile.w * scale;
-        var preview = canvas(180, 180), labels = canvas(320, 220), labelCtx = labels.getContext('2d');
-        preview.getContext('2d').drawImage(bitmap, x - size * .1, y - size * .1, size * 1.15, size * 1.15, 0, 0, 180, 180);
-        var enhancement = labelBand(bitmap, x, y, size, false), mastery = labelBand(bitmap, x, y, size, true);
-        labelCtx.fillStyle = '#000'; labelCtx.fillRect(0, 0, 320, 220);
-        labelCtx.drawImage(enhancement.canvas, 15, 8, 290, 92);
-        labelCtx.drawImage(mastery.canvas, 15, 124, 290, 84);
-        var values, failed = false;
-        try {
-          values = enhancement.present || mastery.present ? overviewLabels((await recognise(await blob(labels))).items, tile.quality, 110, [enhancement.present, mastery.present]) : { level: tile.quality === 'red' ? 100 : 0, mastery: 0 };
-          if ((enhancement.present && values.level === null) || (mastery.present && values.mastery === null)) {
-            labelCtx.fillStyle = '#000'; labelCtx.fillRect(0, 0, 320, 220);
-            if (enhancement.present) labelCtx.drawImage(enhancement.digits, 15, 8, Math.min(290, 92 * enhancement.digits.width / enhancement.digits.height), 92);
-            if (mastery.present) labelCtx.drawImage(mastery.raw, 15, 124, 290, 84);
-            var retry = overviewLabels((await recognise(await blob(labels))).items, tile.quality, 110, [enhancement.present, mastery.present]);
-            if (values.level === null) values.level = retry.level;
-            if (values.mastery === null) values.mastery = retry.mastery;
-          }
-          if (!enhancement.present) values.level = tile.quality === 'red' ? 100 : 0;
-          if (!mastery.present) values.mastery = 0;
+  async function overview(bitmap, pixels, tiles, recognise) {
+    var type = troop(pixels, tiles), scale = bitmap.width / pixels.width, result = [];
+    for (var i = 0; i < tiles.length; i++) {
+      var tile = tiles[i], x = tile.x * scale, y = tile.y * scale, size = tile.w * scale;
+      var labels = canvas(320, 220), labelCtx = labels.getContext('2d');
+      var enhancement = labelBand(bitmap, x, y, size, false), mastery = labelBand(bitmap, x, y, size, true);
+      labelCtx.fillStyle = '#000'; labelCtx.fillRect(0, 0, 320, 220);
+      labelCtx.drawImage(enhancement.canvas, 15, 8, 290, 92);
+      labelCtx.drawImage(mastery.canvas, 15, 124, 290, 84);
+      var values, failed = false;
+      try {
+        values = enhancement.present || mastery.present ? overviewLabels((await recognise(labels)).items, tile.quality, 110, [enhancement.present, mastery.present]) : { level: 0, mastery: 0 };
+        if (enhancement.present && values.level === null || mastery.present && values.mastery === null) {
+          labelCtx.fillStyle = '#000'; labelCtx.fillRect(0, 0, 320, 220);
+          if (enhancement.present) labelCtx.drawImage(enhancement.digits, 15, 8, Math.min(290, 92 * enhancement.digits.width / enhancement.digits.height), 92);
+          if (mastery.present) labelCtx.drawImage(mastery.raw, 15, 124, 290, 84);
+          var retry = overviewLabels((await recognise(labels)).items, tile.quality, 110, [enhancement.present, mastery.present]);
+          if (values.level === null) values.level = retry.level;
+          if (values.mastery === null) values.mastery = retry.mastery;
         }
-        catch (error) { values = values || { level: null, mastery: null }; failed = true; }
-        result.push(Object.assign({ troop: type, slot: tile.slot, quality: tile.quality, overview: true, failed: failed, levelClipped: enhancement.clipped, preview: await blob(preview) }, values));
-      }
-      return result;
-    } finally { bitmap.close(); }
+        // The game leaves an unenhanced non-red tile blank. Red quality
+        // alone cannot establish the level if its number is hidden.
+        if (!enhancement.present) values.level = tile.quality === 'red' ? null : 0;
+        if (!mastery.present) values.mastery = tile.quality === 'red' ? null : 0;
+      } catch (error) { values = values || { level: null, mastery: null }; failed = true; }
+      var crop = { x: (tile.x - tile.w * .1) / pixels.width, y: (tile.y - tile.w * .1) / pixels.height,
+        w: tile.w * 1.15 / pixels.width, h: tile.w * 1.15 / pixels.height, unit: 'fraction' };
+      result.push(Object.assign({ troop: type, slot: tile.slot, quality: tile.quality, failed: failed, levelClipped: enhancement.clipped, crop: crop }, values));
+    }
+    return result;
   }
   var api = { parse: parse, detect: detect, troop: troop, overviewLabels: overviewLabels, overview: overview };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

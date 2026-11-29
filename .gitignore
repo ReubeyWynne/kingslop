@@ -17,6 +17,17 @@ node_modules/
 
 # AI tooling artifacts (untracked working files; never commit these)
 .dsh/*
+!.dsh/build-governor-import-art.cjs
+!.dsh/build-import-art.py
+!.dsh/import-destinations-check.mjs
+!.dsh/screen-import-corpus-check.cjs
+!.dsh/screen-import-global-check.cjs
+!.dsh/screen-import-guide-check.cjs
+!.dsh/import-fixtures/
+.dsh/import-fixtures/*
+!.dsh/import-fixtures/community/
+.dsh/import-fixtures/community/*
+!.dsh/import-fixtures/community/truth.json
 !.dsh/pet-portrait/
 .dsh/pet-portrait/*
 !.dsh/pet-portrait/exhibit.py

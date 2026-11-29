@@ -77,6 +77,50 @@
     while (y1 - 1 > y0 && row(y1 - 1) > 0.9) y1--;
     return { x0: run[0], y0: y0, x1: run[1], y1: y1 };
   }
+
+  // A Governor Profile has three vertically offset pairs of cards against a
+  // teal backdrop. Look for their upper and lower edges before fetching art.
+  function geometry(image) {
+    var teal = 0, all = 0;
+    for (var y = 0; y < image.height; y += 12) for (var x = 0; x < image.width; x += 12) {
+      var n = (y * image.width + x) * 4, a = image.data;
+      if (backdrop(a[n], a[n + 1], a[n + 2])) teal++;
+      all++;
+    }
+    if (teal < all * 0.065) return null;
+    var frame = content(image), width = frame.x1 - frame.x0, height = frame.y1 - frame.y0;
+    if (width < 65 || height < width * 1.1 || height > width * 3.5) return null;
+    var scale = width / WIDTH, side = SIDE * scale, thin = Math.max(1, Math.round(side * 0.045));
+    var wiggle = Math.max(1, Math.round(side * 0.075)), sampleStep = Math.max(1, Math.round(side * 0.17));
+    function edge(left, at) {
+      var best = 0;
+      for (var dy = -wiggle; dy <= wiggle; dy++) {
+        var yi = Math.round(at + dy);
+        if (yi - thin < frame.y0 || yi + thin >= frame.y1) continue;
+        var hits = 0;
+        for (var k = Math.round(side * 0.16); k < side * 0.87; k += sampleStep) {
+          var u = ((yi - thin) * image.width + left + k) * 4, v = u + 2 * thin * image.width * 4;
+          if (Math.abs(a[u] - a[v]) + Math.abs(a[u + 1] - a[v + 1]) + Math.abs(a[u + 2] - a[v + 2]) > 48) hits++;
+        }
+        if (hits > best) best = hits;
+      }
+      return best;
+    }
+    for (var top = frame.y0 + thin; top + (ROWS[2] + SIDE) * scale < frame.y1; top += Math.max(1, wiggle)) {
+      var paired = 0, supported = 0;
+      for (var row = 0; row < ROWS.length; row++) {
+        var left = row === 1 ? INNER : OUTER, at = top + ROWS[row] * scale, count = 0;
+        for (var col = 0; col < 2; col++) {
+          var sx = frame.x0 + Math.round((col ? WIDTH - left - SIDE : left) * scale);
+          if (edge(sx, at) >= 3 && edge(sx, at + side) >= 2) count++;
+        }
+        paired += count === 2 ? 1 : 0;
+        supported += count;
+      }
+      if (paired >= 2 && supported >= 4) return frame;
+    }
+    return null;
+  }
   // A box of an image resampled to `width` wide: averaged when shrinking, blended when growing.
   function resize(image, box, width) {
     var scale = width / (box.x1 - box.x0), height = Math.max(1, Math.round((box.y1 - box.y0) * scale)), data = new Uint8ClampedArray(width * height * 4), step = 1 / scale;
@@ -254,11 +298,6 @@
     if (!size) return 0.12;
     return 3 * (Math.abs((mark.x1 - mark.x0) / side - size[0]) + Math.abs((mark.y1 - mark.y0) / side - size[1]));
   }
-  function grey(image, box) {
-    var sum = 0, n = 0;
-    for (var y = box.y0; y < box.y1; y++) for (var x = box.x0; x < box.x1; x++) { var p = px(image, x, y); sum += hsv(p[0], p[1], p[2]).s; n++; }
-    return n > 0 && sum / n < 0.15;
-  }
   /* The three charms under a card sit in fixed slots: centred at 18%, 50% and 82% across it,
      just below it, each about a third of its width. Whatever is behind them (the backdrop, a
      glow, the governor's cape or beard) varies, so a charm is found by its own colour: the
@@ -308,6 +347,41 @@
     });
     return { prepared: true, gear: gear, charms: charms };
   }
+
+  // Versioned binary samples from .dsh/build-governor-import-art.cjs.
+  // Gear uses RGB plus one opaque-mask bit per cell; charms also need alpha.
+  function decodeDescriptors(buffer) {
+    var bytes = new Uint8Array(buffer), p = 1, gear = {}, charms = {};
+    if (bytes[0] !== 1) throw new Error('Unknown Governor Profile descriptor version');
+    function take(size) {
+      if (p + size > bytes.length) throw new Error('Incomplete Governor Profile descriptors');
+      var part = bytes.subarray(p, p + size); p += size; return part;
+    }
+    function card(n) {
+      var size = n * n, rgb = take(size * 3), alpha = take(Math.ceil(size / 8)), out = new Uint8Array(size * 4);
+      for (var i = 0; i < size; i++) {
+        out[i * 4] = rgb[i * 3]; out[i * 4 + 1] = rgb[i * 3 + 1]; out[i * 4 + 2] = rgb[i * 3 + 2];
+        out[i * 4 + 3] = alpha[i >> 3] & (1 << (i & 7)) ? 255 : 0;
+      }
+      return out;
+    }
+    var looks = Array.from(new Set(data.gear.levels.map(function (row) { return row.tier + '-' + row.grade; })));
+    data.gear.pieces.forEach(function (piece) {
+      gear[piece.id] = looks.map(function (key) {
+        var parts = key.split('-');
+        return { tier: parts[0], grade: Number(parts[1]), sample10: card(10), sample20: card(20) };
+      });
+    });
+    data.troops.forEach(function (troop) {
+      charms[troop] = data.charms.levels.map(function (_, i) {
+        var bits = take(CELL * CELL / 8), art = take(LOOK * LOOK * 4), shape = new Uint8Array(CELL * CELL);
+        for (var j = 0; j < shape.length; j++) shape[j] = bits[j >> 3] >> (j & 7) & 1;
+        return { level: i + 1, shape: shape, art: art };
+      });
+    });
+    if (p !== bytes.length) throw new Error('Unexpected Governor Profile descriptor data');
+    return { prepared: true, gear: gear, charms: charms };
+  }
   /* A reading is sure when its match is close and clearly ahead of the runner-up. Raw margins
      run 0–1 with right readings from about 0.45; they are scaled so that point lands on the
      import dock's doubt line (0.75), and a card placed opposite its partner counts for less.
@@ -316,8 +390,8 @@
   function calibrate(raw) { return Math.round(Math.min(1, Math.max(0, raw) * DOUBT / SURE) * 100) / 100; }
   /* Is this a Governor Profile at all? The card search alone, which needs only the gear
      templates: 0..1, for the import dock's probe. */
-  function find(image, templates) {
-    var prepared = prepare(templates), place = locate(resize(image, content(image), WIDTH), prepared);
+  function find(image, templates, frame) {
+    var prepared = prepare(templates), place = locate(resize(image, frame || content(image), WIDTH), prepared);
     return place && place.fit <= FIT && place.depth <= DEPTH ? 0.9 : 0;
   }
   function read(image, templates) {
@@ -333,18 +407,18 @@
       prepared.gear[id].forEach(function (t) { var d = distance(seen, t.sample20, 20, WHOLE); if (!tiers[t.tier] || d < tiers[t.tier]) tiers[t.tier] = d; });
       var byTier = Object.keys(tiers).sort(function (a, b) { return tiers[a] - tiers[b]; }), tier = byTier[0];
       var badge = badged(image, card), grades = prepared.gear[id].filter(function (t) { return t.tier === tier && (badge ? t.grade > 0 : t.grade === 0); }).map(function (t) { return { grade: t.grade, d: distance(seen, t.sample20, 20, BADGE) + distance(seen, t.sample20, 20, WHOLE) }; }).sort(function (a, b) { return a.d - b.d; });
-      var starCount = stars(image, card), level = gearLevel(tier, grades[0].grade, starCount);
+      var starCount = stars(image, card), grade = grades[0] ? grades[0].grade : null, level = grade === null ? null : gearLevel(tier, grade, starCount);
       var tierSure = Math.min(1, (1 - tiers[tier] / 0.25) * Math.min(1, ((byTier[1] ? tiers[byTier[1]] : 1) - tiers[tier]) / 0.05));
       var gradeSure = grades[1] ? Math.min(1, (grades[1].d - grades[0].d) / 0.04) : 1;
       var confidence = Math.max(0, Math.min(tierSure, gradeSure));
       if (level === null) confidence = 0;
-      result.gear[id] = { level: level, tier: tier, grade: grades[0].grade, stars: starCount, confidence: calibrate(confidence), box: card };
+      result.gear[id] = { level: level, tier: tier, grade: grade, stars: starCount, confidence: calibrate(confidence), box: card };
       var marks = gems(image, card, troop);
       [1, 2, 3].forEach(function (c) {
         var mark = marks[c - 1], key = id + '-' + c;
         if (!mark) { result.charms[key] = { level: null, confidence: 0, box: null }; return; }
-        // No troop colour in the slot: an empty socket is a grey triangle; anything else is unread.
-        if (mark.empty) { var socket = grey(image, mark.slot); result.charms[key] = { level: socket ? 0 : null, confidence: socket ? 0.8 : 0, troop: null, box: mark.slot }; return; }
+        // Without a visible charm, there is no evidence of its level or that the slot is empty.
+        if (mark.empty) { result.charms[key] = { level: null, confidence: 0, troop: null, box: mark.slot }; return; }
         var colour = troop;
         // Outline and look together: outlines alone repeat across levels, looks blur at this size.
         var shape = shapeOf(image, mark, function (p) { return mark.test(p[0], p[1], p[2]); }), seenLook = sample(image, mark, LOOK, false), scored = prepared.charms[troop].map(function (t) { var d = look(seenLook, t.art, mark.ground); return { level: t.level, d: d, score: overlap(shape, OUTLINES[t.level] || t.shape) - 2 * d - sizeOff(t.level, mark, card) }; }).sort(function (a, b) { return b.score - a.score; });
@@ -357,5 +431,5 @@
     });
     return result;
   }
-  return { read: read, find: find, prepare: prepare, content: content, outlines: function (o) { OUTLINES = o; }, LEFT: LEFT, RIGHT: RIGHT, WIDTH: WIDTH };
+  return { read: read, find: find, geometry: geometry, prepare: prepare, decodeDescriptors: decodeDescriptors, content: content, outlines: function (o) { OUTLINES = o; }, LEFT: LEFT, RIGHT: RIGHT, WIDTH: WIDTH };
 });

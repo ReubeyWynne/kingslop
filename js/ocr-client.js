@@ -7,7 +7,7 @@
    OcrClient.create({ onProgress: fn })   → fn({ loaded, total }) while the models
                                             download (total null when unknown)
    ocr.warm()                       → Promise
-   ocr.read(blob, { useful })       → Promise<{ items, metrics, preview }>
+   ocr.read(image, { preview: false, transfer: true }) → Promise<{ items, metrics, preview, width, height }>
    ocr.close()                      → drops the worker and fails reads in flight
 
    `preview` is an ImageBitmap of what the detector saw (or null); the caller owns
@@ -84,7 +84,7 @@
       return worker;
     }
 
-    function ask(type, blob) {
+    function ask(type, image, opts) {
       return new Promise(function (resolve, reject) {
         var id = ++seq;
         var timer = setTimeout(function () {
@@ -98,7 +98,13 @@
           reject: function (e) { clearTimeout(timer); reject(e); }
         };
         try {
-          start().postMessage({ id: id, type: type, blob: blob });
+          var transfer = opts && opts.transfer;
+          var bitmap = transfer || typeof root.ImageBitmap === 'function' && image instanceof root.ImageBitmap;
+          var msg = { id: id, type: type, preview: !opts || opts.preview !== false };
+          if (bitmap) msg.bitmap = image;
+          else if (image) msg.blob = image;
+          if (transfer) start().postMessage(msg, [image]);
+          else start().postMessage(msg);
         } catch (e) {
           clearTimeout(timer);
           delete pending[id];
@@ -108,9 +114,11 @@
       });
     }
 
-    function once(blob) {
-      return ask('predict', blob).then(function (m) {
-        return { items: m.items || [], metrics: m.metrics || null, preview: m.preview || null };
+    function once(image, opts) {
+      return ask('predict', image, opts).then(function (m) {
+        if (m.backend === 'wasm') backend = 'wasm';
+        return { items: m.items || [], metrics: m.metrics || null, preview: m.preview || null,
+          width: m.width, height: m.height, attempts: m.attempts };
       });
     }
 
@@ -118,17 +126,17 @@
     // nothing usable — only the caller can tell, so it passes `useful`. When the
     // first read is useless, drop the GPU for the session and read once more on
     // wasm; the better of the two reads is returned, the other's preview closed.
-    function read(blob, opts) {
-      var useful = opts && opts.useful;
-      return once(blob).then(function (first) {
+    function read(image, opts) {
+      var useful = opts && !opts.transfer && opts.useful;
+      return once(image, opts).then(function (first) {
         if (!useful || backend === 'wasm' || useful(first)) return first;
         return ask('useWasm')
-          .then(function () { backend = 'wasm'; return once(blob); })
+          .then(function () { backend = 'wasm'; return once(image, opts); })
           .then(function (second) {
             if (useful(second)) { closeBitmap(first.preview); return second; }
             closeBitmap(second.preview);
             return first;
-          }, function () { return first; });
+          }, function (err) { closeBitmap(err.preview); return first; });
       });
     }
 

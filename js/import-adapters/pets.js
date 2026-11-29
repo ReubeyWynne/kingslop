@@ -64,11 +64,36 @@
   function signature(px, tile) { return S.signature(px, { x: tile.x + tile.w * 0.1, y: tile.y + tile.h * 0.32, w: tile.w * 0.8, h: tile.h * 0.6 }); }
   function identify(sig) { return S.identify(sig, REFS, MATCH, MARGIN); }
 
-  // "Lv. 70", "Lv.26↑", "LV 5O": the last run of digits (O and l read as
-  // digits) that holds at least one real digit.
-  function level(words) {
-    var runs = (T.normalise(words.join(' ')).match(/[0-9OoIl|]+/g) || []).filter(function (r) { return /\d/.test(r); });
-    var n = runs.length ? T.parseCount(runs[runs.length - 1]) : null;
+  function popover(px, tiles) {
+    var rows = new Map();
+    tiles.forEach(function (tile) { rows.set(tile.y, (rows.get(tile.y) || 0) + 1); });
+    return tiles.some(function (tile) { return tile.y + tile.h > px.height * 0.73; }) &&
+      Array.from(rows.values()).some(function (n) { return n === 4; }) &&
+      tiles.every(function (tile) {
+        var centre = (tile.x + tile.w / 2) / px.width;
+        return [0.16, 0.33, 0.50, 0.67].some(function (x) { return Math.abs(centre - x) < 0.045; });
+      });
+  }
+  function matches(px, tools, tiles) {
+    var refs = S.refsWith(REFS, tools.art && tools.art.refs && tools.art.refs.pets);
+    return S.matchTiles(tiles, function (tile) { return signature(px, tile); }, refs, MATCH, MARGIN);
+  }
+
+  // The isolated portrait header has one level, optionally with a known
+  // label and the game's upgrade arrow. Two numbers do not identify a level.
+  function level(words, aliases) {
+    var text = T.labelText(words.join(' ')).replace(/\s*[↑⬆▲]\s*$/, '').trim();
+    var labels = (aliases || ['Lv.', 'Lv']).map(function (word) { return T.labelText(word).replace(/[.:\s]+$/, ''); });
+    var hit = /([0-9oil|]{1,3})$/.exec(text), digits;
+    if (hit) {
+      // The level badge's separator is often read as a colon or a dash.
+      var before = text.slice(0, hit.index), prefix = before.replace(/[.:\s-]+$/, '').replace(/^ly$/, 'lv');
+      if ((!before || labels.indexOf(prefix) !== -1) && /\d/.test(hit[1])) digits = hit[1];
+    } else {
+      var suffix = /^([0-9oil|]{1,3})\s*([级級])$/.exec(text);
+      if (suffix && labels.indexOf(suffix[2]) !== -1 && /\d/.test(suffix[1])) digits = suffix[1];
+    }
+    var n = digits ? T.parseCount(digits.replace(/i/g, '1')) : null;
     return n !== null && n >= 1 && n <= MAX_LEVEL ? n : null;
   }
 
@@ -77,26 +102,36 @@
     sourceType: 'pets',
     layout: 'grid',
     detect: function (p) {
-      var text = p.rows.map(function (r) { return T.fold(r.text); }).join(' ');
-      return text.indexOf(T.fold('pet list')) !== -1 && text.indexOf(T.fold('adventure')) !== -1 ? 0.8 : 0;
+      var text = p.rows.map(function (r) { return r.text; }).join(' ');
+      return S.label(p, text, 'pet-list', ['Pet List']) &&
+        S.label(p, text, 'pet-adventure', ['Adventure']) ? 0.8 : 0;
     },
-    read: function (p, tools) {
+    probe: function (px, tools) {
+      var w = px.width, h = px.height;
+      if (h < w * 1.3 || h > w * 3.5) return 0;
+      // The portrait grid has a white left gutter just above the bottom buttons.
+      var x = Math.round(w * 0.07), hits = 0;
+      for (var y = Math.round(h * 0.65); y < h * 0.94; y += 8) if (white(px.data, (y * w + x) * 4)) hits++;
+      if (hits < 5) return 0;
+      var tiles = findTiles(px);
+      if (!popover(px, tiles)) return 0;
+      var hit = matches(px, tools || {}, tiles);
+      if (tools) tools.pets = hit;
+      return !hit.ambiguous && hit.found.length >= 2 && hit.found.every(function (f) { return f.match.dist <= 0.055 && f.match.gap >= 0.025; })
+        ? { score: 0.94, found: hit.found } : 0;
+    },
+    read: function (p, tools, evidence) {
       if (!tools || !tools.pixels || !tools.readRegions) return [];
-      var px = tools.pixels, seen = {}, found = [];
-      findTiles(px).forEach(function (tile) {
-        var match = identify(signature(px, tile));
-        if (!match || seen[match.id]) return;
-        seen[match.id] = true;
-        found.push({ tile: tile, match: match });
-      });
+      var px = tools.pixels, found = evidence ? evidence.found : (tools.pets || matches(px, tools, findTiles(px))).found;
       if (!found.length) return [];
+      var aliases = S.labels(p, 'level', ['Lv.', 'Lv']);
       var boxes = found.map(function (f) { var t = f.tile; return S.fraction({ x: t.x + t.w * 0.3, y: t.y, w: t.w * 0.7, h: t.h * 0.3 }, px); });
       return tools.readRegions(boxes).then(function (reads) {
         return found.map(function (f, i) {
-          var value = level((reads[i] || []).map(function (it) { return String(it.text || ''); }));
+          var value = level((reads[i] || []).map(function (it) { return String(it.text || ''); }), aliases);
           return {
             target: 'pet', id: f.match.id, label: f.match.label, value: value, unit: 'level',
-            confidence: value === null ? 0 : Math.max(0, 0.95 - f.match.dist * 2),
+            confidence: value === null ? 0 : Math.max(0, 0.95 - f.match.dist * 2), min: 1, max: MAX_LEVEL,
             crop: S.fraction(f.tile, px), note: ''
           };
         });

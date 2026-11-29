@@ -32,23 +32,16 @@
     { key: 'lethality', words: ['Lethality'], label: 'Lethality' },
     { key: 'health', words: ['Health'], label: 'Health' }
   ];
-  var PCT = /(\d+(?:[.,]\d+)?)\s*%/g;
-
-  function folded(row) { return T.fold(row.text); }
-  // The popup's title; the battle report has none, so this keeps the two apart.
-  function titled(p) { return p.rows.some(function (r) { return /bonus overview/.test(folded(r)); }); }
-  // "Squads' Attack" is only ever on this popup. A merged "Squads'Lethality" folds to two words.
-  function row(r) {
-    var f = folded(r).replace(/squads(?=[a-z])/, 'squads ');
-    var who = ROWS.filter(function (x) { return T.wordIn(f, x.words); })[0];
-    var stat = STATS.filter(function (x) { return T.wordIn(f, x.words); })[0];
-    return who && stat ? { who: who, stat: stat } : null;
-  }
-  function lastPercent(text) {
-    var hit, last = null;
-    PCT.lastIndex = 0;
-    while ((hit = PCT.exec(T.normalise(text))) !== null) last = parseFloat(hit[1].replace(',', '.'));
-    return last;
+  function titled(p) { return p.rows.some(function (r) { return S.label(p, r.text, 'bonus-overview', ['Bonus Overview']); }); }
+  function row(p, r) {
+    var hits = T.percentHits(r.text), candidates = [];
+    if (hits.length !== 1 || hits[0].value < 0 || hits[0].value > 100000) return null;
+    ROWS.forEach(function (who) {
+      STATS.forEach(function (stat) {
+        if (S.statLabel(p, r.text, who.key, stat.key, who.words, stat.words)) candidates.push({ who: who, stat: stat, value: hits[0].value });
+      });
+    });
+    return candidates.length === 1 ? candidates[0] : null;
   }
 
   var adapter = {
@@ -58,25 +51,27 @@
     sheet: 'bonus-overview',
     // Above the battle report's 0.85: both have "Infantry Attack 218.5%" rows.
     detect: function (p) {
-      var hits = p.rows.filter(function (r) { return row(r) && lastPercent(r.text) !== null; });
-      if (!hits.length) return 0;
+      var hits = p.bonusOverview = p.rows.map(function (r) { return row(p, r); });
       if (titled(p)) return 0.95;
-      return hits.some(function (r) { return row(r).who.key === 'squads'; }) ? 0.9 : 0;
+      return hits.some(function (hit) { return hit && hit.who.key === 'squads'; }) ? 0.9 : 0;
     },
     read: function (p) {
-      var seen = {}, out = [];
-      p.rows.forEach(function (r) {
-        var at = row(r), value = lastPercent(r.text);
-        if (!at || value === null) return;
-        var id = 'ov-' + at.who.key + '-' + at.stat.key;
-        if (seen[id]) return; // the topmost row wins
-        seen[id] = true;
+      var seen = new Map(), out = [];
+      p.rows.forEach(function (r, i) {
+        var at = p.bonusOverview ? p.bonusOverview[i] : row(p, r);
+        if (!at) return;
+        var id = 'ov-' + at.who.key + '-' + at.stat.key, value = at.value;
+        if (seen.has(id)) {
+          if (seen.get(id).value !== value) { seen.get(id).value = null; seen.get(id).confidence = 0; }
+          return;
+        }
         var crop = S.rowCrop([r], p.width);
         out.push({
           target: 'sheet', sheet: 'bonus-overview', id: id, label: at.who.label + ' ' + at.stat.label,
           value: Math.round(value * 10) / 10, unit: 'percent', step: 0.1, min: 0, max: 100000,
           confidence: 0.9, crop: crop, y: crop.y, group: id, cols: 1
         });
+        seen.set(id, out[out.length - 1]);
       });
       return out;
     }

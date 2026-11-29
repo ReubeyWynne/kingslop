@@ -440,6 +440,13 @@ jobs:
               - js/ocr-*.js
               - js/screen-import*.js
               - js/import-*.js
+              - js/import-*.mjs
+              - js/screen-import*.mjs
+              - js/import-art.json
+              - js/governor-import-art.bin
+              - js/pages/screen-import.mjs
+              - _includes/screen-import.html
+              - _includes/topbar.html
               - js/import-adapters/**
               - js/hero-gear-ocr.js
               - js/governor-ocr.js
@@ -612,6 +619,9 @@ jobs:
       - name: Check screen import adapters
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/screen-import-check.cjs
+      - name: Check screenshot import destinations
+        if: needs.changes.outputs.logic == 'true'
+        run: node .dsh/import-destinations-check.mjs
       - name: Check unit inputs
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/unit-input-check.cjs
@@ -813,9 +823,15 @@ jobs:
       - name: Check screenshot import dock
         if: matrix.group == 'import'
         run: node .dsh/screen-import-ui-check.cjs
-      - name: Check the screenshot recipe in the import dock
+      - name: Check the screenshot guide
         if: matrix.group == 'import'
-        run: node .dsh/screen-import-recipe-check.cjs
+        run: node .dsh/screen-import-guide-check.cjs
+      - name: Check global mixed screenshot imports
+        if: matrix.group == 'import'
+        run: node .dsh/screen-import-global-check.cjs
+      - name: Check English and Japanese OCR fixtures
+        if: matrix.group == 'import'
+        run: node .dsh/screen-import-corpus-check.cjs
       - name: Upload previews
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

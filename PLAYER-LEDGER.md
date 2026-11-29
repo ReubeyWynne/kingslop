@@ -110,9 +110,19 @@ Writes notify subscribers and emit `player-ledger:change`. Browser storage event
 
 The first store read migrates a valid `bh:hero-gear:v1` save, even when a different tool accesses the store first. It retains gear, resource balances, XP parts and preferences. The original storage entry is kept unchanged, so migration is reversible and repeat reads do not import it again. Invalid legacy saves, corrupt unified saves, future schema versions and storage failures are surfaced without replacing the saved bytes with defaults.
 
-`exportJSON()` exports the whole player ledger with its inventory history beside it, as a top-level `history` (`{ schemaVersion: 1, entries }`, see [Inventory history](#inventory-history)). The existing export button downloads `kingshot-player.json`. `importJSON(data, engine, expectedRevision)` validates a unified save before replacing it; it also accepts the old hero-gear format and updates only hero equipment, its resources and preferences. A file's `history` is validated whole and replaces the local history (folded and capped like a live one), and the import itself is not recorded as a change; another history schema version or a malformed entry rejects the file and changes nothing. A file exported before the history was included has no `history`: it imports as before, the local history is kept and the import is recorded like any other write. The history never lands inside the stored save. `backup()` returns the same object `exportJSON()` serialises; save-file import and screenshot import keep it for undo, so undo restores the history too. File import supports undo. Hero gear reset affects that tool's equipment, resources and preferences while retaining other inventory and import history.
+`exportJSON()` exports the whole player ledger with its inventory history beside it, as a top-level `history` (`{ schemaVersion: 1, entries }`, see [Inventory history](#inventory-history)). The existing export button downloads `kingshot-player.json`. `importJSON(data, engine, expectedRevision)` validates a unified save before replacing it. It also accepts the old hero-gear format and updates only hero equipment, resources and preferences. A valid file history replaces the local history; a malformed history or unknown history version changes nothing. A file without `history` preserves the local history and records the import like any other write. `backup()` returns the same object that `exportJSON()` serialises. Save-file undo uses that backup. Hero gear reset affects only that tool's equipment, resources and preferences.
 
-Screenshot review remains explicit. SHA-256 hashes of the original uploaded files identify confirmed imports. Records contain source type, timestamp, confirmation state and equipment before/after deltas, including review corrections. Duplicate confirmed files cannot be applied again; unread fields retain previous values. Undo restores the prior ledger, including history, allowing the file to be reviewed again. Records have `sourceType` `hero-gear` (equipment `itemDelta`) `backpack` (inventory `inventoryDelta`, `{ id: { before, after } }`) or `pets` (levels `petDelta`, same shape; a level marks the pet tamed and keeps its Advance only when the level is unchanged). `applyImport(record, expectedRevision)` writes a reviewed record's inventory, pet levels and equipment with `screenshot` provenance and its `importId`, and refuses a content hash already in the history. Every record comes from the shared import panel; its adapters are described in [SCREENSHOT-IMPORT.md](SCREENSHOT-IMPORT.md). Battle reports are the exception: they fill the simulator's sheet and leave no record.
+Screenshot imports write only confirmed fields. The history records the original file's SHA-256, timestamp, source type and before/after values. `applyImport(record, expectedRevision, true)` writes the record and its fields in one revision, with `screenshot` provenance and the record's `importId`. It returns the data needed by `undoImport`, which restores only fields that still match the import. Unrelated later writes stay in place.
+
+| Source type | Record fields |
+| --- | --- |
+| `backpack` | `inventoryDelta` |
+| `hero-gear` | `itemDelta` |
+| `pets` | `petDelta` |
+| `governor` | `governorGearDelta`, `governorCharmsDelta` |
+| `bonus-overview` | `overviewDelta` |
+
+The delta entries are `{ before, after }`, keyed by the item, piece, slot or row. For pets, a level marks the pet tamed and retains its Advance only if the level is unchanged. A confirmed file cannot overwrite its previous import. A Bonus Overview file can add complete rows if those rows were not previously recorded for that hash. Battle Details go to the simulator draft and do not enter ledger history or backups. See [Screenshot import](SCREENSHOT-IMPORT.md).
 
 ## Inventory history
 
@@ -122,4 +132,4 @@ It travels with the save file (see [Migration and recovery](#migration-and-recov
 
 ## Validation
 
-Run `node .dsh/player-ledger-check.cjs` and `node .dsh/hero-gear-check.cjs`. Site CI also builds Jekyll and runs the existing visual and interaction checks, updated to read the shared store. Interaction coverage includes same-page notifications, cross-tab balances, export, rejected future-schema files, import, undo and reload.
+Run `node .dsh/player-ledger-check.cjs`, `node .dsh/import-destinations-check.mjs` and `node .dsh/hero-gear-check.cjs`. Site CI also builds Eleventy and checks same-page notifications, cross-tab balances, export, rejected future-schema files, import, undo and reload.

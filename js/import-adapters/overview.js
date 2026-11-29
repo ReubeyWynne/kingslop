@@ -31,51 +31,128 @@
     { id: 'speedup-general', words: ['General'] }
   ];
 
-  function folded(row) { return T.fold(row.text); }
-  function isOverview(p) {
-    return p.rows.some(function (r) { var f = folded(r); return f.indexOf('overview') !== -1 && f.indexOf('speedup') !== -1; });
+  // The Latin/CJK model can substitute simplified characters in a Japanese
+  // heading. Only normalise these lookalikes in the two Overview headers.
+  function headingForm(text) {
+    return T.labelText(text).replace(/資/g, '资').replace(/統/g, '统')
+      .replace(/計/g, '计').replace(/[総總稔]/g, '总').replace(/[\sと]/g, '');
   }
-  function hasRow(p, word) {
-    return p.rows.some(function (r) { return folded(r).indexOf(word) !== -1; });
+  function headingLabel(page, text, key, defaults) {
+    if (S.label(page, text, key, defaults)) return true;
+    var form = headingForm(text);
+    return /[\p{Script=Han}]/u.test(form) &&
+      S.labels(page, key, defaults).some(function (label) { return headingForm(label) === form; });
   }
 
-  // The first row naming the thing, from the header row down.
-  function labelRow(p, words) {
-    for (var i = 0; i < p.rows.length; i++) if (T.wordIn(folded(p.rows[i]), words)) return i;
-    return -1;
+  // Use the mined icon only when the layout identifies two numeric columns
+  // in an Overview row but OCR cannot read that row's label.
+  var preparedIcons = new WeakMap();
+  function resourceIcon(page, row, pixels) {
+    var art = page.art && page.art.resourceIcons;
+    if (!pixels || !art) return null;
+    var refs = preparedIcons.get(art);
+    if (!refs) {
+      refs = RESOURCES.map(function (spec) {
+        var samples = [], hex = art[spec.id] || '';
+        if (!/^[\da-f]{2048}$/.test(hex)) return null;
+        for (var i = 0; i < 256; i++) {
+          var at = i * 8;
+          if (parseInt(hex.slice(at + 6, at + 8), 16) > 231) {
+            samples.push([i % 16 + 0.5, (i >> 4) + 0.5, parseInt(hex.slice(at, at + 2), 16),
+              parseInt(hex.slice(at + 2, at + 4), 16), parseInt(hex.slice(at + 4, at + 6), 16)]);
+          }
+        }
+        return samples.length ? { spec: spec, samples: samples } : null;
+      }).filter(Boolean);
+      preparedIcons.set(art, refs);
+    }
+    if (refs.length !== RESOURCES.length) return null;
+    var w = pixels.width, h = pixels.height, cy = Math.round(row.cy * h / page.height);
+    var data = pixels.data, step = Math.max(1, Math.round(w / 180)), dy = Math.max(1, Math.round(w * 0.009));
+    var ranked = refs.map(function (ref) {
+      var best = Infinity, samples = ref.samples;
+      for (var cx = Math.round(w * 0.095); cx <= w * 0.16; cx += step) {
+        for (var y = cy - dy; y <= cy + dy; y += step) {
+          for (var size = Math.round(w * 0.068); size <= w * 0.105; size += step) {
+            if (y - size / 2 < 0 || y + size / 2 >= h) continue;
+            var diff = 0, scale = size / 16, x0 = cx - size / 2, y0 = y - size / 2;
+            for (var sample of samples) {
+              var k = (Math.floor(y0 + sample[1] * scale) * w + Math.floor(x0 + sample[0] * scale)) * 4;
+              diff += Math.abs(data[k] - sample[2]) + Math.abs(data[k + 1] - sample[3]) + Math.abs(data[k + 2] - sample[4]);
+            }
+            best = Math.min(best, diff / (3 * samples.length));
+          }
+        }
+      }
+      return { spec: ref.spec, best: best };
+    }).sort(function (a, b) { return a.best - b.best; });
+    return ranked[0].best <= 24 && ranked[1].best - ranked[0].best >= 10 ? ranked[0].spec : null;
   }
 
-  // Rounded amounts on a row, left to right: "207.60M", "597.91M".
-  function amounts(row) {
-    return row.items.map(function (b) { return T.parseShort(b.text); }).filter(function (n) { return n !== null; });
+  function title(p) {
+    return p.rows.find(function (r) {
+      return r.items.some(function (box) { return headingLabel(p, box.text, 'overview-resources', ['Overview: Resources & Speedups']); }) ||
+        headingLabel(p, r.text, 'overview-resources', ['Overview: Resources & Speedups']) ||
+        ['Overview', 'Resources', 'Speedups'].every(function (word) { return T.labelMatch(r.text, [word]); });
+    });
+  }
+  function stock(p, heading) {
+    return p.boxes.find(function (b) {
+      return b.cy > heading.cy && b.cx > p.width * 0.6 && headingLabel(p, b.text, 'overview-stock', ['In Stock', 'Stock']);
+    });
+  }
+  function labelled(p, row, specs) {
+    var hits = specs.filter(function (spec) { return S.label(p, row.text, spec.id, spec.words); });
+    return hits.length === 1 ? hits[0] : null;
+  }
+  function proposal(spec, row, page, value, unit) {
+    return { target: 'inventory', id: spec.id, value: value, min: 0, max: 1e15,
+      confidence: value === null ? 0 : 0.9, label: spec.words[0], crop: S.rowCrop(row, page.width), note: '', unit: unit };
+  }
+  function distinct(rows) {
+    var all = new Map();
+    rows.forEach(function (row) {
+      if (!all.has(row.id)) all.set(row.id, row);
+      else { all.get(row.id).value = null; all.get(row.id).confidence = 0; }
+    });
+    return Array.from(all.values());
+  }
+  function durations(p, heading) {
+    var aliases = ['day', 'hour', 'minute', 'second'].map(function (unit) { return S.labels(p, 'duration-' + unit, []); });
+    return p.rows.flatMap(function (r, i) {
+      if (r.cy <= heading.cy) return [];
+      var spec = labelled(p, r, SPEEDUPS);
+      if (!spec) return [];
+      var text = r.items.filter(function (b) { return b.cx >= p.width * 0.55; }).map(function (b) { return b.text; }).join(' ');
+      var next = p.rows[i + 1], evidence = [r];
+      if (next && next.items.every(function (b) { return b.cx < p.width * 0.55; }) &&
+          S.label(p, next.text, 'overview-speedups', ['Speedup', 'Speedups'])) evidence.push(next);
+      return [proposal(spec, evidence, p, T.gameDuration(text, aliases), 'minutes')];
+    });
   }
 
   var resources = {
     id: 'overview-resources',
     sourceType: 'backpack',
     detect: function (p) {
-      if (!isOverview(p)) return 0;
-      return hasRow(p, 'stock') && labelRow(p, ['Bread']) !== -1 ? 0.95 : 0;
+      var heading = title(p);
+      return heading && stock(p, heading) ? 0.95 : 0;
     },
-    read: function (p) {
-      return RESOURCES.map(function (spec) {
-        var i = labelRow(p, spec.words);
-        var proposal = { target: 'inventory', id: spec.id, value: null, confidence: 0, label: spec.words[0], crop: null, note: '' };
-        if (i === -1) return proposal;
-        var row = p.rows[i], found = amounts(row);
-        proposal.crop = S.rowCrop([row], p.width);
-        // Two figures are Items then In Stock, and In Stock is the total. One
-        // alone can't be placed in its column with certainty, so it is offered
-        // as the total but flagged.
-        if (found.length >= 2) {
-          proposal.value = found[found.length - 1];
-          proposal.confidence = 0.9;
-        } else if (found.length === 1) {
-          proposal.value = found[0];
-          proposal.confidence = 0.5;
+    read: function (p, tools) {
+      var heading = title(p), total = heading && stock(p, heading);
+      if (!total) return [];
+      return distinct(p.rows.flatMap(function (row) {
+        if (row.cy <= total.cy) return [];
+        var spec = labelled(p, row, RESOURCES);
+        // The column heading establishes which value is the total, including
+        // when OCR drops the Items value. A lone Items value is never reused.
+        var figures = row.items.filter(function (box) { return Math.abs(box.cx - total.cx) <= p.width * 0.13; })
+          .map(function (box) { return T.parseShort(box.text); }).filter(function (n) { return n !== null && n <= 1e15; });
+        if (!spec && figures.length === 1 && row.items.some(function (box) { return box.cx >= p.width * 0.35 && box.cx < total.cx - p.width * 0.13 && T.parseShort(box.text) !== null; })) {
+          spec = resourceIcon(p, row, tools && tools.pixels);
         }
-        return proposal;
-      });
+        return spec ? [proposal(spec, [row], p, figures.length === 1 ? figures[0] : null, 'count')] : [];
+      }));
     }
   };
 
@@ -83,30 +160,12 @@
     id: 'overview-speedups',
     sourceType: 'backpack',
     detect: function (p) {
-      if (!isOverview(p)) return 0;
-      var timed = p.rows.filter(function (r) { return T.parseDuration(r.text) !== null && T.wordIn(folded(r), ['General', 'Construction', 'Research']); });
-      return timed.length ? 0.95 : 0;
+      var heading = title(p);
+      return heading && !stock(p, heading) && durations(p, heading).some(function (row) { return row.value !== null; }) ? 0.95 : 0;
     },
     read: function (p) {
-      var used = {};
-      return SPEEDUPS.map(function (spec) {
-        var proposal = { target: 'inventory', id: spec.id, value: null, confidence: 0, label: spec.words[0], crop: null, note: '' };
-        for (var i = 0; i < p.rows.length; i++) {
-          if (used[i] || !T.wordIn(folded(p.rows[i]), spec.words)) continue;
-          var minutes = T.parseDuration(p.rows[i].text);
-          if (minutes === null) continue;
-          used[i] = true;
-          // A label that wraps ("Soldier Training / Speedup") leaves its second
-          // line just below; it belongs in the cut-out too.
-          var parts = [p.rows[i]], next = p.rows[i + 1];
-          if (next && T.parseDuration(next.text) === null && /^speedups?$/.test(folded(next))) parts.push(next);
-          proposal.crop = S.rowCrop(parts, p.width);
-          proposal.value = minutes;
-          proposal.confidence = 0.9;
-          break;
-        }
-        return proposal;
-      });
+      var heading = title(p);
+      return heading ? distinct(durations(p, heading)) : [];
     }
   };
 

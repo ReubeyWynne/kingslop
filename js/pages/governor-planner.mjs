@@ -2,8 +2,8 @@
    and materials live in the page's own sheet (js/governor-sheet.js says what a sheet holds),
    and the profile beside the answer (js/pages/governor-profile.mjs) edits them.
 
-   govSheet, on the page's section: a guest sheet looks like a loose leaf, each material says
-   whether it is counted, and a screenshot read by the import dock lands on the sheet.
+   govSheet, on the page's section: a guest sheet looks like a loose leaf and each material
+   shows whether it has been counted.
 
    govPlanner, the answer: where each piece ends up and one bill, never a queue of single
    steps. "With what I have" spends the bag by the chosen troop profile; "cost to reach" prices
@@ -49,26 +49,9 @@ Alpine.data('govSheet', () => ({
       if (amount === null) input.dataset.tally = 'blank'; else if (amount === 0) input.dataset.tally = 'zero'; else delete input.dataset.tally;
     });
   },
-  /* The bag's status is a seal: solid once saved, hollow on a sheet that only "Save as mine"
-     writes back, struck when saving fails. ledger-form writes its words; the seal follows them. */
-  sealBag(seal, form) {
-    const mark = () => { seal.dataset.state = seal.textContent && seal.textContent === globalThis.BH.tr(form.dataset.saveFailedKey, '') ? 'failed' : Alpine.store('ledger').guest ? 'unsaved' : 'saved'; };
-    new MutationObserver(mark).observe(seal, { childList: true, characterData: true, subtree: true });
-    mark();
-  },
-  /* A Governor Profile read by the import dock (js/import-adapters/governor.js) lands on the
-     sheet: values keyed 'gov-cav-1' (gear) and 'gov-cav-1-2' (a charm). `before` gets what
-     each held, so the dock can undo. */
-  importSheet(detail) {
-    const values = detail.values, before = detail.before, now = { gear: levels('gear'), charms: levels('charms') }, change = { gear: {}, charms: {} };
-    Object.keys(values).forEach(key => {
-      const m = /^gov-([a-z]+-\d)(?:-(\d))?$/.exec(key), value = values[key];
-      if (!m) return;
-      const kind = m[2] ? 'charms' : 'gear', id = m[2] ? m[1] + '-' + m[2] : m[1];
-      before[key] = now[kind][id];
-      change[kind][id] = value === null || value === '' ? null : Number(value);
-    });
-    ['gear', 'charms'].forEach(kind => { if (Object.keys(change[kind]).length) store().setGovernor(kind, change[kind]); });
+  // An external ledger update must not replace an invalid number while it is being typed.
+  bagValue(input, saved) {
+    return document.activeElement === input && !input.validity.valid ? input.value : saved;
   }
 }));
 

@@ -93,18 +93,16 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   assert.equal(await page.locator('tr.lead-squads').getAttribute('data-unknown'), '');
   assert.equal(await page.locator('#bonus-overview .seal').getAttribute('data-state'), 'saved', 'the seal shows the save');
 
-  // A Bonus Overview screenshot from the import dock fills the table, Squads' row included.
-  const held = await page.evaluate(() => {
-    const detail = { values: { 'ov-squads-attack': 162.4, 'ov-squads-defense': 173, 'ov-squads-lethality': 58.9, 'ov-squads-health': 50.9, 'ov-inf-attack': 218.5 }, before: {} };
-    document.querySelector('[data-screen-import-sheet~="bonus-overview"]').dispatchEvent(new CustomEvent('screen-import:sheet', { bubbles: true, detail }));
-    return detail.before;
-  });
-  assert.equal(held['ov-squads-attack'], null, 'the dock learns what each box held');
+  // A real import saves a whole row and refreshes the mounted lead finder.
+  await page.locator('[data-import="files"]').setInputFiles(path.resolve('.dsh/import-fixtures/bonus-overview-1.jpg'));
+  await page.locator('#screen-import [data-state="review"]').waitFor({ timeout: 95000 });
+  await page.locator('#screen-import [data-import="apply"]').click();
+  await page.locator('#screen-import [data-import="status"]').filter({ hasText: 'Saved 4 values' }).waitFor();
   await page.waitForFunction(() => (PlayerLedger.shared().combat().overview.squads || {}).health === 50.9);
-  assert.equal(await page.locator('[data-stat="inf.attack"]').inputValue(), '218.5', 'a part-read row stays in its boxes');
-  assert.equal(await page.locator('tr.lead-squads').getAttribute('data-unknown'), null, 'a whole Squads\' row clears the mark');
-  // Infantry is part-read (attack only), so its row is still needed.
-  assert.equal(await page.locator('[data-stat="inf.attack"]').evaluate(n => n.closest('tr').hasAttribute('data-unknown')), true);
+  assert.equal(await page.locator('[data-stat="squads.attack"]').inputValue(), '162.4');
+  assert.equal(await page.locator('[data-stat="inf.attack"]').inputValue(), '', 'an incomplete imported row is not saved or guessed');
+  assert.equal(await page.locator('tr.lead-squads').getAttribute('data-unknown'), null, 'a whole Squads’ row clears the mark');
+  await page.locator('#import-launch').click();
 
   // A rally ranks against the four stock opponents.
   await page.locator('#leads label:has(input[value="rally"])').click();

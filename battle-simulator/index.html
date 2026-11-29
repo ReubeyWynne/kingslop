@@ -56,7 +56,7 @@ self: sim
     <div class="sim-workspace">
       <!-- ── The armies: a card per side, a tile per troop type ── -->
       <div class="sim-armies" id="sim-armies" role="tabpanel" aria-labelledby="sim-view-armies">
-        <div class="load" id="sim-load" data-screen-import-sheet="battle-report" @screen-import:sheet="imported($event.detail)">
+        <div class="load" id="sim-load">
           <div class="sim-ocr">
             <button type="button" id="sim-ocr-btn" data-screen-import="pick" data-i18n="sim.ocr.btn">Read a battle screenshot</button>
             <span class="sim-ocr-hint" data-i18n="sim.ocr.hint">you check the numbers, then they fill both Bonus Details columns — or paste one</span>

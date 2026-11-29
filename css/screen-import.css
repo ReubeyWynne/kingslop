@@ -1,242 +1,256 @@
-/* The screenshot import dock (_includes/screen-import.html, js/pages/screen-import.mjs).
-   A float, so it pairs a hairline with a soft lift (DESIGN.md "Thin-Line + Lift").
-   It wears the page's own signal hue: every page's --amber pair. */
+/* The shared header trigger and its fixed workspace. Only the review body scrolls. */
+.import-launch {
+  position: relative;
+  min-block-size: 2rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--amber-dim);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--amber);
+  font: 700 var(--step--1) / 1.1 var(--body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.import-launch[aria-expanded="true"] { background: var(--void-2); }
+.import-launch output {
+  position: absolute;
+  inset-block-start: -0.38rem;
+  inset-inline-end: -0.45rem;
+  min-inline-size: 1.1rem;
+  padding-inline: 0.19rem;
+  border: 1px solid var(--amber-dim);
+  border-radius: 2px;
+  background: var(--void);
+  color: var(--ink);
+  font-size: 0.72rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.import-launch output[data-reading="true"] { border-color: var(--amber); }
+
 .import-dock {
+  --import-rule: color-mix(in srgb, var(--ink-muted) 37%, transparent);
   position: fixed;
-  inset-inline-end: max(0.75rem, env(safe-area-inset-right));
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
   z-index: 80;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.5rem;
-  max-width: calc(100vw - 1.5rem);
+  inset-block-start: calc(var(--topbar-h, 3rem) + 0.5rem);
+  inset-inline-end: max(0.7rem, env(safe-area-inset-right));
+  inline-size: min(31rem, calc(100vw - 1.4rem));
   font-family: var(--body);
   color: var(--ink);
 }
-.import-dock[hidden] { display: none; }
-
-.import-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.45em;
-  padding: 0.45rem 0.8rem;
-  background: var(--void-2);
-  color: var(--amber);
-  border: 1px solid var(--amber-dim);
-  border-radius: 2px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-  font: 700 var(--step--1) / 1.2 var(--body);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.import-chip output { color: var(--ink-dim); letter-spacing: 0.04em; text-transform: none; font-weight: 400; }
-.import-chip:hover, .import-chip:focus-visible { color: var(--ink); outline: none; border-color: var(--amber); }
-
+[dir="rtl"] .import-dock { inset-inline-end: max(0.7rem, env(safe-area-inset-left)); }
+.import-dock[hidden], .import-dock [hidden] { display: none !important; }
 .import-sheet {
-  order: -1;
-  width: min(26rem, calc(100vw - 1.5rem));
-  max-height: min(78vh, 46rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0.9rem 1rem 1rem;
-  background: var(--void-2);
+  --import-height: min(35rem, calc(100dvh - var(--topbar-h, 3rem) - 1.2rem - env(safe-area-inset-bottom)));
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  block-size: var(--import-height);
   border: 1px solid var(--amber-dim);
-  border-radius: 3px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-}
-.import-sheet[hidden] { display: none; }
-
-.import-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.import-head h2 {
-  margin: 0;
-  font: 600 var(--step-0) / 1.2 var(--display-2);
-  color: var(--amber);
-}
-.import-head h2::before { content: none; }
-
-.import-prompt {
-  padding: 0.2rem 0;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  border-radius: 0;
-  color: var(--amber);
-  font: 700 var(--step--1) / 1.2 var(--body);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.import-prompt:hover, .import-prompt:focus-visible { color: var(--ink); border-bottom-color: var(--amber); outline: none; }
-.import-prompt[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--amber); }
-.import-prompt[hidden] { display: none; }
-
-.import-apply {
-  padding: 0.35rem 1.1rem;
-  background: var(--amber);
-  color: var(--void);
-  border: 1px solid var(--amber);
   border-radius: 2px;
-  font: 700 var(--step--1) / 1.2 var(--body);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  background: var(--void-2);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+.import-sheet[data-occupied="false"] { block-size: auto; max-block-size: var(--import-height); }
+.import-head, .import-intake, .import-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding-inline: 0.85rem;
+}
+.import-head { grid-row: 1; justify-content: space-between; min-block-size: 2.8rem; }
+.import-head h2 { margin: 0; color: var(--ink); font: 600 var(--step-1) / 1.1 var(--display-2); }
+.import-head h2::before { content: none; }
+.import-head h2:focus { outline: none; }
+.import-close {
+  min-inline-size: 2.2rem;
+  min-block-size: 2.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font: 1.4rem / 1 var(--body);
   cursor: pointer;
 }
-.import-apply:hover, .import-apply:focus-visible { background: var(--ink); border-color: var(--ink); outline: none; }
+.import-intake { grid-row: 2; min-block-size: 2.6rem; padding-block-end: 0.4rem; }
+.import-intake > button { flex: none; }
+.import-sheet[data-occupied="false"] .import-intake { padding-block-end: 0.7rem; }
+.import-sheet[data-occupied="false"] .import-intake .import-apply { border-style: dashed; }
+html[data-screen-import-drag] .import-launch { outline: 2px solid var(--amber); outline-offset: 2px; }
 
-.import-status { margin: 0.6rem 0 0; color: var(--ink-dim); font-size: var(--step--1); }
-.import-status:empty { display: none; }
-.import-progress { display: block; width: 100%; height: 0.25rem; margin: 0.4rem 0 0; appearance: none; border: 0; background: var(--void); accent-color: var(--amber); }
-.import-progress[hidden] { display: none; }
+.import-prompt, .import-apply {
+  min-block-size: 2rem;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: none;
+  color: var(--ink-dim);
+  font: 700 var(--step--1) / 1.15 var(--body);
+  cursor: pointer;
+}
+.import-prompt { padding: 0.25rem 0.32rem; }
+.import-apply { padding: 0.38rem 0.78rem; border-color: var(--amber); background: var(--amber); color: var(--void); }
+.import-prompt:hover, .import-close:hover { color: var(--ink); }
+.import-apply:hover { background: var(--ink); border-color: var(--ink); }
+.import-dock button:focus-visible, .import-dock summary:focus-visible, .import-launch:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+.import-prompt[aria-pressed="true"] { color: var(--amber); }
+.import-progress-line { flex: 1; min-inline-size: 0; block-size: 2rem; display: grid; align-content: center; gap: 0.15rem; }
+.import-status { margin: 0; color: var(--ink-dim); font: var(--step--1) / 1.12 var(--body); }
+.import-progress { display: block; width: 100%; height: 0.16rem; appearance: none; border: 0; background: var(--void); accent-color: var(--amber); }
 .import-progress::-webkit-progress-bar { background: var(--void); }
 .import-progress::-webkit-progress-value { background: var(--amber); }
 .import-progress::-moz-progress-bar { background: var(--amber); }
-.import-shot-name { margin: 0.7rem 0 0.4rem; font-size: var(--step--1); }
-.import-shot-name strong { color: var(--ink); }
-.import-shot-name small { color: var(--ink-muted); overflow-wrap: anywhere; }
 
-.import-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 0.7rem; }
-.import-steps { display: inline-flex; align-items: baseline; gap: 0.6rem; color: var(--ink-dim); font-size: var(--step--1); }
+.import-queue {
+  grid-row: 3;
+  display: flex;
+  gap: 0.32rem;
+  margin: 0;
+  padding: 0.35rem 0.85rem;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-block: 1px solid var(--import-rule);
+  scrollbar-width: thin;
+}
+.import-queue li { flex: none; }
+.import-queue button {
+  display: grid;
+  grid-template-columns: 1.8rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.3rem;
+  inline-size: 7.45rem;
+  block-size: 2.65rem;
+  padding: 0.2rem;
+  text-align: start;
+  background: none;
+  color: var(--ink-dim);
+  border: 1px solid transparent;
+  border-radius: 2px;
+  font: var(--step--1) / 1.1 var(--body);
+  cursor: pointer;
+}
+.import-queue [aria-current="true"] { border-color: var(--amber); color: var(--ink); }
+.import-thumb { display: block; block-size: 2.06rem; border: 1px solid var(--import-rule); overflow: hidden; }
+.import-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.import-file { display: grid; gap: 0.12rem; min-inline-size: 0; }
+.import-file strong, .import-file small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.import-file small { color: var(--ink-muted); }
+.import-queue [data-state="failed"] small, .import-queue [data-state="unknown"] small { color: var(--amber); }
 
-/* One tile per value: its cut-out over one line of label, input and tick,
-   ruled like the ledger. */
+.import-body { grid-row: 4; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scroll-padding-block-start: 3.4rem; padding: 0 0.85rem; }
+.import-review-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--void-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding-block: 0.65rem 0.48rem;
+}
+.import-review-head h3 { margin: 0; color: var(--ink); font: 700 var(--step-0) / 1.15 var(--body); }
+.import-review-head h3::before { content: none; }
+.import-destination, .import-outcome { margin: 0; color: var(--ink-dim); font: var(--step--1) / 1.2 var(--body); }
+.import-outcome { padding-block: 0.8rem 0.3rem; }
+.import-outcome p { margin: 0; }
+.import-actions { grid-row: 5; min-block-size: 3.25rem; padding-block: 0; border-block-start: 1px solid var(--import-rule); }
+.import-actions .import-apply { margin-inline-start: auto; }
+.import-sheet[data-occupied="false"] .import-actions:not(:has(button:not([hidden]))) { display: none; }
+.import-help { margin-block: 0.65rem; }
+.import-help summary { cursor: pointer; color: var(--ink-dim); font-size: var(--step--1); }
+.import-guide { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 0.75rem; margin: 0.4rem 0 0; padding: 0; }
+.import-guide li {
+  display: grid;
+  grid-template-columns: 2.3rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.45rem;
+  padding-block: 0.36rem;
+  border-block-start: 1px solid var(--import-rule);
+  font-size: var(--step--1);
+  line-height: 1.12;
+}
+.import-guide img, .import-guide-icon { display: block; width: 100%; aspect-ratio: 4 / 5; height: auto; object-fit: cover; object-position: top; }
+.import-guide img.import-guide-art { object-fit: contain; object-position: center; }
+.import-guide-icon { display: grid; place-items: center; color: var(--amber); font-size: 1.15rem; border: 1px solid var(--import-rule); }
+
 .import-grid { list-style: none; margin: 0; padding: 0; display: grid; }
 .import-tile {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.3rem 0.6rem;
-  padding: 0.5rem 0;
-  border-top: 1px solid rgba(157, 149, 127, 0.25);
+  gap: 0.28rem 0.35rem;
+  padding-block: 0.36rem;
+  border-block-start: 1px solid var(--import-rule);
 }
-.import-tile img { grid-column: 1 / -1; display: block; width: 100%; height: auto; border-radius: 1px; }
-.import-tile img[hidden] { display: none; }
-.import-field { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; min-width: 0; }
-.import-name { display: flex; flex-direction: column; min-width: 0; color: var(--ink-dim); font-size: var(--step--1); line-height: 1.15; }
+.import-proof { display: block; width: 100%; height: auto; border-radius: 1px; object-fit: contain; }
+.import-tile .import-proof { grid-column: 1 / -1; max-block-size: 5rem; object-fit: contain; object-position: left center; }
+.import-field { display: flex; align-items: center; justify-content: space-between; gap: 0.42rem; min-width: 0; }
+.import-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.34rem; min-width: 0; color: var(--ink-dim); font-size: var(--step--1); line-height: 1.12; }
+.import-identity { inline-size: 1.35rem; block-size: 1.35rem; object-fit: contain; }
 .import-field input {
   width: 8.5rem;
   min-width: 0;
   flex: 0 1 8.5rem;
-  padding: 0.1rem 0;
-  background: transparent;
-  color: var(--ink);
+  padding: 0.14rem 0;
   border: 0;
   border-bottom: 1px solid var(--ink-muted);
   border-radius: 0;
+  background: transparent;
+  color: var(--ink);
   font: inherit;
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
-.import-field input:focus { outline: none; border-bottom-color: var(--amber); }
-.import-field input::placeholder { color: var(--ink-muted); font-style: italic; }
-.import-include { display: inline-flex; align-items: center; padding: 0.3rem; cursor: pointer; }
-.import-include input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--amber); }
+.import-field input:focus { outline: none; border-color: var(--amber); }
+.import-field input:invalid { border-color: var(--amber); }
+.import-field input::placeholder { color: var(--ink-muted); }
+.import-include { display: grid; place-items: center; min-inline-size: 1.65rem; min-block-size: 1.85rem; cursor: pointer; }
+.import-include input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--amber); }
 .import-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.import-note { color: var(--ink-muted); font-style: italic; font-size: 0.85em; }
+.import-note { color: var(--ink-muted); font-size: 0.85em; }
 .import-note:empty { display: none; }
-
-/* A report row's cut-out, ruled once, with its values side by side below. */
-.import-crop { grid-column: 1 / -1; padding: 0.5rem 0 0.2rem; border-top: 1px solid rgba(157, 149, 127, 0.25); }
-.import-crop img { display: block; width: 100%; height: auto; border-radius: 1px; }
-.import-crop[hidden] { display: none; }
-.import-crop[data-state="doubt"] { border-top-color: var(--amber); }
-.import-dock[data-filter="doubt"] .import-crop[data-state="sure"] { display: none; }
-.import-tile[data-group="cell"] { border-top: 0; padding-top: 0; }
-
-/* A value to check carries the signal on its rule and its label. */
-.import-tile[data-state="doubt"] { border-top-color: var(--amber); }
+.import-crop { grid-column: 1 / -1; padding-block: 0.34rem 0.12rem; border-block-start: 1px solid var(--import-rule); }
+.import-crop-name { color: var(--ink-dim); font-size: 0.8rem; line-height: 1.12; }
+.import-tile[data-group="cell"] { border-block-start: 0; }
+.import-tile[data-state="doubt"], .import-crop[data-state="doubt"] { border-block-start-color: var(--amber); }
 .import-tile[data-state="doubt"] .import-name { color: var(--amber); }
-.import-dock[data-filter="doubt"] .import-tile[data-state="sure"] { display: none; }
 
-/* The recipe: five screens to read, each beside a small picture of it, ticked
-   off from the save's import history. A done row keeps its place and dims; the
-   signal marks only what it saved. */
-.import-recipe { margin-top: 0.7rem; }
-.import-recipe[hidden], .import-recipe-list[hidden], .import-recipe-next[hidden] { display: none; }
-.import-recipe-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin: 0; font-size: var(--step--1); }
-.import-recipe-head strong { color: var(--ink); }
-.import-recipe-head output { flex: none; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.import-recipe-list { list-style: none; margin: 0.3rem 0 0; padding: 0; counter-reset: recipe; }
-.import-recipe-list li {
-  counter-increment: recipe;
-  display: grid;
-  grid-template-columns: 3.4rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.45rem 0;
-  border-top: 1px solid rgba(157, 149, 127, 0.25);
+/* Leave spatial context in the full view. A filtered view keeps each crop and groups its own fields. */
+.import-grid[data-layout="grid"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 0.45rem; }
+.import-grid[data-layout="pieces"][data-filter="all"] { grid-template-columns: 1.15fr repeat(3, minmax(0, 1fr)); gap: 0 0.4rem; }
+.import-grid[data-layout="pieces"][data-filter="doubt"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 0.4rem; }
+.import-grid:is([data-layout="grid"], [data-layout="pieces"], [data-layout="gear"]) .import-field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.15rem;
 }
-.import-recipe-list img { display: block; width: 3.4rem; height: auto; aspect-ratio: 4 / 5; border: 1px solid rgba(157, 149, 127, 0.35); border-radius: 1px; }
-.import-recipe-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; font-size: var(--step--1); line-height: 1.2; }
-.import-recipe-text strong { color: var(--ink-dim); font-weight: 700; }
-.import-recipe-text strong::before { content: counter(recipe) ". "; color: var(--amber); }
-.import-recipe-text small { color: var(--ink-muted); font-style: italic; }
-.import-recipe-state { color: var(--amber); font: 700 var(--step--1) / 1.2 var(--body); letter-spacing: 0.1em; text-transform: uppercase; }
-.import-recipe-state:not(:empty)::before { content: "✓ "; }
-.import-recipe-list li[data-done="true"] img { opacity: 0.55; }
-.import-recipe-list li[data-done="true"] .import-recipe-text strong { color: var(--ink-muted); }
-.import-recipe-next { margin: 0.5rem 0 0; color: var(--ink-dim); font-size: var(--step--1); }
-.import-recipe-next a { color: var(--amber); font-weight: 700; text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
-.import-recipe-next a:hover, .import-recipe-next a:focus-visible { color: var(--ink); }
-
-.import-help { margin-top: 0.8rem; }
-.import-help summary { cursor: pointer; color: var(--ink-dim); font-size: var(--step--1); }
-.import-help summary:hover, .import-help summary:focus-visible { color: var(--ink); outline: none; }
-.import-gloss { margin: 0.4rem 0 0; color: var(--ink-muted); font-size: var(--step--1); }
-ul.import-gloss { padding-inline-start: 1.1rem; }
-ul.import-gloss li + li { margin-top: 0.15rem; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .import-sheet { transition: opacity 0.15s ease; }
-}
-
-/* Backpack tiles review as the game shows them: a grid of icons, each with its
-   count beneath. */
-.import-grid[data-layout="grid"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem 0.7rem; }
-.import-grid[data-layout="grid"] .import-tile { grid-template-columns: minmax(0, 1fr) auto; align-content: start; padding: 0.4rem 0 0.3rem; }
-.import-grid[data-layout="grid"] .import-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; }
-.import-grid[data-layout="grid"] .import-field { flex-direction: column; align-items: stretch; gap: 0.2rem; }
-.import-grid[data-layout="grid"] .import-name { font-size: 0.8rem; }
-.import-grid[data-layout="grid"] .import-field input { width: 100%; flex: none; }
-.import-grid[data-layout="grid"] .import-include { align-self: end; padding: 0.2rem 0 0.2rem 0.2rem; }
-
-/* A battle report reviews as a table: each row's cut-out over its values,
-   yours beside the opponent's, troop counts three to a line. */
-.import-grid[data-layout="table"] { grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 0.8rem; }
-.import-grid[data-layout="table"] .import-tile { grid-column: span 6; gap: 0 0.2rem; padding-bottom: 0.4rem; }
+.import-grid:is([data-layout="grid"], [data-layout="pieces"], [data-layout="gear"]) input[data-field="value"] { width: 100%; flex: none; }
+.import-grid:is([data-layout="grid"], [data-layout="pieces"], [data-layout="gear"]) .import-include { align-self: end; }
+.import-grid:is([data-layout="grid"], [data-layout="pieces"]) .import-proof { block-size: 3.8rem; }
+.import-grid[data-layout="table"] { grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 0.4rem; }
+.import-grid[data-layout="table"] .import-tile { grid-column: span 6; }
 .import-grid[data-layout="table"] .import-tile[data-cols="3"] { grid-column: span 3; }
 .import-grid[data-layout="table"] .import-tile[data-cols="2"] { grid-column: span 2; }
-.import-grid[data-layout="table"] .import-field { gap: 0.3rem; }
-.import-grid[data-layout="table"] .import-name { flex: none; }
-.import-grid[data-layout="table"] .import-field input { width: auto; flex: 1 1 0; font-size: var(--step--1); }
+.import-grid[data-layout="table"] input[data-field="value"] { width: auto; flex: 1 1 0; }
 .import-grid[data-layout="table"] .import-tile[data-cols="2"] .import-field { flex-direction: column; align-items: stretch; gap: 0.1rem; }
-.import-grid[data-layout="table"] .import-tile[data-cols="2"] .import-name { flex-direction: row; gap: 0.3rem; flex-wrap: wrap; }
-.import-grid[data-layout="table"] .import-crop { padding-bottom: 0; }
-.import-grid[data-layout="table"] .import-include { padding: 0.2rem 0 0.2rem 0.1rem; }
-.import-gloss a { color: var(--amber); text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
-.import-gloss a:hover, .import-gloss a:focus-visible { color: var(--ink); }
+.import-grid[data-layout="gear"] { grid-template-columns: 4rem repeat(2, minmax(0, 1fr)); gap: 0 0.45rem; align-items: center; }
+.import-grid[data-layout="gear"] .import-crop { grid-column: 1; }
+.import-grid[data-layout="gear"][data-filter="doubt"] { grid-template-columns: 4rem minmax(0, 1fr); }
+.import-grid[data-layout="gear"][data-filter="doubt"] .import-tile { grid-column: 2; }
+.import-grid[data-layout="gear"] .import-proof { aspect-ratio: 1; object-fit: cover; }
 
-/* A Governor Profile reviews as the game lays it out: each piece's card, then
-   its three charms, four to a line. */
-.import-grid[data-layout="pieces"] { grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr)); gap: 0.3rem 0.5rem; }
-.import-grid[data-layout="pieces"] .import-tile { grid-template-columns: minmax(0, 1fr) auto; align-content: start; padding: 0.4rem 0 0.3rem; }
-.import-grid[data-layout="pieces"] .import-tile img { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.import-grid[data-layout="pieces"] .import-field { flex-direction: column; align-items: stretch; gap: 0.15rem; }
-.import-grid[data-layout="pieces"] .import-name { font-size: 0.75rem; }
-.import-grid[data-layout="pieces"] .import-field input { width: 100%; flex: none; }
-.import-grid[data-layout="pieces"] .import-include { align-self: end; padding: 0.2rem 0 0.2rem 0.1rem; }
+@media (max-width: 450px) {
+  .topbar-right:has(.import-launch) { gap: 0.55rem; }
+  .topbar-right:has(.import-launch) .kingdom-context { max-inline-size: 4.1rem; }
+}
 
-/* Hero gear reviews a piece to a line: its tile once, enhancement and forge
-   mastery beside it. */
-.import-grid[data-layout="gear"] { grid-template-columns: 5.5rem repeat(2, minmax(0, 1fr)); gap: 0 0.7rem; align-items: center; }
-.import-grid[data-layout="gear"] .import-crop { grid-column: auto; display: grid; gap: 0.15rem; padding: 0.5rem 0 0.4rem; }
-.import-grid[data-layout="gear"] .import-crop img { width: 100%; aspect-ratio: 1; object-fit: cover; }
-.import-crop-name { color: var(--ink-dim); font-size: 0.8rem; line-height: 1.2; }
-.import-crop-name:empty { display: none; }
-.import-grid[data-layout="gear"] .import-tile { grid-template-columns: minmax(0, 1fr) auto; align-content: end; padding: 0.5rem 0 0.4rem; border-top: 1px solid rgba(157, 149, 127, 0.25); }
-.import-grid[data-layout="gear"] .import-tile[data-state="doubt"] { border-top-color: var(--amber); }
-.import-grid[data-layout="gear"] .import-field { flex-direction: column; align-items: stretch; gap: 0.2rem; }
-.import-grid[data-layout="gear"] .import-note { font-size: 0.8rem; }
-.import-grid[data-layout="gear"] .import-field input { width: 100%; flex: none; font-size: 1.15rem; }
-.import-grid[data-layout="gear"] .import-include { align-self: end; padding: 0.2rem 0 0.2rem 0.2rem; }
+@media (max-width: 360px) {
+  .import-head, .import-intake, .import-actions, .import-queue, .import-body { padding-inline: 0.55rem; }
+  .import-sheet[data-occupied="true"] .import-intake { gap: 0.38rem; }
+  .import-progress-line { block-size: 2.25rem; }
+  .topbar-right:has(.import-launch) .kingdom-context { max-inline-size: 3.1rem; }
+}

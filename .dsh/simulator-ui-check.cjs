@@ -15,23 +15,15 @@ async function fixtures(page) {
         }
       }
       async postMessage(message) {
-        const canvas = document.createElement('canvas');
-        canvas.width = 500; canvas.height = 200;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#162337'; ctx.fillRect(0, 0, 500, 200);
-        ctx.font = '16px sans-serif'; ctx.fillStyle = '#f1e3c2';
-        ctx.fillText('+411.5%    Infantry Attack             +220%', 5, 45);
-        ctx.fillText('                  Infantry Lethality         +230%', 5, 85);
-        ctx.fillText('70,500  30,000  49,500   60,000  45,000  45,000', 5, 125);
         const poly = (x, y, width = 80) => [[x, y], [x + width, y], [x + width, y + 16], [x, y + 16]];
         const items = [
-          { text: '+411.5%', poly: poly(5, 30) }, { text: 'Infantry Attack', poly: poly(150, 30, 200) },
-          { text: '+220%', poly: poly(400, 30) }, { text: 'Infantry Lethality', poly: poly(150, 70, 200) },
-          { text: '+230%', poly: poly(400, 70) },
-          ...['70,500', '30,000', '49,500', '60,000', '45,000', '45,000'].map((text, i) => ({ text, poly: poly(5 + i * 80, 110, 70) }))
+          { text: 'Battle Details', poly: poly(170, 4, 140) },
+          ...['70,500', '30,000', '49,500', '60,000', '45,000', '45,000'].map((text, i) => ({ text, poly: poly(5 + i * 80, 53, 70) })),
+          { text: '+411.5%', poly: poly(5, 110) }, { text: 'Infantry Attack', poly: poly(150, 110, 200) },
+          { text: '+220%', poly: poly(400, 110) }, { text: 'Infantry Lethality', poly: poly(150, 150, 200) },
+          { text: '+230%', poly: poly(400, 150) }
         ];
-        const preview = message.type === 'predict' ? await createImageBitmap(canvas) : null;
-        setTimeout(() => this.onmessage({ data: { id: message.id, ok: true, preview, items: window.unreadable ? [] : items } }), 5);
+        setTimeout(() => this.onmessage({ data: { id: message.id, ok: true, width: 500, height: 200, items: window.unreadable ? [] : items } }), 5);
       }
       terminate() {}
     };
@@ -40,7 +32,20 @@ async function fixtures(page) {
 // The simulator's button hands the shot to the site-wide import panel, which
 // reviews it before anything reaches the sheet.
 async function upload(page, name = 'report.png') {
-  const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', 'base64');
+  const buffer = Buffer.from(await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 500; canvas.height = 200;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#162337'; ctx.fillRect(0, 0, 500, 200);
+    ctx.font = '16px sans-serif'; ctx.fillStyle = '#f1e3c2';
+    if (!window.unreadable) {
+      ctx.fillText('Battle Details', 170, 18);
+      ctx.fillText('70,500  30,000  49,500   60,000  45,000  45,000', 5, 68);
+      ctx.fillText('+411.5%    Infantry Attack             +220%', 5, 125);
+      ctx.fillText('                  Infantry Lethality         +230%', 5, 165);
+    }
+    return canvas.toDataURL().split(',')[1];
+  }), 'base64');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#sim-ocr-btn').click()]);
   await chooser.setFiles({ name, mimeType: 'image/png', buffer });
 }
@@ -58,8 +63,8 @@ withBrowser({ root }, async ({ browser, origin }) => {
     await page.waitForFunction(() => document.getElementById('sim-fight-headline').textContent.trim());
     const atkBefore = await raw(page, 'sim-atk-inf');
     await upload(page);
-    await page.locator('#screen-import .import-chip', { hasText: '1 to review' }).waitFor();
-    assert.equal(await page.locator('#screen-import [data-import="screen"]').textContent(), 'Battle report');
+    await page.locator('#screen-import [data-state="review"]').first().waitFor();
+    assert.equal(await page.locator('#screen-import [data-import="screen"]').textContent(), 'Battle Details');
     assert.deepEqual(await tiles(page), { 'sim-atk-inf': '411.5', 'sim-foe-atk-inf': '220', 'sim-foe-let-inf': '230', 'sim-n-inf': '70,500', 'sim-foe-n-inf': '60,000', 'sim-n-cav': '30,000', 'sim-foe-n-cav': '45,000', 'sim-n-arc': '49,500', 'sim-foe-n-arc': '45,000' });
     assert.equal(await page.locator('#screen-import .import-crop:not([hidden])').count(), 3, 'each row of the report shows its cut-out once');
     assert.equal(await page.locator('#screen-import .import-tile [data-field="crop"]:not([hidden])').count(), 0, 'the values sit under their row, not under copies of it');
@@ -82,7 +87,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
     assert.equal(await raw(page, 'sim-foe-let-inf'), '333.3', 'the correction is what lands');
     assert.equal(await raw(page, 'sim-n-inf'), '70500');
     assert.equal(await raw(page, 'sim-foe-n-inf'), '60000');
-    await page.locator('#screen-import [data-import="chip"]').click();
+    await page.locator('#import-launch').click();
     if (width <= 860) await page.locator('#sim-view-answer').click();
     await page.locator('.sweep-settings summary').click();
     await page.locator('#sim-sw-step').selectOption('0.1');
@@ -111,13 +116,13 @@ withBrowser({ root }, async ({ browser, origin }) => {
     await page.locator('.mode-rail a[href="?mode=bear-ratio"]').click();
     if (width <= 860) await page.locator('#sim-view-armies').click();
     // Undo puts back what the report replaced.
-    await page.locator('#screen-import [data-import="chip"]').click();
+    await page.locator('#import-launch').click();
     await page.locator('#screen-import [data-import="undo"]').click();
     assert.equal(await raw(page, 'sim-atk-inf'), atkBefore);
-    await page.locator('#screen-import [data-import="chip"]').click();
+    await page.locator('#import-launch').click();
     await page.evaluate(() => { window.unreadable = true; });
     await upload(page, 'blank.png');
-    await page.locator('#screen-import [data-import="status"]', { hasText: 'can’t read that screen yet' }).waitFor();
+    await page.locator('#screen-import [data-state="unknown"]').waitFor();
     assert.equal(await raw(page, 'sim-atk-inf'), atkBefore, 'an unreadable shot changes nothing');
     assert.deepEqual(errors, []);
     await page.close();

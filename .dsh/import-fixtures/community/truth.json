@@ -1,0 +1,16 @@
+{
+  "ja-03.jpg": {
+    "adapter": "overview-resources",
+    "values": { "bread": 514910000, "wood": 491960000 },
+    "notes": "Rightmost 総資源 column only. Stone and iron are outside the crop."
+  },
+  "ja-01.jpg": {
+    "status": "unknown",
+    "notes": "Arena defence lineup. No importable fields."
+  },
+  "gdkp-05.webp": {
+    "adapter": "hero-gear",
+    "values": { "gear-inf-helm-level": 100 },
+    "notes": "Mythic Champion's Helm, Infantry Lethality. Mastery Forging is a button; no mastery level is visible."
+  }
+}

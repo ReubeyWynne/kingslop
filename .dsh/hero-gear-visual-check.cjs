@@ -58,7 +58,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
     // A strip tile shortens the figure (52.7k) and keeps the exact one as its title.
     const xpTile=step.locator('[data-cost-resource="xp"] strong');
     assert.equal(await xpTile.getAttribute('title'),new Intl.NumberFormat('en-GB').format(toMithril.xp));
-    assert.equal(await xpTile.textContent(),new Intl.NumberFormat('en-GB',{notation:'compact',maximumSignificantDigits:3}).format(toMithril.xp));
+    assert.equal(await xpTile.textContent(),await page.evaluate(xp=>new Intl.NumberFormat('en-GB',{notation:'compact',maximumSignificantDigits:3}).format(xp),toMithril.xp));
     assert.equal(await step.locator('.gear-kvk-points').getAttribute('data-kvk-points'),String(E.kvkPoints(toMithril)));
     assert.equal(await step.locator('[data-apply-goal]').count(),0,'nothing to mark done without the materials');
     await page.locator('#gear-close-edit').click();
@@ -100,7 +100,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
     await page.locator('#screen-import [data-import="apply"]').click();
     await page.waitForFunction(()=>window.PlayerLedger.shared().heroGear(window.HeroGear).pieces['inf-helm'].level===119);
     assert.deepEqual(await page.evaluate(()=>window.PlayerLedger.shared().heroGear(window.HeroGear).pieces['inf-helm']),{quality:'red',level:119,mastery:10});
-    await page.locator('#screen-import [data-import="chip"]').click();
+    await page.locator('#import-launch').click();
     await page.unroute('**/js/ocr-worker.js**');
     // Marking a step done from the piece's sheet, then undoing it.
     await page.locator('.gear-row[data-select="inf-helm"]').click();
@@ -164,7 +164,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
     for(const width of [320,390,768,1280,1440]){
       const height=width===390?844:900;
       await page.setViewportSize({width,height});await fits(page,'width '+width);
-      await Promise.all([page.waitForEvent('filechooser'),page.locator('#gear-import').click()]);await fits(page,'import panel '+width);await page.locator('#screen-import [data-import="chip"]').click();
+      await Promise.all([page.waitForEvent('filechooser'),page.locator('#gear-import').click()]);await fits(page,'import panel '+width);await page.locator('#import-launch').click();
       await page.locator('[data-open="inf"]').click();await fits(page,'troop view '+width);
       if(width===390)await page.locator('#gear-detail').screenshot({path:path.join(output,'mobile-troop.png')});
       await page.locator('#gear-detail [data-select="inf-gloves"]').click();await fits(page,'piece sheet '+width);
@@ -265,25 +265,25 @@ withBrowser({ root }, async ({ browser, origin }) => {
       await overviewPage.waitForFunction(()=>document.querySelectorAll('.gear-card .gear-row').length===12);
       const fixtures=['zoe','marlin','petra','jabel','diana','howard'];
       const dock=overviewPage.locator('#screen-import');
+      const file=name=>dock.locator('[data-file][title="'+name+'.jpg"]');
       const ledgerGear=()=>overviewPage.evaluate(()=>window.PlayerLedger.shared().heroGear(window.HeroGear));
       async function pick(names){
         // The open panel can cover the page's button on a phone; minimise it first.
-        if(await dock.locator('.import-sheet').isVisible())await dock.locator('[data-import="chip"]').click();
+        if(await dock.locator('.import-sheet').isVisible())await overviewPage.locator('#import-launch').click();
         const [chooser]=await Promise.all([overviewPage.waitForEvent('filechooser'),overviewPage.locator('#gear-import').click()]);
         await chooser.setFiles(names.map(name=>path.resolve('.dsh/gear-fixtures/'+name+'.jpg')));
-        await overviewPage.waitForFunction(()=>{const t=document.querySelector('[data-import="count"]').textContent;return t&&!/reading/.test(t);},null,{timeout:240000});
-        assert.equal(await dock.locator('[data-import="count"]').textContent(),names.length+' to review',names.join(', ')+' all read as hero gear');
+        for(const name of names)await file(name).and(dock.locator('[data-state="review"]')).waitFor({timeout:240000});
+        await file(names[0]).click();
       }
       // Every shot's tiles, by file: troop, slot, quality, and the level as
       // the game shows it (red +20 reviews as 20).
-      async function reads(n){
+      async function reads(names){
         const out={};
-        for(let i=0;i<n;i++){
-          const name=(await dock.locator('[data-import="name"]').textContent()).replace(/\.jpg$/,'');
+        for(const name of names){
+          await file(name).click();
           const heads=await dock.locator('.import-crop').evaluateAll(rows=>Object.fromEntries(rows.map(li=>[li.dataset.key.slice(5),{name:li.querySelector('.import-crop-name').textContent,crop:!li.querySelector('img').hidden}])));
           out[name]=await dock.locator('.import-tile').evaluateAll(tiles=>tiles.map(li=>({key:li.dataset.key,value:li.querySelector('[data-field="value"]').value})));
           out[name].forEach(t=>{t.head=heads[/^gear-(\w+-\w+)-/.exec(t.key)[1]];});
-          await dock.locator('[data-import="next"]').click();
         }
         return out;
       }
@@ -308,7 +308,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
       await pick(fixtures.slice(0,3));
       assert.ok(await overviewPage.evaluate(()=>navigator.userAgent.includes('Android')));
       assert.ok(await overviewPage.evaluate(()=>window.__gearWorkerURLs.length>0&&window.__gearWorkerURLs.every(url=>new URL(url).searchParams.get('backend')==='wasm')),'gear number recognition bypasses mobile GPU inference, and overviews skip the whole-screen read');
-      const first=await reads(3);
+      const first=await reads(fixtures.slice(0,3));
       fs.writeFileSync(path.join(output,'overview-reads.json'),JSON.stringify(first,null,2));
       fs.writeFileSync(path.join(output,'overview-ocr.json'),JSON.stringify(await overviewPage.evaluate(()=>window.__gearReads),null,2));
       for(let i=0;i<3;i++)assert.deepEqual(pieces(first[fixtures[i]]),expected[i],'real overview screenshot '+fixtures[i]+' using the production OCR worker');
@@ -321,12 +321,12 @@ withBrowser({ root }, async ({ browser, origin }) => {
       }
       await overviewPage.setViewportSize({width:390,height:844});
       // A number the box refuses is never applied as the value read before it.
-      while(!/^zoe/.test(await dock.locator('[data-import="name"]').textContent()))await dock.locator('[data-import="next"]').click();
+      await file('zoe').click();
       const helm=dock.locator('[data-key="gear-inf-helm-level"] [data-field="value"]');
       assert.equal(await helm.getAttribute('max'),'100');
       await helm.fill('101');await helm.dispatchEvent('change');
       await dock.locator('[data-import="apply"]').click();
-      assert.match(await dock.locator('[data-import="status"]').textContent(),/can’t be saved/);
+      assert.match(await dock.locator('[data-import="status"]').textContent(),/Check the marked value/);
       assert.equal((await ledgerGear()).pieces['inf-helm'].level,0,'an invalid visible number applies nothing');
       await helm.fill('69');await helm.dispatchEvent('change');
       let beforeLast=null;
@@ -343,9 +343,10 @@ withBrowser({ root }, async ({ browser, origin }) => {
       await dock.locator('[data-import="undo"]').click();
       assert.deepEqual((await ledgerGear()).pieces,beforeLast,'undo restores the gear before the last shot');
       await pick(fixtures.slice(3));
-      const second=await reads(3);
+      const second=await reads(fixtures.slice(3));
       for(let i=3;i<6;i++)assert.deepEqual(pieces(second[fixtures[i]]),expected[i],'real overview screenshot '+fixtures[i]);
       for(let i=0;i<3;i++){
+        await file(fixtures[i+3]).click();
         const revision=await overviewPage.evaluate(()=>window.PlayerLedger.shared().snapshot().revision);
         await dock.locator('[data-import="apply"]').click();
         await overviewPage.waitForFunction(r=>window.PlayerLedger.shared().snapshot().revision>r,revision);
