@@ -188,7 +188,7 @@ function plan(input) {
   var gains = {};
   steps.forEach(function (s) {
     var tech = R.find(s.key), add = R.shown(tech, R.valueAt(tech, s.to) - R.valueAt(tech, s.from));
-    if (tech.unlock || !add) return;
+    if (!combat(tech) || !add) return;
     gains[tech.stat] = gains[tech.stat] || { value: 0, percent: tech.percent };
     gains[tech.stat].value += add;
   });
@@ -225,6 +225,45 @@ function kvk(result, generalMinutes, snapshot) {
     forgone: perMinute === null ? null : Math.max(0, general * (perMinute - minutesRate)) };
 }
 
-const api = { combat: combat, totals: totals, gain: gain, purse: purse, pay: pay, plan: plan, kvk: kvk, CUSTOM: CUSTOM, SUPPLY: SUPPLY };
-export { combat, totals, gain, purse, pay, plan, kvk, CUSTOM, SUPPLY };
+/* What a goal still needs beyond your bag: the cost paid as a plan pays it (city and packs, supply
+   chests at their average, custom chests for what is short), and what is left unpaid per resource.
+   A balance not recorded is listed, not counted as short. */
+function cover(cost, have) {
+  var p = purse(have), short = {};
+  R.RESOURCES.forEach(function (r, i) {
+    var need = cost[i];
+    if (!need) return;
+    var one = R.RESOURCES.map(function (x, j) { return j === i ? need : 0; });
+    if (pay(p, one)) return;
+    // Pay what there is; the rest is short.
+    var each = CUSTOM[r] || 0;
+    for (var lv = 1; lv <= 3 && each; lv++) { p.pool[r] += p.chests[lv] * each * Math.pow(10, lv - 1); p.opened[lv] += p.chests[lv]; p.chests[lv] = 0; }
+    short[r] = need - p.pool[r]; p.pool[r] = 0;
+  });
+  return { short: short, opened: p.opened, unknown: p.unknown.filter(function (r) { return cost[R.RESOURCES.indexOf(r)] > 0; }) };
+}
+
+/* One research to a level as a goal: every level it and the research it needs still take from
+   `levels` (unread counts from 0), with their base seconds, the time at your speed, the cost and
+   the building levels they wait on that you are below. */
+function goal(key, level, levels, buildings, speed) {
+  var tech = R.find(key), at = Math.min(level, tech.max), have = function (k) { return R.level(levels, k) || 0; };
+  var target = Object.assign({}, R.implied(key, at, levels)), steps = [], cost = R.RESOURCES.map(function () { return 0; }), seconds = 0, waits = {};
+  target[key] = Math.max(at, have(key));
+  Object.keys(target).forEach(function (k) {
+    var t = R.find(k), from = have(k);
+    if (target[k] <= from) return;
+    for (var l = from; l < target[k]; l++) {
+      var step = t.levels[l], tree = R.TREES.find(function (x) { return x.id === t.tree; }), built = buildings ? buildings[tree.building] : null;
+      step.cost.forEach(function (n, i) { cost[i] += n; });
+      seconds += R.seconds(step.seconds, speed);
+      if (built !== null && built !== undefined && R.rank(built) !== null && R.rank(built) < R.rank(step.building) && !(waits[tree.building] && R.rank(waits[tree.building]) >= R.rank(step.building))) waits[tree.building] = step.building;
+    }
+    steps.push({ key: k, from: from, to: target[k] });
+  });
+  return { steps: steps, cost: cost, seconds: seconds, levels: steps.reduce(function (n, s) { return n + s.to - s.from; }, 0), waits: waits };
+}
+
+const api = { cover: cover, goal: goal, combat: combat, totals: totals, gain: gain, purse: purse, pay: pay, plan: plan, kvk: kvk, CUSTOM: CUSTOM, SUPPLY: SUPPLY };
+export { cover, goal, combat, totals, gain, purse, pay, plan, kvk, CUSTOM, SUPPLY };
 export { api as default, api as 'module.exports' };

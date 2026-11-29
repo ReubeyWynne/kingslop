@@ -29,7 +29,7 @@ function read() {
 
 Alpine.data('researchPage', () => ({
   ...words,
-  tree: 'battle', scope: 'tree', view: 'mine', picking: null, seal: null, filled: 0,
+  tree: 'battle', scope: 'reach', target: null, view: 'mine', picking: null, seal: null, filled: 0,
   get mine() { Alpine.store('ledger').v; return read(); },
   get ready() { return Alpine.store('ledger').ready; },
   get writable() { return Boolean(Alpine.store('ledger').store); },
@@ -128,23 +128,56 @@ Alpine.data('researchPage', () => ({
     return this.unfolded[view + ':' + r.start] ? this.say('foldHide', 'Hide {n} finished rows', { n }) : this.say('foldShow', '{n} finished rows', { n });
   },
 
-  // ── The answer ────────────────────────────────────────────────────────
+  // ── The plan ──────────────────────────────────────────────────────────
+  /* The plan half opens on what your bag reaches (the spend guide). A goal (the tree on show, the
+     Academy, the War Academy, or one research to its top, set from its sheet) shows what it still
+     takes and what your speedups and bag leave short. */
+  get goalName() { return this.target ? R.find(this.target).name : ''; },
+  planTo(key) { this.target = key; this.scope = 'goal'; this.view = 'answer'; this.picking = null; },
+  clearGoal() { this.target = null; if (this.scope === 'goal') this.scope = 'reach'; },
   get answer() {
-    const ids = this.scope === 'tree' ? VIEWS[this.tree] : R.TREES.filter(t => t.building === this.scope).map(t => t.id);
-    const sum = { done: 0, levels: 0, unread: 0, seconds: 0, cost: R.RESOURCES.map(() => 0) };
-    ids.forEach(id => {
-      const t = R.tree(id, this.mine.levels, this.mine.speed);
-      sum.done += t.done; sum.levels += t.levels; sum.unread += t.unread.length; sum.seconds += t.remaining.time;
-      t.remaining.cost.forEach((n, at) => { sum.cost[at] += n; });
-    });
-    const finished = sum.done >= sum.levels;
-    return {
-      line: this.say('progress', '{done} of {levels} levels researched', { done: this.fmt(sum.done), levels: this.fmt(sum.levels) }),
-      share: sum.levels ? Math.round(sum.done / sum.levels * 1000) / 10 : 0,
-      time: finished ? '—' : this.duration(sum.seconds) + (this.mine.speed === null ? ' ' + this.say('baseTime', '(base, no speed entered)') : ''),
+    const sum = { done: 0, levels: 0, unread: 0, seconds: 0, cost: R.RESOURCES.map(() => 0) }, mine = this.mine;
+    let waits = {}, steps = [];
+    if (this.scope === 'goal' && this.target) {
+      const tech = R.find(this.target), g = Spend.goal(this.target, tech.max, mine.levels, mine.buildings, mine.speed);
+      sum.levels = g.levels; sum.seconds = g.seconds; sum.cost = g.cost; waits = g.waits; steps = g.steps;
+      sum.unread = g.steps.filter(s => R.level(mine.levels, s.key) === null).length;
+    } else if (this.scope !== 'reach') {
+      const ids = this.scope === 'tree' ? VIEWS[this.tree] : R.TREES.filter(t => t.building === this.scope).map(t => t.id);
+      ids.forEach(id => {
+        const t = R.tree(id, mine.levels, mine.speed);
+        sum.done += t.done; sum.levels += t.levels; sum.unread += t.unread.length; sum.seconds += t.remaining.time;
+        t.remaining.cost.forEach((n, at) => { sum.cost[at] += n; });
+      });
+    }
+    const goal = this.scope === 'goal', finished = goal ? !sum.levels : sum.done >= sum.levels;
+    const out = {
+      line: goal ? (finished ? this.say('goalDone', 'Already researched.') : this.say('goalLine', '{n} levels to go, across {count} researches.', { n: this.fmt(sum.levels), count: this.fmt(steps.length) }))
+        : this.say('progress', '{done} of {levels} levels researched', { done: this.fmt(sum.done), levels: this.fmt(sum.levels) }),
+      share: goal ? 0 : sum.levels ? Math.round(sum.done / sum.levels * 1000) / 10 : 0,
+      time: finished ? '—' : this.duration(sum.seconds) + (mine.speed === null ? ' ' + this.say('baseTime', '(base, no speed entered)') : ''),
       costs: finished ? [] : this.costs(sum, true),
-      unread: sum.unread ? this.say('unread', '{n} researches not entered yet are counted from level 0.', { n: this.fmt(sum.unread) }) : ''
+      unread: sum.unread ? this.say('unread', '{n} researches not entered yet are counted from level 0.', { n: this.fmt(sum.unread) }) : '',
+      waits: Object.keys(waits).map(b => this.say('needsBuilding', 'needs {building} {level}', { building: this.t('town.building.' + b, b), level: waits[b] })).join(' · '),
+      speedups: '', short: [], shortLine: ''
     };
+    if (finished) return out;
+    // Speedups: research first, then general; what is left is real time, or more speedups.
+    const need = Math.ceil(sum.seconds / 60), research = this.have['speedup-research'], general = this.have['speedup-general'];
+    if (research === null || research === undefined) out.speedups = this.say('spend.noSpeedups', 'Record your research speedups on the Town Centre to plan with them.');
+    else {
+      const fromGeneral = Math.max(0, need - research), short = Math.max(0, fromGeneral - (general || 0)), d = m => this.duration(m * 60);
+      out.speedups = !fromGeneral ? this.say('cover.research', 'Your research speedups cover it, with {left} to spare.', { left: d(research - need) })
+        : !short ? this.say('cover.general', 'Your research speedups and {general} of your general ones cover it.', { general: d(fromGeneral) })
+        : this.say('cover.short', 'Short by {short} of speedups, after every research and general speedup you hold.', { short: d(short) });
+    }
+    const c = Spend.cover(sum.cost, this.have);
+    out.short = Object.keys(c.short).map(r => ({ r, art: '../img/items/' + r + '.webp', amount: this.amount(c.short[r]), name: this.item(r), title: this.fmt(c.short[r]) + ' ' + this.item(r) }));
+    const opened = [1, 2, 3].filter(lv => c.opened[lv]).map(lv => this.say('spend.chest', 'Lv.{lv} custom chests: {n}', { lv, n: this.fmt(c.opened[lv]) })).join(' · ');
+    const unknown = c.unknown.length ? this.say('cover.unknown', 'Not recorded, so not checked: {items}.', { items: c.unknown.map(r => this.item(r)).join(', ') }) : '';
+    out.shortLine = out.short.length ? this.say('cover.shortRes', 'Still short after your packs and chests:') : unknown ? unknown : this.say('cover.covered', 'Your resources, packs and chests cover it.') + (opened ? ' ' + opened : '');
+    if (out.short.length && unknown) out.shortLine = unknown + ' ' + out.shortLine;
+    return out;
   },
   get speedField() { const s = this.mine.speed; return s === null ? '' : s; },
   building(id) { const level = this.mine.buildings[id]; return level === undefined || level === null ? '?' : level; },

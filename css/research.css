@@ -21,12 +21,15 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
    hairline under it fills with the line's levels done. */
 .rs-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin: 0 0 .3rem; text-align: center; }
 .rs-columns span { font: 700 .7rem/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
-.rs-spend { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--signal-line); }
-.rs-spend h3 { margin: 0 0 .3rem; }
-.rs-spend-inputs { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin: .5rem 0; }
-.rs-spend-inputs label { display: grid; gap: .15rem; min-width: 0; flex: 1 1 10rem; }
-.rs-spend-inputs input, .rs-spend-inputs select { min-height: 44px; }
-.rs-spend-inputs small { color: var(--ink-muted); }
+.rs-plan-inputs { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin: .4rem 0 .7rem; }
+.rs-plan-inputs label { display: grid; gap: .15rem; min-width: 0; flex: 1 1 9rem; }
+.rs-plan-inputs input, .rs-plan-inputs select { min-height: 44px; }
+.rs-plan-inputs small { color: var(--ink-muted); }
+.rs-cover { margin: .35rem 0; font-size: .92rem; }
+.rs-short li b { color: var(--amber); }
+.rs-clear, .rs-goal-set { min-height: 44px; margin-top: .4rem; padding: .3rem .8rem; border: 1px solid var(--signal-line); border-radius: 2px; background: none; color: var(--amber); font: 700 .85rem/1.1 var(--body); cursor: pointer; }
+.rs-goal-set { width: 100%; }
+.rs-clear:hover, .rs-clear:focus-visible, .rs-goal-set:hover, .rs-goal-set:focus-visible { border-color: var(--amber); outline: none; }
 .rs-spend-line { margin: .5rem 0 .2rem; font-variant-numeric: tabular-nums; }
 .rs-spend-gains { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin: 0 0 .5rem; padding: 0; }
 .rs-spend-gains b { color: var(--amber); font-variant-numeric: tabular-nums; }
@@ -37,7 +40,7 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
 .rs-spend-meta { font-size: .8rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .rs-spend-kvk { margin-top: .6rem; }
 .rs-spend-kvk p { margin: .2rem 0; font-size: .92rem; line-height: 1.35; }
-.rs-spend .note { font-size: .85rem; }
+.rs-reach .note, .rs-goal .note { font-size: .85rem; }
 .rs-spend-forgone { color: var(--amber); }
 .rs-spend-forgone:empty { display: none; }
 .rs-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
