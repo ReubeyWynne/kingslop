@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var G = window.Governor, Ledger = window.PlayerLedger;
-  var MATERIALS = G.data.materials.map(function (m) { return m.id; });
+  var MATERIALS = G.BAG_IDS;
 
   // The sheet a store holds, in the shape the link uses.
   function sheetOf(store) {

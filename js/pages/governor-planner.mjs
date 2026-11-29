@@ -27,9 +27,11 @@ const EN = {
   pieceTroop: '{slot} · {troop}',
   gain: '+{n}%', gainLine: '{troop}: attack and defence +{gear}%, lethality and health +{charms}%',
   gainGear: '{troop}: attack and defence +{gear}%', gainCharms: '{troop}: lethality and health +{charms}%',
+  chestKept: 'kept',
   applyGear: 'Mark gear applied', applyCharms: 'Mark charms applied', undoGear: 'Gear applied. Undo', undoCharms: 'Charms applied. Undo'
 };
 const TROOPS = { inf: 'Infantry', cav: 'Cavalry', arc: 'Archer' };
+const CHEST_ID = Governor.data.chest.id;
 const ORDER = ['cav-1', 'cav-2', 'inf-1', 'inf-2', 'arc-1', 'arc-2'];
 function t(key, values) { return words.t((/^slot\./.test(key) ? 'gov.' : 'gov.answer.') + key, EN[key], values); }
 const store = () => Alpine.store('ledger').store;
@@ -101,13 +103,13 @@ Alpine.data('govPlanner', () => {
     const amounts = {};
     let unknown = false;
     Governor.data.materials.forEach(m => { amounts[m.id] = snapshot() ? confirmed(m.id) : null; if (amounts[m.id] === null) unknown = true; });
-    return { amounts, unknown };
+    return { amounts, unknown, chests: (snapshot() && confirmed(CHEST_ID)) || 0 };
   },
   // What one kind holds now: its levels and the bag of its own materials.
   held(kind) {
     const bag = {};
     Governor.data[kind].materials.forEach(id => { bag[id] = snapshot() ? confirmed(id) : null; });
-    return { levels: levels(kind), bag };
+    return { levels: levels(kind), bag, chests: snapshot() ? confirmed(CHEST_ID) : null };
   },
   undoable(kind) { return Boolean(this.undo[kind]) && JSON.stringify(this.held(kind)) === JSON.stringify(this.undo[kind].after); },
 
@@ -116,10 +118,13 @@ Alpine.data('govPlanner', () => {
     const gear = levels('gear'), charms = levels('charms'), options = this.prefs, materials = this.bag, mode = this.mode;
     const result = {}, cost = {};
     let scoreTotal = 0, scoreKnown = true;
+    // Harvest Custom Chests: opened as whichever materials buy the most, before the plan spends the bag.
+    const chests = mode === 'spend' && materials.chests ? Governor.chestSplit({ gear, charms }, materials.amounts, materials.chests, { profile: options.profile, weights: options.weights }) : null;
+    const amounts = chests ? Object.fromEntries(Object.keys(materials.amounts).map(id => [id, materials.amounts[id] === null && !chests.rewards[id] ? null : chests.bag[id]])) : materials.amounts;
     ['gear', 'charms'].forEach(kind => {
       const state = kind === 'gear' ? gear : charms;
       if (mode === 'spend') {
-        const plan = Governor.plan(kind, state, materials.amounts, { profile: options.profile, weights: options.weights, limit: 1000 });
+        const plan = Governor.plan(kind, state, amounts, { profile: options.profile, weights: options.weights, limit: 1000 });
         result[kind] = { from: state, to: plan.levels, cost: plan.spent, score: plan.score, steps: plan.steps.length, unverified: plan.steps.some(s => !s.verified) };
       } else {
         const goals = Governor.readGoals(options.goals)[kind];
@@ -129,6 +134,8 @@ Alpine.data('govPlanner', () => {
       Object.keys(result[kind].cost).forEach(id => { cost[id] = result[kind].cost[id]; });
       if (result[kind].score === null) scoreKnown = false; else scoreTotal += result[kind].score;
     });
+    // In Cost to reach, the chests cover as much of the shortfall as they can.
+    const cover = mode === 'reach' && materials.chests ? Governor.chestCover(cost, materials.amounts, materials.chests) : null;
     const steps = result.gear.steps + result.charms.steps, notes = [];
     if (!steps) notes.push(t(mode === 'spend' ? 'nothing' : 'reached'));
     if (materials.unknown) notes.push(t('bagUnknown'));
@@ -136,7 +143,8 @@ Alpine.data('govPlanner', () => {
     if (result.gear.unverified || result.charms.unverified) notes.push(t('unverified'));
     const troops = this.troops(result.gear, result.charms);
     return {
-      result, cost, amounts: materials.amounts, steps, options,
+      result, cost, amounts: cover ? Object.fromEntries(Object.keys(materials.amounts).map(id => [id, materials.amounts[id] === null && !cover.rewards[id] ? null : cover.bag[id]])) : amounts, steps, options,
+      chests: chests || cover, chestCount: materials.chests,
       rows: ORDER.map(id => this.row(id, result.gear, result.charms)),
       troops,
       gain: troops.length ? this.pct(Math.max(...troops.map(line => line.top))) : '',
@@ -200,6 +208,18 @@ Alpine.data('govPlanner', () => {
       return { id: m.id, title: this.t(m.key, m.label) + ': ' + this.fmt(n), src: this.art + m.id + '.webp', text: out.text, exact: out.title || null, below };
     });
   },
+  /* The chests: a tile per material they open as, with how many and what they give, and a
+     tile for the chests that stay closed. With none opened, the closed tile is the answer. */
+  get chestTiles() {
+    const plan = this.plan, chests = plan.chests, api = globalThis.BH;
+    if (!chests || !chests.chests) return [];
+    const tiles = Governor.CHEST_OPTIONS.filter(id => chests.split[id]).map(id => {
+      const m = Governor.data.materials.find(x => x.id === id), out = api.tileText(chests.rewards[id]);
+      return { id, src: this.art + id + '.webp', title: this.t(m.key, m.label), text: '× ' + this.fmt(chests.split[id]), below: '+' + out.text, exact: out.title ? '+' + out.title : null };
+    });
+    if (chests.kept) tiles.push({ id: 'kept', src: this.art + CHEST_ID + '.webp', title: this.t(Governor.data.chest.key, Governor.data.chest.label), text: '× ' + this.fmt(chests.kept), below: t('chestKept'), exact: null });
+    return tiles;
+  },
   // Gear and charms score on different days, so each has its own row. The table is
   // event-points.js's, so it is placed rather than bound.
   placeEvents(el) {
@@ -214,12 +234,15 @@ Alpine.data('govPlanner', () => {
   applyLabel(kind) { return t(this.applyState(kind).back ? (kind === 'gear' ? 'undoGear' : 'undoCharms') : (kind === 'gear' ? 'applyGear' : 'applyCharms')); },
   get anyApply() { return this.applyState('gear').show || this.applyState('charms').show; },
   apply(kind) {
-    if (this.undoable(kind)) { const back = this.undo[kind]; this.undo = { ...this.undo, [kind]: null }; store().applyGovernor(kind, back.before.levels, back.before.bag, 'manual'); return; }
-    const planned = this.plan.result[kind];
+    if (this.undoable(kind)) { const back = this.undo[kind]; this.undo = { ...this.undo, [kind]: null }; store().applyGovernor(kind, back.before.levels, back.before.bag, 'manual'); if (back.before.chests !== back.after.chests) store().setBalance(CHEST_ID, back.before.chests, 'manual'); return; }
+    const plan = this.plan, planned = plan.result[kind];
     if (!planned.steps) return;
-    const before = this.held(kind), bag = {};
-    Governor.data[kind].materials.forEach(id => { const have = before.bag[id]; if (have !== null) bag[id] = Math.max(0, have - (planned.cost[id] || 0)); });
+    const before = this.held(kind), bag = {}, chests = plan.chests, own = Governor.data[kind].materials;
+    // The chests this kind opens as its own materials open with it; their rewards join the bag first.
+    own.forEach(id => { const have = before.bag[id], given = chests ? chests.rewards[id] || 0 : 0; if (have !== null || given) bag[id] = Math.max(0, (have || 0) + given - (planned.cost[id] || 0)); });
+    const opened = chests ? own.reduce((sum, id) => sum + (chests.split[id] || 0), 0) : 0;
     store().applyGovernor(kind, planned.to, bag);
+    if (opened) store().setBalance(CHEST_ID, Math.max(0, (before.chests || 0) - opened), 'plan');
     this.undo = { ...this.undo, [kind]: { before, after: this.held(kind) } };
   },
 

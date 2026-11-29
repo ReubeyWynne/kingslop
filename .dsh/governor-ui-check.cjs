@@ -206,6 +206,32 @@ withBrowser({ root }, async ({ browser, origin }) => {
     await context.close();
   }
   {
+    // Harvest Custom Chests: counted in the bag, opened by the plan as the materials it needs, and spent when the plan is applied.
+    const context = await browser.newContext({ viewport: { width: 390, height: 900 } }), page = await context.newPage(), errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(origin + '/governor-gear/?lang=en'); await page.waitForFunction(() => document.querySelectorAll('.gov-row').length === 6);
+    assert.ok(await page.locator('[data-planner="chests"]').isHidden(), 'no chests, no chest strip');
+    await page.locator('.gov-fill select[data-kind="gear"]').selectOption('0');
+    for (const [id, n] of [['satin', '0'], ['gilded-threads', '0'], ['artisans-vision', '0'], ['charm-guide', '0'], ['charm-design', '0'], ['harvest-chest', '30']]) await page.fill('[data-bind="inventory.' + id + '"]', n);
+    await page.waitForFunction(() => !document.querySelector('[data-planner="chests"]').hidden);
+    const tiles = await page.evaluate(() => [...document.querySelectorAll('[data-planner="chests"] [data-material]')].map(d => [d.dataset.material, d.querySelector('strong').textContent]));
+    const opened = tiles.filter(([id]) => id !== 'kept').reduce((sum, [, text]) => sum + Number(text.replace(/\D/g, '')), 0);
+    assert.ok(opened > 0, 'the plan opens chests for gear: ' + JSON.stringify(tiles));
+    assert.equal(opened + tiles.filter(([id]) => id === 'kept').reduce((sum, [, text]) => sum + Number(text.replace(/\D/g, '')), 0), 30, 'every chest is opened or kept');
+    assert.ok(Object.values(await page.evaluate(() => [...document.querySelectorAll('.gov-row-gear')].map(r => r.textContent))).some(text => text.includes('→')), 'the chests alone buy a step');
+    const gearOpened = tiles.filter(([id]) => ['satin', 'gilded-threads', 'artisans-vision'].includes(id)).reduce((sum, [, text]) => sum + Number(text.replace(/\D/g, '')), 0);
+    await page.locator('[data-planner="apply"][data-kind="gear"]').click();
+    await page.waitForFunction(n => PlayerLedger.shared().balance('harvest-chest').amount === 30 - n, gearOpened);
+    await page.locator('[data-planner="apply"][data-kind="gear"]').click();
+    await page.waitForFunction(() => PlayerLedger.shared().balance('harvest-chest').amount === 30);
+    assert.ok(Object.values(await page.evaluate(() => PlayerLedger.shared().governor('gear'))).every(level => level === 0), 'undo closes the chests again');
+    assert.equal(new URL(await page.evaluate(() => location.origin + '/x?' + new URLSearchParams(Governor.encodeLink({ gear: {}, charms: {}, bag: { 'harvest-chest': PlayerLedger.shared().balance('harvest-chest').amount } })))).searchParams.get('bag'), '.....30');
+    await page.locator('#governor-bag').screenshot({ path: path.join(output, 'chest-bag-390.png') });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390), 'no side scroll with six bag fields');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  {
     // Gear and charms are marked applied apart: each writes its own levels and spends its own materials, and can be undone.
     const context = await browser.newContext({ viewport: { width: 390, height: 900 } }), page = await context.newPage(), errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -257,5 +283,5 @@ withBrowser({ root }, async ({ browser, origin }) => {
   assert.equal(await page.locator('a.event-card[href="governor-gear/"]').count(), 1);
   assert.deepEqual(errors, []);
   await context.close();
-  console.log('Governor gear UI: the shared profile and its editor, set all, the answer under Bear first and custom weights and cost to reach with goals per piece, no inner scroll, saving as you go, the share link, start blank, load mine, save as mine from a link, reading a dropped screenshot, gear and charms applied apart, RTL and widths pass.');
+  console.log('Governor gear UI: the shared profile and its editor, set all, the answer under Bear first and custom weights and cost to reach with goals per piece, no inner scroll, saving as you go, the share link, start blank, load mine, save as mine from a link, reading a dropped screenshot, Harvest Custom Chests, gear and charms applied apart, RTL and widths pass.');
 }).catch(error => { console.error(error); process.exitCode = 1; });

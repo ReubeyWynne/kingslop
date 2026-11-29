@@ -173,7 +173,7 @@ const encoded = G.encodeLink(sheet);
 assert.deepEqual(encoded, { gov: '0W.9z1' + 'm' + '.'.repeat(10) + '0' + '.'.repeat(6), bag: '400000.0...1000000000', p: 'score', ct: '8' });
 const query = '?' + new URLSearchParams(encoded).toString(), back = G.readLink(query);
 assert.equal(back.gear['inf-2'], 58); assert.equal(back.gear['cav-1'], null); assert.equal(back.charms['inf-1-1'], 22); assert.equal(back.charms['cav-2-3'], 0); assert.equal(back.charms['arc-2-3'], null);
-assert.deepEqual(back.bag, { satin: 400000, 'gilded-threads': 0, 'artisans-vision': null, 'charm-guide': null, 'charm-design': 1e9 });
+assert.deepEqual(back.bag, { satin: 400000, 'gilded-threads': 0, 'artisans-vision': null, 'charm-guide': null, 'charm-design': 1e9, 'harvest-chest': null });
 assert.deepEqual(back.prefs, { profile: 'score', charmTarget: 8 });
 assert.equal(G.encodeLink({ gear: {}, charms: {}, prefs: { goal: 'score' } }).p, 'score', 'an older saved goal of score carries over');
 assert.equal(G.encodeLink({ gear: {}, charms: {}, prefs: { profile: 'bear' } }).p, undefined, 'the default profile stays out of the link');
@@ -186,6 +186,40 @@ assert.deepEqual(G.encodeLink(back), encoded, 'a link reads back to itself');
 assert.equal(G.readLink('?lang=en'), null);
 for (const bad of ['?gov=short', '?gov=' + 'X'.repeat(24), '?gov=' + '.'.repeat(6) + 'n' + '.'.repeat(17), '?gov=' + '.'.repeat(24) + '&bag=1.2', '?gov=' + '.'.repeat(24) + '&bag=1000000001....', '?gov=' + '.'.repeat(24) + '&p=whale', '?gov=' + '.'.repeat(24) + '&w=1_1', '?gov=' + '.'.repeat(24) + '&w=11_0_0', '?gov=' + '.'.repeat(24) + '&gt=59'])
   assert.deepEqual(G.readLink(bad), { invalid: true }, bad);
+// The chest count travels as a sixth bag value, and a five-value link still opens.
+const chestLink = G.encodeLink({ gear: {}, charms: {}, bag: { satin: 5, 'harvest-chest': 30 } });
+assert.equal(chestLink.bag, '5.....30');
+assert.equal(G.readLink('?gov=' + '.'.repeat(24) + '&bag=' + chestLink.bag).bag['harvest-chest'], 30);
+assert.equal(G.readLink('?gov=' + '.'.repeat(24) + '&bag=5....').bag['harvest-chest'], null);
+assert.deepEqual(G.readLink('?gov=' + '.'.repeat(24) + '&bag=1.2.3.4.5.6.7'), { invalid: true }, 'seven bag values are too many');
+
+// Harvest Custom Chests: each opens as one material; the speedup option is never a choice.
+assert.deepEqual(G.CHEST_OPTIONS.slice().sort(), ['artisans-vision', 'charm-design', 'charm-guide', 'gilded-threads', 'satin']);
+assert.deepEqual(G.chestRewards({ satin: 2, 'charm-guide': 3 }), { satin: 5000, 'gilded-threads': 0, 'artisans-vision': 0, 'charm-guide': 12, 'charm-design': 0 });
+{
+  const gold = { 'inf-1': 0, 'inf-2': 0, 'cav-1': 0, 'cav-2': 0, 'arc-1': 0, 'arc-2': 0 };
+  const own = { satin: 1660982, 'gilded-threads': 17875, 'artisans-vision': 10826, 'charm-guide': 5538, 'charm-design': 7292 };
+  const charms = Object.fromEntries(G.items('charms').map(i => [i.id, 5]));
+  const split = G.chestSplit({ gear: gold, charms }, own, 30, { profile: 'bear' });
+  assert.equal(split.chests, 30); assert.equal(split.opened + split.kept, 30);
+  assert.ok(split.opened > 0 && split.gain > 0, 'chests that raise the plan are opened');
+  const counts = Object.values(split.split); assert.ok(counts.every(c => Number.isInteger(c) && c >= 0));
+  for (const id of G.CHEST_OPTIONS) assert.equal(split.bag[id], own[id] + split.rewards[id]);
+  // Opening them as chosen is at least as good as opening every chest as any one material.
+  const worth = bag => ['gear', 'charms'].reduce((sum, kind) => sum + G.plan(kind, kind === 'gear' ? gold : charms, bag, { profile: 'bear', limit: 2000 }).steps.reduce((s, st) => s + st.stat * G.weights({ profile: 'bear' })[st.troop], 0), 0);
+  const chosen = worth(split.bag);
+  for (const id of G.CHEST_OPTIONS) assert.ok(chosen >= worth({ ...own, [id]: own[id] + 30 * G.data.chest.rewards[id] }) - 1e-9, 'beats all as ' + id);
+  // Everything maxed: nothing to buy, so every chest stays closed.
+  const top = Object.fromEntries(G.items('gear').map(i => [i.id, G.max('gear')])), full = Object.fromEntries(G.items('charms').map(i => [i.id, G.max('charms')]));
+  const closed = G.chestSplit({ gear: top, charms: full }, own, 30, { profile: 'bear' });
+  assert.equal(closed.opened, 0); assert.equal(closed.kept, 30);
+  assert.equal(G.chestSplit({ gear: gold, charms }, own, 0).opened, 0);
+  // Cost to reach: chests cover the shortfall, and no more of them open than that needs.
+  const cover = G.chestCover({ satin: 10000, 'charm-guide': 8 }, { satin: 5000, 'charm-guide': 0 }, 30);
+  assert.equal(cover.split.satin, 2); assert.equal(cover.split['charm-guide'], 2); assert.equal(cover.opened, 4); assert.equal(cover.kept, 26);
+  assert.equal(G.chestCover({ satin: 100 }, { satin: 500 }, 30).opened, 0, 'nothing short opens nothing');
+  assert.equal(G.chestCover({ satin: 1e6 }, {}, 3).opened, 3, 'a short bag opens every chest');
+}
 
 // In-game chat takes 512 UTF-16 units (measured by the owner), so a full sheet's link must fit with room to spare.
 const fullest = G.encodeLink({ gear: Object.fromEntries(G.items('gear').map(i => [i.id, 57])), charms: Object.fromEntries(G.items('charms').map(i => [i.id, 21])), bag: Object.fromEntries(G.data.materials.map(m => [m.id, 1e9])), prefs: { profile: 'custom', weights: '9.5:9.5:9.5', gearTarget: 57, charmTarget: 21 } });
@@ -210,6 +244,7 @@ assert.doesNotMatch(planner, /innerHTML/);
 for (const piece of data.gear.pieces) for (const row of data.gear.levels) assert.ok(fs.existsSync(`img/governor/gear/${piece.id}-${row.tier}-${row.grade}.webp`), piece.id + ' ' + row.tier + row.grade);
 for (const troop of data.troops) for (let level = 1; level <= data.charms.levels.length; level += 1) assert.ok(fs.existsSync(`img/governor/charms/${troop}-${level}.webp`), troop + ' charm ' + level);
 for (const material of data.materials) assert.ok(fs.existsSync(`img/governor/${material.id}.webp`), material.id);
+assert.ok(fs.existsSync(`img/governor/${data.chest.id}.webp`), data.chest.id);
 assert.deepEqual(data.gear.pieces.map(p => p.slot), ['armour', 'trousers', 'hat', 'amulet', 'ring', 'staff']);
 for (const piece of data.gear.pieces) assert.ok(en['gov.slot.' + piece.slot], piece.slot);
 console.log('Governor gear: sourced tables, plans, targets, event rates, ledger sections, navigation and dictionaries pass.');

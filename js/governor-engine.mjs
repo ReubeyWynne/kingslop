@@ -156,6 +156,93 @@ function reach(kind, state, bag, goals, options) {
     unverified: pinUnverified || planned.steps.some(function (step) { return !step.verified; })
   };
 }
+/* Harvest Custom Chests: each opens as one reward of the player's choice (data.chest). The
+   planner never picks the speedups. chestSplit finds how many chests to open as each
+   material so that the bag plus what they give buys the most value with `plan` (the stat
+   gain weighted by the troop profile, or the governor score), and opens no more than that
+   needs. Gear and charms are planned apart, so each half of a split is valued once and
+   remembered. A coarse grid is refined by moving and dropping smaller groups of chests, as
+   Hero gear's Gear Boost Custom Chests are. */
+var CHEST_OPTIONS = Object.keys(data.chest.rewards);
+// What a bag holds: the five materials, then the chests.
+var BAG_IDS = data.materials.map(function (m) { return m.id; }).concat(data.chest.id);
+function chestRewards(split) {
+  var out = {};
+  CHEST_OPTIONS.forEach(function (id) { out[id] = (split && split[id] || 0) * data.chest.rewards[id]; });
+  return out;
+}
+function withChests(bag, split) {
+  var out = {}, add = chestRewards(split);
+  data.materials.forEach(function (m) { var have = bag && Number.isSafeInteger(bag[m.id]) && bag[m.id] >= 0 ? bag[m.id] : 0; out[m.id] = have + (add[m.id] || 0); });
+  return out;
+}
+function planValue(planned, weights) {
+  return planned.steps.reduce(function (sum, step) { return sum + (planned.goal === 'score' ? step.score || 0 : step.stat * weights[step.troop]); }, 0);
+}
+function chestSplit(state, bag, chests, options) {
+  options = options || {};
+  var n = Number.isSafeInteger(chests) && chests > 0 ? Math.min(chests, 1e4) : 0, weights = weightsOf(options) || { inf: 1, cav: 1, arc: 1 };
+  var memo = { gear: {}, charms: {} };
+  function half(kind, split) {
+    var key = spec(kind).materials.map(function (id) { return split[id]; }).join(',');
+    if (memo[kind][key] === undefined) memo[kind][key] = planValue(plan(kind, state[kind], withChests(bag, split), { profile: options.profile, weights: options.weights, limit: 2000 }), weights);
+    return memo[kind][key];
+  }
+  function value(split) { return half('gear', split) + half('charms', split); }
+  function used(split) { return CHEST_OPTIONS.reduce(function (sum, id) { return sum + split[id]; }, 0); }
+  function empty() { var out = {}; CHEST_OPTIONS.forEach(function (id) { out[id] = 0; }); return out; }
+  function better(a, b) {
+    var va = value(a), vb = value(b), tol = 1e-9 * Math.max(1, Math.abs(vb));
+    if (va > vb + tol) return true;
+    if (va < vb - tol) return false;
+    return used(a) < used(b);
+  }
+  var none = empty(), base = value(none), best = none;
+  if (n > 0) {
+    var step = Math.max(1, Math.ceil(n / 6));
+    (function grid(i, left, split) {
+      if (i === CHEST_OPTIONS.length) { if (better(split, best)) best = Object.assign({}, split); return; }
+      for (var k = 0; k <= left; k += step) { split[CHEST_OPTIONS[i]] = k; grid(i + 1, left - k, split); }
+      split[CHEST_OPTIONS[i]] = 0;
+    })(0, n, empty());
+    for (; step >= 1; step = Math.floor(step / 2)) {
+      for (var moved = true, rounds = 0; moved && rounds < 60; rounds++) {
+        moved = false;
+        var tries = [];
+        CHEST_OPTIONS.forEach(function (from) {
+          if (best[from] < step) return;
+          var drop = Object.assign({}, best); drop[from] -= step; tries.push(drop);
+          CHEST_OPTIONS.forEach(function (to) { if (to !== from) { var move = Object.assign({}, best); move[from] -= step; move[to] += step; tries.push(move); } });
+        });
+        CHEST_OPTIONS.forEach(function (to) { if (used(best) + step <= n) { var more = Object.assign({}, best); more[to] += step; tries.push(more); } });
+        tries.forEach(function (t) { if (better(t, best)) { best = t; moved = true; } });
+      }
+      if (step === 1) break;
+    }
+  }
+  return { chests: n, split: best, opened: used(best), kept: n - used(best), rewards: chestRewards(best), bag: withChests(bag, best), gain: value(best) - base };
+}
+/* Cost to reach with chests: open each chest as the material whose shortfall it covers the
+   largest share of, until nothing is short or no chest is left. */
+function chestCover(need, bag, chests) {
+  var n = Number.isSafeInteger(chests) && chests > 0 ? Math.min(chests, 1e4) : 0, split = {}, short = {};
+  CHEST_OPTIONS.forEach(function (id) {
+    var have = bag && Number.isSafeInteger(bag[id]) && bag[id] >= 0 ? bag[id] : 0;
+    split[id] = 0; short[id] = Math.max(0, (need[id] || 0) - have);
+  });
+  for (var opened = 0; opened < n; opened++) {
+    var pick = null, best = 0;
+    CHEST_OPTIONS.forEach(function (id) {
+      if (!short[id]) return;
+      var share = Math.min(short[id], data.chest.rewards[id]) / need[id];
+      if (share > best + 1e-12) { best = share; pick = id; }
+    });
+    if (!pick) break;
+    split[pick] += 1; short[pick] = Math.max(0, short[pick] - data.chest.rewards[pick]);
+  }
+  var used = CHEST_OPTIONS.reduce(function (sum, id) { return sum + split[id]; }, 0);
+  return { chests: n, split: split, opened: used, kept: n - used, rewards: chestRewards(split), bag: withChests(bag, split) };
+}
 // Event days that score governor score gains, with the points a score gain would be worth.
 function events(kind, gain) {
   spec(kind);
@@ -208,7 +295,9 @@ function encodeLink(sheet) {
   var out = { gov: ['gear', 'charms'].map(function (kind) {
     return items(kind).map(function (item) { var value = sheet[kind] && sheet[kind][item.id]; return Number.isInteger(value) ? DIGITS[level(kind, value)] : '.'; }).join('');
   }).join('') };
-  var bag = data.materials.map(function (m) { var n = sheet.bag && sheet.bag[m.id]; return Number.isSafeInteger(n) && n >= 0 && n <= BAG_MAX ? String(n) : ''; });
+  var bag = BAG_IDS.map(function (id) { var n = sheet.bag && sheet.bag[id]; return Number.isSafeInteger(n) && n >= 0 && n <= BAG_MAX ? String(n) : ''; });
+  // The chest count is a sixth value, left off when blank so that older links stay the same.
+  if (!bag[bag.length - 1]) bag.pop();
   if (bag.some(Boolean)) out.bag = bag.join('.');
   var own = sheet.prefs || {}, prefs = Object.assign(prefDefaults(), own.goal === 'score' ? { profile: 'score' } : {}, own), defaults = prefDefaults();
   if (prefs.profile !== 'custom') delete prefs.weights;
@@ -228,11 +317,11 @@ function readLink(search) {
     sheet[kind][item.id] = value;
   }
   var bag = params.has('bag') ? params.get('bag').split('.') : [];
-  if (bag.length && bag.length !== data.materials.length) return invalid;
-  for (var b = 0; b < data.materials.length; b++) {
+  if (bag.length && bag.length !== BAG_IDS.length && bag.length !== BAG_IDS.length - 1) return invalid;
+  for (var b = 0; b < BAG_IDS.length; b++) {
     var text = bag[b] || '';
     if (text && (!/^\d{1,10}$/.test(text) || Number(text) > BAG_MAX)) return invalid;
-    sheet.bag[data.materials[b].id] = text ? Number(text) : null;
+    sheet.bag[BAG_IDS[b]] = text ? Number(text) : null;
   }
   var keys = Object.keys(PREFS);
   for (var k = 0; k < keys.length; k++) {
@@ -249,9 +338,9 @@ function readLink(search) {
 
 // The exports as one object: the default export, what the page's classic scripts read as
 // window.Governor and what require() returns to the CommonJS checks.
-const api = { data: data, max: max, items: items, stat: stat, score: score, verified: verified, cost: cost, toTarget: toTarget, plan: plan, reach: reach, readGoals: readGoals, writeGoals: writeGoals, profiles: function () { return NAMES.slice(); }, weights: weightsOf, parseWeights: parseWeights, WEIGHTS: WEIGHTS, events: events, describe: describe, prefDefaults: prefDefaults, encodeLink: encodeLink, readLink: readLink };
+const api = { data: data, max: max, items: items, stat: stat, score: score, verified: verified, cost: cost, toTarget: toTarget, plan: plan, reach: reach, chestSplit: chestSplit, chestCover: chestCover, chestRewards: chestRewards, CHEST_OPTIONS: CHEST_OPTIONS, BAG_IDS: BAG_IDS, readGoals: readGoals, writeGoals: writeGoals, profiles: function () { return NAMES.slice(); }, weights: weightsOf, parseWeights: parseWeights, WEIGHTS: WEIGHTS, events: events, describe: describe, prefDefaults: prefDefaults, encodeLink: encodeLink, readLink: readLink };
 const exportedProfiles = api.profiles;
-export { data, max, items, stat, score, verified, cost, toTarget, plan, reach, readGoals, writeGoals,
+export { data, max, items, stat, score, verified, cost, toTarget, plan, reach, chestSplit, chestCover, chestRewards, CHEST_OPTIONS, BAG_IDS, readGoals, writeGoals,
   exportedProfiles as profiles, weightsOf as weights, parseWeights, WEIGHTS, events, describe,
   prefDefaults, encodeLink, readLink };
 export { api as default, api as 'module.exports' };
