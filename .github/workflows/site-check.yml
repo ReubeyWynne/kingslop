@@ -180,6 +180,7 @@ jobs:
               - _data/research.json
               - css/research.css
               - img/items/**
+              - img/research/**
             masters:
               - *shared
               - .dsh/masters-ui-check.cjs

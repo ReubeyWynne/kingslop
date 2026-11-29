@@ -65,6 +65,44 @@ assert.equal(archer.find(s => s.stat === 'Archer Attack').value, 31.75);
 assert.equal(archer.find(s => s.stat === 'Infantry Attack').value, 31.75);
 assert(R.stats({}).every(s => s.value === 0 && s.top > 0));
 assert.equal(R.rows('advanced').map(r => r.techs.length).reduce((a, b) => a + b, 0), 92);
+// Families: every tier of one line together, 87 in all, each with the game's icon.
+assert.equal(data.families.length, 87);
+assert.deepEqual(data.families.flatMap(f => f.keys).sort(), [...keys].sort());
+for (const f of data.families) { assert(fs.existsSync(path.join(__dirname, '../img/research', f.icon + '.webp')), f.icon); assert(f.keys.every(k => R.find(k).family === f.family && R.find(k).tree === f.tree)); }
+assert.deepEqual(R.families('growth')[0].tiers.map(t => t.name), ['Tooling Up I', 'Tooling Up II', 'Tooling Up III', 'Tooling Up IV', 'Tooling Up V', 'Tooling Up VI', 'Tooling Up VII']);
+// A level implies its prerequisites: what the game requires before it could start, raised over what is saved.
+const implied = R.implied('a3092', 1, {});
+assert(Object.keys(implied).length > 0);
+for (const [key, lv] of pt.levels[0].after) assert(implied[key] >= lv, key);
+assert.deepEqual(R.implied('a3092', 1, Object.fromEntries(Object.entries(implied).map(([k, v]) => [k, v + 0]))), {});
+assert.deepEqual(R.implied('a1001', 1, {}), {}, 'the first research needs nothing');
+// The grid: every line in a cell of three columns, as the game lays it out, no two in one cell.
+const cell = name => { const f = data.families.find(x => x.family === name && x.tree === 'battle'); return [f.row, f.col]; };
+assert.deepEqual([cell('Weapons Prep'), cell('Reprisal Tactics'), cell('Precision Targeting'), cell('Cavalry Charge'), cell('Special Defensive Training')], [[1, 2], [2, 1], [2, 2], [2, 3], [4, 2]]);
+for (const f of data.families) assert(Number.isInteger(f.row) && f.row >= 1 && [1, 2, 3].includes(f.col), f.family);
+const view = f => ['infantry', 'cavalry', 'archer'].includes(f.tree) ? 'branches' : f.tree;
+assert.equal(new Set(data.families.map(f => view(f) + ':' + f.row + ':' + f.col)).size, data.families.length);
+assert.deepEqual(['infantry', 'cavalry', 'archer'].map(tree => [...new Set(data.families.filter(f => f.tree === tree).map(f => f.col))]), [[1], [2], [3]]);
+// A line as one position: tier and level, earlier tiers done, later ones untouched.
+const line = R.familyOf('a3092');
+assert.equal(line.family, 'Precision Targeting'); assert.equal(R.familyOf(line.tiers[0].key), line);
+assert.deepEqual(R.position(line, {}), Object.assign(R.position(line, {}), { tier: 0, level: 0, known: false, done: 0, total: 27 }));
+const placed = R.place(line, 4, 5);
+assert.deepEqual(line.tiers.map(t => placed[t.key]), [3, 3, 4, 5, 5, 0]);
+const at = R.position(line, placed);
+assert.deepEqual([at.tier, at.level, at.known, at.done, at.complete], [4, 5, true, 20, false]);
+// A tier at its top stands at the start of the next; the last tier at its top completes the line.
+assert.deepEqual([R.position(line, R.place(line, 3, 5)).tier, R.position(line, R.place(line, 3, 5)).level], [4, 0]);
+assert.equal(R.position(line, R.place(line, 5, 6)).complete, true);
+// Placing a line places what it needed first, never lowering a line already further on.
+const withNeeds = R.placeWith(line, 4, 5, {});
+for (const t of line.tiers.slice(0, 5)) for (let l = 0; l < (t === line.tiers[4] ? 5 : t.max); l++) for (const [key, lv] of t.levels[l].after) {
+  const owner = R.familyOf(key), pos = R.position(owner, withNeeds), i = owner.tiers.findIndex(x => x.key === key);
+  if (owner !== line) assert(pos.tier > i || pos.tier === i && pos.level >= lv, key + ' placed for ' + t.name);
+}
+const ahead = Object.fromEntries(R.familyOf('a3001').tiers.map(t => [t.key, t.max]));
+const kept = R.placeWith(line, 4, 5, ahead);
+assert(R.familyOf('a3001').tiers.every(t => !(t.key in kept)), 'a line already done is left alone');
 
 // The save: research levels by key and the research speed, both optional.
 const store = Ledger.create(storage());
@@ -95,7 +133,7 @@ const used = new Set([...[...html.matchAll(/data-i18n(?:-html|-key)?="(research\
 data.trees.forEach(t => used.add('research.tree.' + t.id));
 for (const file of fs.readdirSync(path.join(__dirname, '../i18n')).filter(f => f.endsWith('.js'))) {
   const text = read('i18n/' + file);
-  for (const key of used) if (!/research\.tree\.\{/.test(key)) assert(text.includes('"' + key + '"'), file + ' lacks ' + key);
+  for (const key of used) if (!key.endsWith('.')) assert(text.includes('"' + key + '"'), file + ' lacks ' + key);
 }
 for (const file of ['bread', 'wood', 'stone', 'iron', 'gold', 'truegold-dust', 'tempered-truegold']) assert(fs.existsSync(path.join(__dirname, '../img/items', file + '.webp')), file);
 
