@@ -76,3 +76,11 @@ centered on a transparent 256×256 canvas, and encoded at quality 84.
 
 The four exports without a confirmed catalogue match (`1-03`, `1-06`, `2-04`,
 `2-05`) are not published in the roster.
+
+## Busts (datamined)
+
+`busts/<hero>.webp` are the in-game bust sprites for heroes that have no wiki portrait
+yet: Bayar (50039), Theia (50040), Liz, Lotte, Diego and Luna. They were cut from the
+game's hero bust atlas (client 1.14.27) and re-encoded as WebP (q90,
+RGBA) at native size (about 140×205–245). They are not upscaled and are not yet wired
+into the roster.
