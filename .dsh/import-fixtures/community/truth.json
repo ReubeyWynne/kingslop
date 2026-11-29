@@ -1,8 +1,8 @@
 {
   "ja-03.jpg": {
     "adapter": "overview-resources",
-    "values": { "bread": 514910000, "wood": 491960000 },
-    "notes": "Rightmost 総資源 column only. Stone and iron are outside the crop."
+    "values": { "bread": 514910000, "pack-bread": 454130000, "wood": 491960000, "pack-wood": 436800000 },
+    "notes": "総資源 (In Stock) is each resource; アイテム総数 (Items) is the packs part of it. Stone and iron are outside the crop."
   },
   "ja-01.jpg": {
     "status": "unknown",

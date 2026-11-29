@@ -46,7 +46,8 @@ withBrowser({ root }, async ({ browser, origin: base }) => {
     })));
     await file('overview-resources').click();
     const res = Object.fromEntries((await tiles()).map(t => [t.key, t]));
-    assert.deepEqual(Object.keys(res), ['bread', 'wood', 'stone', 'iron']);
+    // Each resource's In Stock, the packs' part of it from the Items column, and gold.
+    assert.deepEqual(Object.keys(res), ['bread', 'pack-bread', 'wood', 'pack-wood', 'stone', 'pack-stone', 'iron', 'pack-iron', 'gold']);
     assert.equal(res.bread.value, '597,910,000', 'values are grouped the way the page language writes them');
     assert.match(await page.locator('.import-tile[data-key="bread"] [data-field="note"]').textContent(), /^597\.91m$/i, 'a big count is also said short');
     assert.ok(Object.values(res).every(t => t.state === 'sure' && t.crop), 'every value carries its cut-out');
@@ -57,10 +58,11 @@ withBrowser({ root }, async ({ browser, origin: base }) => {
     assert.equal(await page.locator('.import-tile[data-key="wood"] [data-field="value"]').inputValue(), '557,000,000', 'a typed number is read with its separators');
     await page.locator('.import-tile[data-key="iron"] [data-field="include"]').uncheck();
     await page.locator('[data-import="apply"]').click();
-    await page.locator('[data-import="status"]', { hasText: 'Saved 3 values' }).waitFor();
+    await page.locator('[data-import="status"]', { hasText: 'Saved 8 values' }).waitFor();
     const balances = await page.evaluate(() => { const s = PlayerLedger.shared(); return ['bread', 'wood', 'stone', 'iron'].map(id => s.balance(id)); });
     assert.deepEqual(balances.map(b => b.amount), [597910000, 557000000, 104680000, null]);
     assert.equal(balances[0].provenance.source, 'screenshot');
+    assert.deepEqual(await page.evaluate(() => ['pack-bread', 'gold'].map(id => PlayerLedger.shared().balance(id).amount)), [207600000, 3850000]);
 
     // The speedups shot waits on the next page, review and all.
     await page.goto(base + '/events/?lang=en');

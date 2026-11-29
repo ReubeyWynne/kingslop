@@ -11,7 +11,8 @@ const ADAPTERS = {
   'bonus-overview': ['bonus-overview', 'bonus-overview'],
   'battle-report': ['battle-report', 'battle-report']
 };
-const RESOURCES = new Set(['bread', 'wood', 'stone', 'iron']);
+// The Overview's resources: each In Stock, the packs' part of the four (Items), and gold.
+const RESOURCES = new Set(['bread', 'wood', 'stone', 'iron', 'gold', 'pack-bread', 'pack-wood', 'pack-stone', 'pack-iron']);
 const SPEEDUP = /^speedup-(training|healing|construction|research|learning|general)$/;
 const ID = /^[a-z][a-z0-9-]{0,79}$/;
 const HASH = /^[a-f0-9]{64}$/;
