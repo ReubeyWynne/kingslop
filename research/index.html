@@ -32,19 +32,21 @@ self: research
           </div>
           {% endfor %}
         </div>
-        {% for view in views %}{% assign v = view | split: ":" %}{% if v[0] == 'branches' %}{% assign inf = data.families | where: "tree", "infantry" %}{% assign cav = data.families | where: "tree", "cavalry" %}{% assign arc = data.families | where: "tree", "archer" %}{% assign families = inf | concat: cav | concat: arc %}{% else %}{% assign families = data.families | where: "tree", v[0] %}{% endif %}
-        <div class="rs-tree" id="research-{{ v[0] }}" role="tabpanel" aria-labelledby="rs-tab-{{ v[0] }}" data-tree="{{ v[0] }}"{% unless v[0] == 'battle' %} hidden{% endunless %} :hidden="tree !== '{{ v[0] }}'">
-          {% if v[0] == 'branches' %}<p class="rs-columns" aria-hidden="true"><span data-i18n="research.tree.infantry">Infantry</span><span data-i18n="research.tree.cavalry">Cavalry</span><span data-i18n="research.tree.archer">Archers</span></p>{% endif %}
-          <p class="note rs-hint" x-text="hint('{{ v[0] }}')"></p>
-          <ol class="rs-grid-tree">{% for family in families %}
-            {% assign first = family.keys | first %}{% assign levels = 0 %}{% for key in family.keys %}{% assign tech = data.techs | where: "key", key | first %}{% assign levels = levels | plus: tech.max %}{% endfor %}
-            <li class="rs-cell" id="research-{{ first }}" data-family="{{ first }}" style="grid-row: {{ family.row }}; grid-column: {{ family.col }}" :data-state="famState('{{ first }}')">
-              <button type="button" class="rs-node" @click="open('{{ first }}')" disabled :disabled="!ready" :aria-label="rowLabel('{{ first }}')">
-                <span class="rs-node-art"><img src="../img/research/{{ family.icon }}.webp" width="96" height="96" alt="" loading="lazy" decoding="async"><b class="rs-badge" x-text="badge('{{ first }}')">{% if family.keys.size > 1 %}{{ family.keys.size }}×{% endif %}{{ levels }}</b></span>
-                <span class="rs-node-name" lang="en">{{ family.family | escape }}</span>
-                <span class="rs-node-next" x-text="nextText('{{ first }}')"></span>
-              </button>
-              <span class="rs-rule" aria-hidden="true"><span :style="'width:' + share('{{ first }}') + '%'"></span></span>
+        {% for v in data.views %}
+        <div class="rs-tree" id="research-{{ v.id }}" role="tabpanel" aria-labelledby="rs-tab-{{ v.id }}" data-tree="{{ v.id }}"{% unless v.id == 'battle' %} hidden{% endunless %} :hidden="tree !== '{{ v.id }}'">
+          {% if v.id == 'branches' %}<p class="rs-columns" aria-hidden="true"><span data-i18n="research.tree.infantry">Infantry</span><span data-i18n="research.tree.cavalry">Cavalry</span><span data-i18n="research.tree.archer">Archers</span></p>{% endif %}
+          <p class="note rs-hint" x-text="hint('{{ v.id }}')"></p>
+          <ol class="rs-rows">{% for cells in v.rows %}{% assign r = forloop.index0 %}
+            <li class="rs-fold" style="display: none" x-show="foldAt('{{ v.id }}', {{ r }})"><button type="button" :aria-expanded="foldOpen('{{ v.id }}', {{ r }})" @click="fold('{{ v.id }}', {{ r }})"><span aria-hidden="true">✓</span> <span x-text="foldText('{{ v.id }}', {{ r }})"></span></button></li>
+            <li class="rs-row" data-row="{{ r }}" x-show="!hidden('{{ v.id }}', {{ r }})">{% for cell in cells %}{% assign tech = data.techs | where: "key", cell.key | first %}
+              <div class="rs-cell" id="research-{{ cell.key }}" data-key="{{ cell.key }}" style="grid-column: {{ cell.col }}" :data-state="state('{{ cell.key }}')">
+                <button type="button" class="rs-node" @click="open('{{ cell.key }}')" disabled :disabled="!ready" :aria-label="label('{{ cell.key }}')">
+                  <span class="rs-node-art"><img src="../img/research/{{ tech.icon }}.webp" width="96" height="96" alt="" loading="lazy" decoding="async"><b class="rs-badge" x-text="badge('{{ cell.key }}')">{{ tech.max }}</b></span>
+                  <span class="rs-node-name" lang="en">{{ tech.name | escape }}</span>
+                  <span class="rs-node-next" x-text="nextText('{{ cell.key }}')"></span>
+                </button>
+                <span class="rs-rule" aria-hidden="true"><span :style="'width:' + share('{{ cell.key }}') + '%'"></span></span>
+              </div>{% endfor %}
             </li>{% endfor %}
           </ol>
         </div>
@@ -86,7 +88,6 @@ self: research
         <div class="rs-sheet-head"><img :src="sheet.icon" alt="" width="96" height="96"><div><h2 id="rs-sheet-title" lang="en" x-text="sheet.name"></h2><p lang="en" x-text="sheet.stat"></p></div><button type="button" class="rs-close" @click="picking = null" aria-label="Close" data-i18n-key="research.close" data-i18n-attr="aria-label">×</button></div>
         <p class="rs-sheet-now" x-text="sheet.now"></p>
         <p class="sheet-label" data-i18n="research.yourLevel">Your level</p>
-        <div class="rs-tierpick" :hidden="sheet.tiers.length < 2"><template x-for="tab in sheet.tiers" :key="tab.i"><button type="button" :data-tier="tab.i" :aria-pressed="tab.pressed" :data-state="tab.state" x-text="tab.text" @click="sheetTier = tab.i"></button></template></div>
         <div class="rs-grid"><template x-for="option in sheet.grid" :key="option.value"><button type="button" :data-level="option.value" :aria-pressed="option.pressed" x-text="option.text" @click="choose(option.value)"></button></template></div>
         <p class="rs-filled" x-text="filledNote"></p>
         <template x-if="sheet.many"><label class="rs-many"><span class="sheet-label" data-i18n="research.level">Level</span><input type="number" min="0" :max="sheet.max" step="1" inputmode="numeric" :value="sheet.level" @change="choose($event.target.value)"></label></template>
@@ -95,7 +96,7 @@ self: research
           <p class="rs-next-line" :data-blocked="sheet.blocked ? '' : null" x-text="sheet.nextLine"></p>
           <ul class="rs-chips"><template x-for="cost in sheet.costs" :key="cost.r"><li :title="cost.title"><img :src="cost.art" alt="" width="24" height="24"><b x-text="cost.amount"></b></li></template></ul>
         </div>
-        <button type="button" class="rs-unsure" @click="choose('')" data-i18n="research.unsure">Not sure</button>
+        <div class="rs-sheet-actions"><button type="button" class="rs-above" @click="maxAbove()" :hidden="!sheet.above" data-i18n="research.aboveMax">Everything above this is maxed</button><button type="button" class="rs-unsure" @click="choose('')" data-i18n="research.unsure">Not sure</button></div>
       </div>
     </template>
   </dialog>
