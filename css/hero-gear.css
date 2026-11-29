@@ -120,9 +120,8 @@
 .gear-route-piece > strong { font-size: 1rem; }
 .gear-route-levels { font: 1.15rem/1.2 var(--body); }
 .gear-route-levels small { display: block; font: .75rem/1.3 var(--body); color: var(--ink-muted); }
-.gear-route-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; text-align: end; }
+.gear-route-metrics { display: grid; gap: .4rem; text-align: end; }
 .gear-route-metrics b { font: 1.1rem/1.1 var(--display-2); color: var(--ink); }
-.gear-route-metrics > span:nth-child(2) b { color: var(--ink-muted); font: .85rem/1.1 var(--body); }
 .gear-route-metrics small { display: block; color: var(--ink-muted); font-size: .7rem; line-height: 1.1; margin-top: .25rem; }
 .gear-route-detail { margin-top: 1rem; padding-block: .75rem; border-block: 1px solid var(--signal-line); }
 .gear-route-impact { color: var(--ink); font-size: 1.05rem; font-weight: 700; margin: 0 0 .65rem; }
@@ -295,12 +294,13 @@
 /* Your gear — one card per troop, its four pieces in a 2×2 grid. */
 .gear-cards { display: grid; gap: .8rem; }
 .gear-card, .gear-answer-card { border: 1px solid var(--signal-line); padding: .45rem .6rem .6rem; }
+/* A set with red milestones has a longer stat line; the pieces sit at the foot so the three grids line up. */
+.gear-card, .gear-answer-card { display: flex; flex-direction: column; }
+.gear-card > .gear-card-grid, .gear-answer-card > .gear-card-grid { margin-top: auto; }
 .gear-card[data-included="false"] { opacity: .6; }
 .gear-card-head { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
-.gear-card-head > small { margin-top: -.35rem; }
 .gear-main .gear-card-open { min-height: 2.5rem; padding-inline: 0; font: 700 1.05rem var(--body); color: var(--ink); }
 .gear-card-open > span { color: var(--amber); }
-.gear-card-head > small { color: var(--ink-muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .gear-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .gear-main .gear-card-grid .gear-row, .gear-main .gear-board .gear-row { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .3rem; border: 1px solid transparent; text-align: center; }
 .gear-main .gear-card-grid .gear-row:hover, .gear-main .gear-board .gear-row:hover { border-color: var(--signal-line); }
@@ -341,7 +341,7 @@
 .gear-chest-alone th img { width: 1.5rem; height: 1.5rem; object-fit: contain; }
 .gear-chest-alone td { text-align: end; font-variant-numeric: tabular-nums; color: var(--ink); }
 .gear-chest-alone tr + tr > * { border-top: 1px solid var(--signal-line); }
-.gear-main .gear-saving .gear-route { grid-template-columns: 3.5rem minmax(0, 1fr) 7rem; }
+.gear-main .gear-saving .gear-route { grid-template-columns: 3.5rem minmax(0, 1fr) 5rem; }
 .gear-saving .gear-route .gear-item { max-width: 3.5rem; }
 @media (max-width: 780px) {
   .gear-card-grid .gear-item { max-width: 4.2rem; }
@@ -349,7 +349,7 @@
   .gear-board .gear-item { max-width: 4.5rem; }
   .gear-board-centre strong { font-size: 2rem; }
   .gear-headline strong { font-size: 2.4rem; }
-  .gear-main .gear-saving .gear-route { grid-template-columns: 3rem minmax(0, 1fr) 6.5rem; }
+  .gear-main .gear-saving .gear-route { grid-template-columns: 3rem minmax(0, 1fr) 4.5rem; }
 }
 @media (min-width: 1100px) { .gear-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 781px) and (max-width: 1099px) { .gear-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gear-card-grid .gear-tile-name { display: none; } }
@@ -406,7 +406,6 @@
   .gear-card, .gear-answer-card { padding: .15rem .25rem .3rem; }
   .gear-card-head { flex-direction: column; align-items: flex-start; gap: 0; }
   .gear-main .gear-card-open { min-height: 2rem; font-size: .9rem; }
-  .gear-card-head > small { font-size: .68rem; margin-top: -.3rem; }
   .gear-card-grid { gap: .15rem; }
   .gear-card-grid .gear-item { max-width: 3.4rem; }
   .gear-main .gear-card-grid .gear-row { padding: .05rem; gap: 0; }
@@ -423,15 +422,12 @@
 /* The page's Alpine state spans main and its dialogs; markup placed whole (x-html) sits in a box that adds no layout. */
 .gear-scope, .gear-markup { display: contents; }
 
-/* Stat bonuses: on each piece, under each set and for all the gear. Gains are green, losses red. */
-.gear-scope { --gain: #86D48A; --loss: #F0907A; }
-.gear-tile-bonus { font-size: .78rem; line-height: 1.1; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
-.gear-tile-bonus[data-sign="up"], .gear-bonus-line [data-sign="up"] b { color: var(--gain); }
-.gear-tile-bonus[data-sign="down"], .gear-bonus-line [data-sign="down"] b { color: var(--loss); }
+/* Stat bonuses: one line under each set. A gain takes the page's signal; a loss stays ink and the
+   piece that loses takes the rubrication line, so the page keeps its one hue. */
+.gear-scope { --gain: var(--amber); --loss: var(--oxblood); }
+.gear-bonus-line [data-sign="up"] b { color: var(--gain); }
 .gear-main .gear-bonus-line { display: flex; flex-wrap: wrap; gap: 0 .6rem; margin: 0 0 .3rem; font-size: .8rem; line-height: 1.3; color: var(--ink-muted); }
 .gear-bonus-line b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-.gear-main .gear-totals { align-items: baseline; margin: .2rem 0 .5rem; font-size: .85rem; }
-.gear-totals .sheet-label { margin-inline-end: .2rem; }
 /* The screenshot button and its "which screenshot?" share one frame. */
 .gear-import-group { display: flex; align-items: stretch; margin: 0 0 .7rem; border: 1px dashed var(--signal-line); }
 .gear-main .gear-import-group .sheet-drop { flex: 1; margin: 0; border: 0; }
@@ -444,11 +440,11 @@
 .gear-main .gear-answer-cards .gear-row.gear-change { border-color: var(--signal-line); }
 .gear-main .gear-answer-cards .gear-row[data-direction="down"] { border-color: var(--loss); }
 .gear-tile-step { position: absolute; top: -.1rem; inset-inline-start: -.1rem; z-index: 1; min-width: 1.1rem; padding: 0 .2rem; background: var(--void); border: 1px solid var(--signal-line); font: .7rem/1.4 var(--display-2); color: var(--amber); }
-.gear-answer-cards .gear-row[data-direction="down"] .gear-tile-step { color: var(--loss); border-color: var(--loss); }
+.gear-answer-cards .gear-row[data-direction="down"] .gear-tile-step { color: var(--ink); border-color: var(--loss); }
 #gear-step-dialog .gear-step-row { display: grid; grid-template-columns: 1.1rem 6.2rem minmax(0, 1fr); gap: .55rem; align-items: center; padding: .4rem 0; color: var(--ink-dim); }
 #gear-step-dialog .gear-change-info { display: grid; gap: .15rem; }
 #gear-step-dialog .gear-tile-impact { color: var(--gain); }
-#gear-step-dialog [data-sign="down"] .gear-tile-impact { color: var(--loss); }
+#gear-step-dialog [data-sign="down"] .gear-tile-impact { color: var(--ink-dim); }
 @media (max-width: 780px) {
   .gear-answer-cards .gear-card-grid .gear-tile-name { display: none; }
   /* On a phone the "?" stands alone; its words stay for screen readers. */
