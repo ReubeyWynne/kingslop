@@ -29,7 +29,7 @@
   function query(sheet) { var e = G.encodeLink(sheet); return Object.keys(e).map(function (key) { return key + '=' + e[key]; }).join('&'); }
 
   window.PageSheet.define({
-    keys: ['gov', 'bag', 'p', 'w', 'g', 'f', 'gt', 'ct'],
+    keys: ['gov', 'bag', 'p', 'w', 'g', 'b', 'f', 'gt', 'ct'],
     read: G.readLink,
     write: G.encodeLink,
     blank: function () { return { gear: {}, charms: {}, bag: {}, prefs: {} }; },
