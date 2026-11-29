@@ -45,8 +45,7 @@
 .gov-main .gov-weights label { gap: 0; font-size: .75rem; }
 .gov-main .gov-weights input[type="number"] { width: 3.2rem; text-align: center; border-bottom-color: var(--signal-line); }
 .gov-weights + .gov-gloss { margin-top: .3rem; }
-.gov-targets { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin-top: .5rem; }
-.gov-main .gov-targets label { grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; column-gap: .6rem; }
+.gov-targets { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, .7fr); gap: .5rem; }
 .gov-targets label > span { font: 700 .75rem var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-muted); }
 .gov-result { list-style: none; margin: .4rem 0 0; padding: 0; border-top: 1px solid var(--signal-line); }
 .gov-row { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: .7rem; align-items: center; padding-block: .35rem; border-bottom: 1px solid var(--signal-tint); }
@@ -65,14 +64,16 @@
 .gov-score:has(> output:empty) { display: none; }
 .gov-row-gear[data-tally="unknown"] { color: var(--ink-muted); font-style: italic; }
 .gov-events { margin: .2rem 0 0; }
-/* Percentages stay small beside the levels; the full table by troop opens from the score. */
-.gov-pct { margin-inline-start: .35em; font: .8rem var(--body); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.gov-row[data-moved="true"] .gov-pct { color: var(--ink-dim); }
-.gov-row-charms .gov-pct { align-self: center; }
-.gov-row-name { display: flex; justify-content: space-between; gap: .5rem; }
-.gov-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; }
-.gov-main .gov-by-troop { min-height: 2rem; padding: 0; font: .85rem var(--body); color: var(--ink-dim); text-decoration: underline dotted var(--amber-dim); text-underline-offset: .25em; }
-.gov-troop-pop .gov-table th, .gov-troop-pop .gov-table td { padding-inline: .35rem; }
+/* The percentage a piece gains sits small after its level. */
+.gov-pct { margin-inline-start: .4em; font: .8rem var(--body); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+/* Best-day mark, as on the event strips: the pieces the greedy route buys next carry the ❧. */
+.gov-row[data-best] .gov-row-name::after, .gov-row-charm[data-best]::after { content: " ❧"; color: var(--amber); }
+/* The governor score's percentages by troop open from a tap-to-name mark. */
+.gov-gain { margin-inline-start: .5rem; font: .9rem var(--body); vertical-align: baseline; }
+.gov-gain > summary { color: var(--ink-dim); }
+.gov-gain > summary::before { content: none; }
+.gov-gain .motif-names { max-width: 16rem; }
+.gov-gain-line { display: block; }
 .gov-applied { display: flex; flex-wrap: wrap; gap: 0 1.2rem; margin: .3rem 0 0; }
 .gov-applied[hidden], .gov-applied button[hidden] { display: none; }
 .gov-main .gov-applied button[data-state="applied"] { color: var(--ink-dim); }
