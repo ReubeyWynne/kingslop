@@ -1161,6 +1161,51 @@
       "lede": "the alliance events in plain words — how each one scores, what to do about it."
     }
   },
+  "research": {
+    "token": "research",
+    "depth": "../",
+    "canonicalPath": "/research/",
+    "themeColor": "#0E1416",
+    "icon": "<link rel=\"icon\" href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2315120F'/%3E%3Ctext x='16' y='24' font-size='22' text-anchor='middle' fill='%23D8B08C'%3E%F0%9F%90%BB%3C/text%3E%3C/svg%3E\">",
+    "titleKey": "research.metaTitle",
+    "titleText": "Research — dey.ci",
+    "metaDescKey": "research.metaDescription",
+    "metaDesc": "Every Academy and War Academy research from the game files: your levels, what the next level costs and needs, and what each tree still takes at your research speed.",
+    "ogTitleKey": "research.title",
+    "ogTitle": "Research",
+    "ogDescKey": "research.metaDescription",
+    "ogDesc": "Every Academy and War Academy research from the game files: your levels, what the next level costs and needs, and what each tree still takes at your research speed.",
+    "skipHref": "#yours",
+    "skipKey": "research.yours",
+    "skipText": "Your research",
+    "dust": "<i></i><i></i><i></i>",
+    "brand": "Research",
+    "brandNoteKey": "research.kicker",
+    "brandNote": "the Academy and the War Academy",
+    "css": [
+      "../css/styles.css",
+      "../css/events.css",
+      "../css/research.css",
+      "../css/page-notes.css"
+    ],
+    "scripts": [
+      "../js/i18n.js",
+      "../js/page-deck.js",
+      "../js/page-chrome.js",
+      "../js/common.js",
+      "../js/research-plan.mjs",
+      "../js/pages/research.mjs"
+    ],
+    "footMainKey": "research.kicker",
+    "footMain": "the Academy and the War Academy",
+    "footSubs": [
+      {
+        "key": "research.foot",
+        "html": "research tables from the game files · independently built for the [2129]MadNess alliance"
+      }
+    ],
+    "headScripts": []
+  },
   "seasonal": {
     "token": "seasonal",
     "depth": "../",

@@ -30,6 +30,11 @@ var MASTER = { fields: ['affinity', 'ready', 'skills', 'research'], optional: ['
 /* Pets you have tamed: level (1–100, null for unread) and whether the Advance at that level is done
    (only at levels 10, 20 … 100, where the level cap breaks). The skill level is the number of Advances. */
 var PET = { fields: ['level', 'advanced'], level: 100 };
+/* Research: each Academy (a…) or War Academy (w…) research's level, keyed as in
+   _data/research.json, 0 for not started; an absent key is unread. `speed` is the research speed
+   (%) the game shows, absent until given. */
+var RESEARCH = { level: 100 };
+function researchKey(value) { return typeof value === 'string' && /^[aw][0-9]{4,6}$/.test(value); }
 var GOVERNOR_PREFS = { goal: ['stats', 'score'], focus: ['all', 'inf', 'cav', 'arc'], profile: ['bear', 'growth', 'combat', 'gen4', 'garrison', 'equal', 'custom', 'score', 'even', 'defence'], weights: /^(?:10|\d(?:\.\d)?):(?:10|\d(?:\.\d)?):(?:10|\d(?:\.\d)?)$/, gearTarget: 58, charmTarget: 22, goals: /^[0-9a-zA-Z.]{24}$/, budget: ['1', '1.5', '2', '3', '5'] };
 // Training facts: the Bonus Overview training speed (%) without temporary buffs, troops per batch in one camp, and the highest tier each camp trains.
 var TRAINING = ['speed', 'capacity', 'inf', 'cav', 'arc'];
@@ -211,6 +216,13 @@ function validate(value) {
   if (value.pets !== undefined) {
     valid(object(value.pets) && object(value.pets.roster) && object(value.pets.provenance) && same(Object.keys(value.pets.roster).sort(), Object.keys(value.pets.provenance).sort()));
     Object.keys(value.pets.roster).forEach(function (key) { valid(id(key) && petRecord(value.pets.roster[key]) && provenance(value.pets.provenance[key])); });
+  }
+  if (value.research !== undefined) {
+    var research = value.research;
+    valid(object(research) && Object.keys(research).every(function (key) { return key === 'levels' || key === 'provenance' || key === 'speed'; }) &&
+      object(research.levels) && object(research.provenance) && same(Object.keys(research.levels).sort(), Object.keys(research.provenance).sort()));
+    Object.keys(research.levels).forEach(function (key) { valid(researchKey(key) && count(research.levels[key]) && research.levels[key] <= RESEARCH.level && provenance(research.provenance[key])); });
+    if (research.speed !== undefined) valid(percent(research.speed));
   }
   if (value.training !== undefined) {
     valid(object(value.training) && object(value.training.facts) && object(value.training.provenance) && same(Object.keys(value.training.facts).sort(), Object.keys(value.training.provenance).sort()));
@@ -478,6 +490,31 @@ function create(storage, events) {
       value.pets.roster[key] = next; value.pets.provenance[key] = { source: source || 'manual', at: new Date().toISOString() };
     }, expected);
   }
+  function research() {
+    var section = snapshot().research || { levels: {}, provenance: {} };
+    return { levels: copy(section.levels), provenance: copy(section.provenance), speed: section.speed === undefined ? null : section.speed };
+  }
+  // Research levels by key ({ a1001: 3 }); null forgets a level, so it reads as unread again.
+  function setResearch(levels, source, expected) {
+    valid(object(levels) && Object.keys(levels).every(function (key) { return researchKey(key) && (levels[key] === null || count(levels[key]) && levels[key] <= RESEARCH.level); }));
+    return transaction(function (value) {
+      if (!value.research) value.research = { levels: {}, provenance: {} };
+      var at = new Date().toISOString();
+      Object.keys(levels).forEach(function (key) {
+        if (levels[key] === null) { delete value.research.levels[key]; delete value.research.provenance[key]; return; }
+        if (value.research.levels[key] === levels[key]) return;
+        value.research.levels[key] = levels[key]; value.research.provenance[key] = { source: source || 'manual', at: at };
+      });
+    }, expected);
+  }
+  // The research speed (%) as the game shows it; null forgets it.
+  function setResearchSpeed(speed, expected) {
+    valid(speed === null || percent(speed));
+    return transaction(function (value) {
+      if (!value.research) value.research = { levels: {}, provenance: {} };
+      if (speed === null) delete value.research.speed; else value.research.speed = speed;
+    }, expected);
+  }
   function buildings() {
     var section = snapshot().buildings || { levels: {}, provenance: {} };
     return { levels: copy(section.levels), provenance: copy(section.provenance) };
@@ -703,7 +740,7 @@ function create(storage, events) {
   if (events && events.addEventListener) events.addEventListener('storage', function (event) {
     if ((event.key === KEY || event.key === null) && (!event.storageArea || event.storageArea === storage)) { try { current = read(); notify(); } catch (error) { if (events.dispatchEvent && typeof CustomEvent === 'function') events.dispatchEvent(new CustomEvent('player-ledger:error', { detail: error.message })); } }
   });
-  return { seasonal: seasonal, setSeasonal: setSeasonal, kingdom: kingdom, setKingdom: setKingdom, snapshot: snapshot, balance: balance, setBalance: setBalance, setHeroGearPart: setHeroGearPart, combat: combat, setCombat: setCombat, heroes: heroes, setHero: setHero, masters: masters, setMaster: setMaster, pets: pets, setPet: setPet, buildings: buildings, setBuilding: setBuilding, setBuildings: setBuildings, setBuildingPriorities: setBuildingPriorities, priority: priority, setPriorityRole: setPriorityRole, setPriorityGoals: setPriorityGoals, training: training, setTraining: setTraining, setTrainingPlan: setTrainingPlan, setTrainingBuff: setTrainingBuff, governor: governor, setGovernor: setGovernor, applyGovernor: applyGovernor, setGovernorPreference: setGovernorPreference, resetGovernor: resetGovernor, subscribe: function (listener) { listeners.push(listener); return function () { listeners = listeners.filter(function (item) { return item !== listener; }); }; }, migrate: migrate, heroGear: function (engine) { return project(snapshot(), engine); }, writeHeroGear: writeHeroGear, applyImport: applyImport, importJSON: importJSON, history: history, backup: backup, exportJSON: function () { return JSON.stringify(backup(), null, 2); } };
+  return { seasonal: seasonal, setSeasonal: setSeasonal, kingdom: kingdom, setKingdom: setKingdom, snapshot: snapshot, balance: balance, setBalance: setBalance, setHeroGearPart: setHeroGearPart, combat: combat, setCombat: setCombat, heroes: heroes, setHero: setHero, masters: masters, setMaster: setMaster, pets: pets, setPet: setPet, research: research, setResearch: setResearch, setResearchSpeed: setResearchSpeed, buildings: buildings, setBuilding: setBuilding, setBuildings: setBuildings, setBuildingPriorities: setBuildingPriorities, priority: priority, setPriorityRole: setPriorityRole, setPriorityGoals: setPriorityGoals, training: training, setTraining: setTraining, setTrainingPlan: setTrainingPlan, setTrainingBuff: setTrainingBuff, governor: governor, setGovernor: setGovernor, applyGovernor: applyGovernor, setGovernorPreference: setGovernorPreference, resetGovernor: resetGovernor, subscribe: function (listener) { listeners.push(listener); return function () { listeners = listeners.filter(function (item) { return item !== listener; }); }; }, migrate: migrate, heroGear: function (engine) { return project(snapshot(), engine); }, writeHeroGear: writeHeroGear, applyImport: applyImport, importJSON: importJSON, history: history, backup: backup, exportJSON: function () { return JSON.stringify(backup(), null, 2); } };
 }
 /* The one inventory rule every calculator reads by: a confirmed amount, or null when the
    balance is unknown, unsupported or missing. Never infer a confirmed zero from an absent entry. */

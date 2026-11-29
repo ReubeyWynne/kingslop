@@ -171,6 +171,15 @@ jobs:
               - _data/hero_roles.json
               - css/heroes.css
               - img/heroes/**
+            research:
+              - *shared
+              - .dsh/research-ui-check.cjs
+              - research/**
+              - js/research-plan.mjs
+              - js/pages/research.mjs
+              - _data/research.json
+              - css/research.css
+              - img/items/**
             masters:
               - *shared
               - .dsh/masters-ui-check.cjs
@@ -443,7 +452,7 @@ jobs:
           FILTERED: ${{ github.event_name == 'pull_request' }}
           CHANGES: ${{ steps.filter.outputs.changes || '[]' }}
         run: |
-          all='["interactions","heroes","masters","pets","castle","events","seasonal","governor","town","priority","hints","empty","deck","ascii-capture","hero-gear","import"]'
+          all='["interactions","heroes","masters","research","pets","castle","events","seasonal","governor","town","priority","hints","empty","deck","ascii-capture","hero-gear","import"]'
           if [ "$FILTERED" != true ]; then
             echo "logic=true" >> "$GITHUB_OUTPUT"
             echo "ascii=true" >> "$GITHUB_OUTPUT"
@@ -588,6 +597,9 @@ jobs:
       - name: Check masters data, spending plan and wiring
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/master-spend-check.cjs
+      - name: Check research data, sums, save section and wiring
+        if: needs.changes.outputs.logic == 'true'
+        run: node .dsh/research-check.cjs
       - name: Check pet data, Advances, care and wiring
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/pet-care-check.cjs
@@ -712,6 +724,9 @@ jobs:
       - name: Check masters UI
         if: matrix.group == 'masters'
         run: node .dsh/masters-ui-check.cjs
+      - name: Check research UI
+        if: matrix.group == 'research'
+        run: node .dsh/research-ui-check.cjs
       - name: Check pets UI
         if: matrix.group == 'pets'
         run: node .dsh/pets-ui-check.cjs
