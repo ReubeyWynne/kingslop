@@ -65,44 +65,36 @@ assert.equal(archer.find(s => s.stat === 'Archer Attack').value, 31.75);
 assert.equal(archer.find(s => s.stat === 'Infantry Attack').value, 31.75);
 assert(R.stats({}).every(s => s.value === 0 && s.top > 0));
 assert.equal(R.rows('advanced').map(r => r.techs.length).reduce((a, b) => a + b, 0), 92);
-// Families: every tier of one line together, 87 in all, each with the game's icon.
-assert.equal(data.families.length, 87);
-assert.deepEqual(data.families.flatMap(f => f.keys).sort(), [...keys].sort());
-for (const f of data.families) { assert(fs.existsSync(path.join(__dirname, '../img/research', f.icon + '.webp')), f.icon); assert(f.keys.every(k => R.find(k).family === f.family && R.find(k).tree === f.tree)); }
-assert.deepEqual(R.families('growth')[0].tiers.map(t => t.name), ['Tooling Up I', 'Tooling Up II', 'Tooling Up III', 'Tooling Up IV', 'Tooling Up V', 'Tooling Up VI', 'Tooling Up VII']);
+// Every research has the game's icon.
+for (const tech of R.TECHS) assert(fs.existsSync(path.join(__dirname, '../img/research', tech.icon + '.webp')), tech.icon);
 // A level implies its prerequisites: what the game requires before it could start, raised over what is saved.
 const implied = R.implied('a3092', 1, {});
 assert(Object.keys(implied).length > 0);
 for (const [key, lv] of pt.levels[0].after) assert(implied[key] >= lv, key);
 assert.deepEqual(R.implied('a3092', 1, Object.fromEntries(Object.entries(implied).map(([k, v]) => [k, v + 0]))), {});
 assert.deepEqual(R.implied('a1001', 1, {}), {}, 'the first research needs nothing');
-// The grid: every line in a cell of three columns, as the game lays it out, no two in one cell.
-const cell = name => { const f = data.families.find(x => x.family === name && x.tree === 'battle'); return [f.row, f.col]; };
-assert.deepEqual([cell('Weapons Prep'), cell('Reprisal Tactics'), cell('Precision Targeting'), cell('Cavalry Charge'), cell('Special Defensive Training')], [[1, 2], [2, 1], [2, 2], [2, 3], [4, 2]]);
-for (const f of data.families) assert(Number.isInteger(f.row) && f.row >= 1 && [1, 2, 3].includes(f.col), f.family);
-const view = f => ['infantry', 'cavalry', 'archer'].includes(f.tree) ? 'branches' : f.tree;
-assert.equal(new Set(data.families.map(f => view(f) + ':' + f.row + ':' + f.col)).size, data.families.length);
-assert.deepEqual(['infantry', 'cavalry', 'archer'].map(tree => [...new Set(data.families.filter(f => f.tree === tree).map(f => f.col))]), [[1], [2], [3]]);
-// A line as one position: tier and level, earlier tiers done, later ones untouched.
-const line = R.familyOf('a3092');
-assert.equal(line.family, 'Precision Targeting'); assert.equal(R.familyOf(line.tiers[0].key), line);
-assert.deepEqual(R.position(line, {}), Object.assign(R.position(line, {}), { tier: 0, level: 0, known: false, done: 0, total: 27 }));
-const placed = R.place(line, 4, 5);
-assert.deepEqual(line.tiers.map(t => placed[t.key]), [3, 3, 4, 5, 5, 0]);
-const at = R.position(line, placed);
-assert.deepEqual([at.tier, at.level, at.known, at.done, at.complete], [4, 5, true, 20, false]);
-// A tier at its top stands at the start of the next; the last tier at its top completes the line.
-assert.deepEqual([R.position(line, R.place(line, 3, 5)).tier, R.position(line, R.place(line, 3, 5)).level], [4, 0]);
-assert.equal(R.position(line, R.place(line, 5, 6)).complete, true);
-// Placing a line places what it needed first, never lowering a line already further on.
-const withNeeds = R.placeWith(line, 4, 5, {});
-for (const t of line.tiers.slice(0, 5)) for (let l = 0; l < (t === line.tiers[4] ? 5 : t.max); l++) for (const [key, lv] of t.levels[l].after) {
-  const owner = R.familyOf(key), pos = R.position(owner, withNeeds), i = owner.tiers.findIndex(x => x.key === key);
-  if (owner !== line) assert(pos.tier > i || pos.tier === i && pos.level >= lv, key + ' placed for ' + t.name);
-}
-const ahead = Object.fromEntries(R.familyOf('a3001').tiers.map(t => [t.key, t.max]));
-const kept = R.placeWith(line, 4, 5, ahead);
-assert(R.familyOf('a3001').tiers.every(t => !(t.key in kept)), 'a line already done is left alone');
+// The tabs as the game draws the trees: every research one node, in one row and column, rows in the game's order.
+assert.deepEqual(R.VIEWS.map(v => v.id + ':' + v.rows.length), ['growth:31', 'economy:25', 'battle:48', 'branches:10', 'advanced:42']);
+const cells = R.VIEWS.flatMap(v => v.rows.flat());
+assert.deepEqual(cells.map(c => c.key).sort(), [...keys].sort());
+for (const v of R.VIEWS) for (const row of v.rows) { assert(row.length >= 1 && row.length <= 3); assert.equal(new Set(row.map(c => c.col)).size, row.length); assert(row.every(c => [1, 2, 3].includes(c.col))); }
+const named = (name, tree) => R.TECHS.find(x => x.name === name && x.tree === tree).key;
+const battleRows = R.VIEWS.find(v => v.id === 'battle').rows.map(row => row.map(c => R.find(c.key).name + '@' + c.col));
+assert.deepEqual(battleRows.slice(0, 2), [['Weapons Prep I@2'], ['Reprisal Tactics I@1', 'Precision Targeting I@2', 'Cavalry Charge I@3']]);
+// A line's tiers are separate nodes, a tier block apart, in the game's order (Tool Enhancement V, then
+// Bandaging V and Trainer Tools V, Tooling Up VI, Ward Expansion VI, Tool Enhancement VI).
+assert.deepEqual(['Tool Enhancement V', 'Bandaging V', 'Trainer Tools V', 'Tooling Up VI', 'Ward Expansion VI', 'Tool Enhancement VI'].map(n => R.spot(named(n, 'growth')).row), [21, 22, 22, 23, 24, 25]);
+assert.deepEqual(R.TECHS.filter(x => x.family === 'Precision Targeting').map(x => R.spot(x.key).row), [1, 9, 17, 25, 33, 41]);
+// Tier VI of a line needs the next Weapons Prep, not tier V at its top, so the two climb side by side.
+assert.deepEqual(R.find('a3112').levels[0].after, [[named('Weapons Prep VI', 'battle'), 1]]);
+// The War Academy's three troop trees side by side, a column each; above a node is its own troop's tree.
+const branches = R.VIEWS.find(v => v.id === 'branches');
+for (const row of branches.rows) for (const c of row) assert.equal(c.col, { infantry: 1, cavalry: 2, archer: 3 }[R.find(c.key).tree]);
+const third = branches.rows[3][1].key;
+assert(R.above(third).length === 3 && R.above(third).every(k => R.find(k).tree === R.find(third).tree));
+assert.deepEqual(R.above(named('Reprisal Tactics I', 'battle')), [named('Weapons Prep I', 'battle')]);
+assert.equal(R.above('a3092').length, R.VIEWS.find(v => v.id === 'battle').rows.slice(0, 33).flat().length);
+assert.equal(R.spot('a3092').view, 'battle'); assert.equal(R.spot('nope'), null);
 
 // The save: research levels by key and the research speed, both optional.
 const store = Ledger.create(storage());
