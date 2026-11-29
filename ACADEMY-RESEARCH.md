@@ -29,9 +29,15 @@ Levels are the shared save's `research.levels` (`PlayerLedger.setResearch({ a309
 
 ## Page
 
-`research/index.html` with `js/pages/research.mjs` (`x-data="researchPage"` on `<main>`) and `css/research.css`. Your research: the speed field, the two building levels, and what each building's research still costs (against what your save holds) and how long it takes. Each tree is a fold with a deep-link id (`#research-battle`); its researches stand in the game's rows, each with a level select, what it gives now and at the top, and the next level's time, needs and cost. Names and stats are the game's English text.
+`research/index.html` with `js/pages/research.mjs` (`x-data="researchPage"` on `<main>`) and `css/research.css`, in the planner frame (`css/sheet.css`) and the page's own hue, the alchemist's orchid (`css/events.css`).
+
+- **Your research** (the left half; one tab of two on a phone): the trees as two boxed rows of tabs, the Academy's three and the War Academy's four, each with its levels done. Only the chosen tree shows (`#research-battle` and the rest are its panels, so a link opens one). Its research lines stand as one row per family (`data.families`, 87): the game's icon, the name, what the family gives now, its stat, and a cell per tier with your level (`?` unread, `✓` done, dimmed while a building level or another research holds it back).
+- **The level sheet**: a tap on a tier opens one dialog with what it gives now and at the top, a grid of its levels (0 and Max with a number field past 20 levels), the next level's gain, time at your speed, what holds it back and its cost, and **Not sure** to forget it. Choosing a level also fills in what the game required before it could start (`R.implied`): each prerequisite at least at the level named, raised over what is saved, and the sheet says how many it filled.
+- **What it takes** (the right half, sticky on wide screens): the research speed, then the chosen tree, the Academy or the War Academy: levels done with a ruled bar, research time left (base time while no speed is entered), the bill against your bag, researches not entered, the two building levels with a link to Building requirements, your speedups, and a fold summing what your research gives, stat by stat.
+
+Names and stats are the game's English text. Icons are `img/research/` (see its `SOURCES.md`), mapped per research by `.dsh/research-icons.json`.
 
 ## Checks
 
 - `node .dsh/research-check.cjs`: the data's shape and references, the screen-checked values and timer, the sums and blockers, the save section and the page wiring and dictionaries.
-- `node .dsh/research-ui-check.cjs` (after a build): recording levels and the speed into the save, the next level and its blocker, the bonuses table, every language at five widths, and the page without JavaScript.
+- `node .dsh/research-ui-check.cjs` (after a build): one tree at a time, the level sheet and the prerequisites it fills into the save, the answer by tree and by building, every language at five widths (and the sheet at 320px), and the page without JavaScript.

@@ -25,6 +25,32 @@ function rows(id) {
   inTree(id).forEach(function (tech) { var last = out[out.length - 1]; if (last && last.row === tech.row) last.techs.push(tech); else out.push({ row: tech.row, techs: [tech] }); });
   return out;
 }
+// The tree's families: every tier of one research line (Tooling Up I–VII) as one entry, in the
+// order the tree reaches its first tier.
+function families(id) {
+  var out = [], index = {};
+  inTree(id).forEach(function (tech) {
+    if (!Object.hasOwn(index, tech.family)) { index[tech.family] = out.length; out.push({ family: tech.family, stat: tech.stat, percent: tech.percent, unlock: tech.unlock, icon: tech.icon, tiers: [] }); }
+    out[index[tech.family]].tiers.push(tech);
+  });
+  return out;
+}
+/* What a level implies: the game only lets a level start once its prerequisites are met, so
+   reaching `at` on a research means every research its levels 1…at name stood at least at the
+   level named, and so on down. Returns { key: level } for those, raised over what `levels` holds. */
+function implied(key, at, levels) {
+  var out = {}, queue = [[key, at]];
+  while (queue.length) {
+    var next = queue.pop(), tech = find(next[0]);
+    for (var i = 0; i < Math.min(next[1], tech.max); i++) {
+      tech.levels[i].after.forEach(function (need) {
+        var have = Object.hasOwn(out, need[0]) ? out[need[0]] : level(levels, need[0]);
+        if (have === null || have < need[1]) { out[need[0]] = need[1]; queue.push([need[0], need[1]]); }
+      });
+    }
+  }
+  return out;
+}
 // Building levels as one number: 1–30, 30-1…30-4 as 31–34, TG n as 30 + 5n, TGn-k as 30 + 5n + k.
 function rank(label) {
   if (label === null || label === undefined) return null;
@@ -87,6 +113,6 @@ function stats(levels) {
   return out.map(function (row) { return Object.assign(row, { value: row.percent ? row.value / 100 : row.value, top: row.percent ? row.top / 100 : row.top }); });
 }
 
-const api = { RESOURCES: RESOURCES, TREES: TREES, TECHS: TECHS, find: find, inTree: inTree, rows: rows, rank: rank, level: level, valueAt: valueAt, powerAt: powerAt, shown: shown, seconds: seconds, climb: climb, blocker: blocker, tree: tree, stats: stats };
-export { RESOURCES, TREES, TECHS, find, inTree, rows, rank, level, valueAt, powerAt, shown, seconds, climb, blocker, tree, stats };
+const api = { RESOURCES: RESOURCES, TREES: TREES, TECHS: TECHS, find: find, inTree: inTree, rows: rows, families: families, implied: implied, rank: rank, level: level, valueAt: valueAt, powerAt: powerAt, shown: shown, seconds: seconds, climb: climb, blocker: blocker, tree: tree, stats: stats };
+export { RESOURCES, TREES, TECHS, find, inTree, rows, families, implied, rank, level, valueAt, powerAt, shown, seconds, climb, blocker, tree, stats };
 export { api as default, api as 'module.exports' };
