@@ -133,7 +133,7 @@ function plan(kind, state, bag, options) {
    take one. */
 function reach(kind, state, bag, goals, options) {
   options = options || {};
-  var scale = options.scale || 2, levels = {}, free = {}, pinned = zero(kind), pinSteps = 0, pinScore = 0, pinUnverified = false;
+  var scale = options.scale || 2, levels = {}, free = {}, pinned = zero(kind), pinSteps = 0, pinScore = 0, pinUnverified = false, route = [];
   items(kind).forEach(function (item) {
     var from = current(kind, state, item.id), goal = goals && Object.hasOwn(goals, item.id) && goals[item.id] !== null ? level(kind, goals[item.id]) : null;
     levels[item.id] = from;
@@ -141,6 +141,7 @@ function reach(kind, state, bag, goals, options) {
     if (from === null || goal === null || goal <= from) return;
     levels[item.id] = goal;
     add(pinned, cost(kind, from, goal)); pinSteps += goal - from;
+    for (var g = from; g < goal; g++) route.push({ id: item.id, from: g, to: g + 1, cost: cost(kind, g, g + 1) });
     for (var i = from + 1; i <= goal; i++) if (!verified(kind, i)) pinUnverified = true;
     pinScore = pinScore === null || score(kind, goal) === null || (from && score(kind, from) === null) ? null : pinScore + score(kind, goal) - score(kind, from);
   });
@@ -148,13 +149,27 @@ function reach(kind, state, bag, goals, options) {
   Object.keys(pinned).forEach(function (id) { var have = bag && Number.isSafeInteger(bag[id]) && bag[id] >= 0 ? bag[id] : 0; budget[id] = Math.max(0, Math.floor(have * scale) - pinned[id]); });
   var planned = plan(kind, free, budget, { profile: options.profile, weights: options.weights, limit: 5000 });
   Object.keys(planned.levels).forEach(function (id) { if (free[id] !== null) levels[id] = planned.levels[id]; });
+  planned.steps.forEach(function (step) { route.push({ id: step.id, from: step.from, to: step.to, cost: step.cost }); });
   var spikes = [];
   planned.steps.forEach(function (step) { if (step.before !== null && step.before > 0 && step.value >= 1.1 * step.before && spikes.indexOf(step.id) < 0) spikes.push(step.id); });
   return {
-    kind: kind, levels: levels, cost: add(Object.assign({}, pinned), planned.spent), steps: pinSteps + planned.steps.length, spikes: spikes,
+    kind: kind, levels: levels, cost: add(Object.assign({}, pinned), planned.spent), steps: pinSteps + planned.steps.length, spikes: spikes, route: route,
     score: pinScore === null || planned.score === null ? null : pinScore + planned.score,
     unverified: pinUnverified || planned.steps.some(function (step) { return !step.verified; })
   };
+}
+/* How far along a route (reach's `route`: the goals first, then the planner's steps in
+   order) the bag of each material pays: `paid` steps of `of` before that material runs
+   out. The material that runs out first is the one to collect; one that pays the whole
+   way is already gathered for the route. */
+function lasts(kind, route, bag) {
+  var out = {};
+  spec(kind).materials.forEach(function (id) {
+    var have = bag && Number.isSafeInteger(bag[id]) && bag[id] >= 0 ? bag[id] : 0, used = 0, paid = 0;
+    for (var i = 0; i < route.length; i++) { used += route[i].cost[id] || 0; if (used > have) break; paid += 1; }
+    out[id] = { paid: paid, of: route.length };
+  });
+  return out;
 }
 /* Harvest Custom Chests: each opens as one reward of the player's choice (data.chest). The
    planner never picks the speedups. chestSplit finds how many chests to open as each
@@ -341,9 +356,9 @@ function readLink(search) {
 
 // The exports as one object: the default export, what the page's classic scripts read as
 // window.Governor and what require() returns to the CommonJS checks.
-const api = { data: data, max: max, items: items, stat: stat, score: score, verified: verified, cost: cost, toTarget: toTarget, plan: plan, reach: reach, chestSplit: chestSplit, chestCover: chestCover, chestRewards: chestRewards, CHEST_OPTIONS: CHEST_OPTIONS, BAG_IDS: BAG_IDS, BUDGETS: BUDGETS, readGoals: readGoals, writeGoals: writeGoals, profiles: function () { return NAMES.slice(); }, weights: weightsOf, parseWeights: parseWeights, WEIGHTS: WEIGHTS, events: events, describe: describe, prefDefaults: prefDefaults, encodeLink: encodeLink, readLink: readLink };
+const api = { data: data, max: max, items: items, stat: stat, score: score, verified: verified, cost: cost, toTarget: toTarget, plan: plan, reach: reach, lasts: lasts, chestSplit: chestSplit, chestCover: chestCover, chestRewards: chestRewards, CHEST_OPTIONS: CHEST_OPTIONS, BAG_IDS: BAG_IDS, BUDGETS: BUDGETS, readGoals: readGoals, writeGoals: writeGoals, profiles: function () { return NAMES.slice(); }, weights: weightsOf, parseWeights: parseWeights, WEIGHTS: WEIGHTS, events: events, describe: describe, prefDefaults: prefDefaults, encodeLink: encodeLink, readLink: readLink };
 const exportedProfiles = api.profiles;
-export { data, max, items, stat, score, verified, cost, toTarget, plan, reach, chestSplit, chestCover, chestRewards, CHEST_OPTIONS, BAG_IDS, BUDGETS, readGoals, writeGoals,
+export { data, max, items, stat, score, verified, cost, toTarget, plan, reach, lasts, chestSplit, chestCover, chestRewards, CHEST_OPTIONS, BAG_IDS, BUDGETS, readGoals, writeGoals,
   exportedProfiles as profiles, weightsOf as weights, parseWeights, WEIGHTS, events, describe,
   prefDefaults, encodeLink, readLink };
 export { api as default, api as 'module.exports' };

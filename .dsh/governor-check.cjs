@@ -196,6 +196,13 @@ assert.deepEqual(G.readLink('?gov=' + '.'.repeat(24) + '&b=4'), { invalid: true 
   const spent = scale => G.reach('gear', gold, bag, {}, { profile: 'gen4', scale }).cost.satin;
   assert.ok(spent(1) < spent(1.5) && spent(1.5) < spent(2) && spent(2) < spent(3), 'a larger budget reaches further');
   assert.ok(spent(1.5) <= Math.floor(1660972 * 1.5));
+  // The route lists the goals first, then the planned steps, and the bag of each material pays part of the way.
+  const route = G.reach('gear', gold, bag, { 'inf-1': 26 }, { profile: 'gen4' }).route;
+  assert.deepEqual(route.slice(0, 3).map(s => [s.id, s.from, s.to]), [['inf-1', 23, 24], ['inf-1', 24, 25], ['inf-1', 25, 26]]);
+  const run = G.lasts('gear', route, bag);
+  assert.ok(run.satin.paid < run.satin.of && run['artisans-vision'].paid === run['artisans-vision'].of, JSON.stringify(run));
+  const paidSatin = route.slice(0, run.satin.paid).reduce((sum, s) => sum + (s.cost.satin || 0), 0);
+  assert.ok(paidSatin <= bag.satin && paidSatin + route[run.satin.paid].cost.satin > bag.satin, 'satin runs out at the next step');
 }
 // The chest count travels as a sixth bag value, and a five-value link still opens.
 const chestLink = G.encodeLink({ gear: {}, charms: {}, bag: { satin: 5, 'harvest-chest': 30 } });

@@ -82,14 +82,15 @@ withBrowser({ root }, async ({ browser, origin }) => {
     assert.deepEqual(await weights(), ['inf 1.5', 'cav 0', 'arc 4.2'], 'custom weights are kept');
     await page.click('[role="tab"][data-value="reach"]');
     // Cost to reach spends up to twice the bag by the priority; each piece and charm has a goal ink-well, the planner's pick in ghost ink.
-    assert.equal(await target('billTitle').locator('span').first().textContent(), 'Needs');
-    // The budget is an ink-well in the heading: twice the bag by default, in ghost ink.
-    assert.equal(await target('budget').inputValue(), '2'); assert.equal(await target('budget').getAttribute('data-ghost'), '');
-    assert.match(await target('budget').locator('option:checked').textContent(), /within 2× your bag/);
-    // Each need has a rule filled with the share the bag covers; the scarcest of gear is in full signal, a covered need is plain.
+    assert.equal(await target('billTitle').textContent(), 'Needs');
+    // How far ahead the planner looks sits beside the priority, only in Cost to reach: twice the bag by default.
+    assert.equal(await target('budget').inputValue(), '2');
+    assert.equal(await target('budget').locator('option:checked').textContent(), '2× your bag');
+    // Each need has a rule filled with how far along the route the bag of it pays; the one that runs out first is in full signal.
     const covers = await page.evaluate(() => [...document.querySelectorAll('[data-planner="bill"] [data-material]')].map(d => { const i = d.querySelector('.gov-cover'); return [d.dataset.material, i.style.getPropertyValue('--p').trim(), i.hasAttribute('data-low'), i.hasAttribute('data-full')]; }));
     assert.deepEqual(covers.find(c => c[0] === 'artisans-vision').slice(2), [false, false], 'no vision counted: no covered rule');
-    assert.equal(covers.filter(c => c[2]).length, 1, 'one scarcest gear material: ' + JSON.stringify(covers));
+    const low = covers.filter(c => c[2]), lowest = Math.min(...covers.filter(c => c[1]).map(c => Number(c[1])));
+    assert.ok(low.length && low.every(c => Number(c[1]) === lowest), 'what runs out first is bright, ties too: ' + JSON.stringify(covers));
     assert.ok(await target('profile').isVisible(), 'the priority orders Cost to reach too');
     const goal = id => page.locator('.gov-row[data-item="' + id + '"] select.gov-goal[data-kind="gear"]');
     assert.equal(await goal('arc-1').getAttribute('data-ghost'), '');
@@ -110,7 +111,6 @@ withBrowser({ root }, async ({ browser, origin }) => {
     const twice = await goal('arc-1').locator('option:checked').textContent();
     await target('budget').selectOption('1');
     await page.waitForFunction(() => (window.PlayerLedger.shared().snapshot().preferences.governor || {}).budget === '1');
-    assert.equal(await target('budget').getAttribute('data-ghost'), null);
     assert.notEqual(await goal('arc-1').locator('option:checked').textContent(), twice, 'within the bag reaches less far');
     await target('budget').selectOption('2');
     await page.waitForFunction(() => !(window.PlayerLedger.shared().snapshot().preferences.governor || {}).budget);
@@ -298,5 +298,5 @@ withBrowser({ root }, async ({ browser, origin }) => {
   assert.equal(await page.locator('a.event-card[href="governor-gear/"]').count(), 1);
   assert.deepEqual(errors, []);
   await context.close();
-  console.log('Governor gear UI: the shared profile and its editor, set all, the answer under Bear first and custom weights and cost to reach with goals per piece, a budget and covered shares, no inner scroll, saving as you go, the share link, start blank, load mine, save as mine from a link, reading a dropped screenshot, Harvest Custom Chests, gear and charms applied apart, RTL and widths pass.');
+  console.log('Governor gear UI: the shared profile and its editor, set all, the answer under Bear first and custom weights and cost to reach with goals per piece, a look-ahead and how far each material lasts, no inner scroll, saving as you go, the share link, start blank, load mine, save as mine from a link, reading a dropped screenshot, Harvest Custom Chests, gear and charms applied apart, RTL and widths pass.');
 }).catch(error => { console.error(error); process.exitCode = 1; });
