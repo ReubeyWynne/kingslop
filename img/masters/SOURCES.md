@@ -14,5 +14,6 @@ No generated raster artwork is included.
 | `kindred-soul.webp` | `https://kingshotoptimizer.com/images/masters/shared/class-kindred-soul.webp` | 220 px scaled to 96 px |
 
 `{master}` is one of `valora`, `pan`, `roman`, `cassia`, `guinevere`, `wilson`,
-`aena` and `isnor`. Files were saved as WebP. Assets are served from this
+`aena`, `isnor`, `olander` and `catherine`. Olander's and Catherine's files were
+retrieved from the same URLs on 29 November 2026. Files were saved as WebP. Assets are served from this
 repository, without runtime hotlinks.

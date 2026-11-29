@@ -1,5 +1,5 @@
 {
- "_note": "Plain-language guide for each master, merged into _data/masters.json by .dsh/build-masters.py. Talent and skill sentences paraphrase the in-game descriptions (Kingshot Data master pages, kingshotdata.com/masters/{id}/; Kingshot Optimizer for Aena and Isnor), checked 17 October 2026. {0}, {1} … are the effect values at the top level, in the order the data lists them; the build fills them in and fails if a sentence names an effect the level does not have.",
+ "_note": "Plain-language guide for each master, merged into _data/masters.json by .dsh/build-masters.py. Talent and skill sentences paraphrase the in-game descriptions (Kingshot Data master pages, kingshotdata.com/masters/{id}/; Kingshot Optimizer for Aena and Isnor), checked 17 October 2026; Olander and Catherine, and Wilson's Viking Bounty, from the game's own descriptions, 29 November 2026. {0}, {1} … are the effect values at the top level, in the order the data lists them; the build fills them in and fails if a sentence names an effect the level does not have.",
  "masters": {
   "valora": {
    "scope": "Bear Hunt",
@@ -69,7 +69,7 @@
    "skills": [
     { "where": "Alliance Mobilization", "say": "Alliance Mobilization points +{0}, and milestones gain {1} extra tiers." },
     { "where": "Alliance Championship", "say": "Championship Badges +{0}, and the Championship Shop gains {1} extra items." },
-    { "where": "Vikings Vengeance", "say": "Vikings Vengeance points +{0}, plus a chest for every 200,000 points, up to {1} per event." },
+    { "where": "Vikings Vengeance", "say": "Vikings Vengeance points +{0}, plus a chest for every 100,000 points, up to {1} per event." },
     { "where": "Alliance Brawl", "say": "Your Alliance Brawl points +{0} (not on the Merchant Empire day), and daily progress rewards gain {1} extra tiers." }
    ]
   },
@@ -95,6 +95,30 @@
     { "where": "Eternity's Reach", "say": "Squads hold {0} more troops in Eternity's Reach, and heroes recover {1} faster after defeat." },
     { "where": "Eternity's Reach", "say": "{0} Charm Designs on reaching 200,000 Copper Ore." },
     { "where": "Eternity's Reach", "say": "{0} Copper Ore a minute, and {1} Charm Guides on reaching 200,000 Copper Ore." }
+   ]
+  },
+  "olander": {
+   "scope": "Kingdom of Power",
+   "summary": "A Kingdom of Power master. His talent and two skills make your squads stronger and your rallies larger in the Battle Phase; the others add Preparation Phase points, Kingdom Coins and shop items.",
+   "who": "Everyone who fights in Kingdom of Power, rally leads most of all.",
+   "talent": "Squads' Attack and Defense +{0} in the Kingdom of Power Battle Phase.",
+   "skills": [
+    { "where": "Kingdom of Power", "say": "Preparation Phase points +{0}, and daily Personal Point rewards gain {1} extra tiers." },
+    { "where": "Kingdom of Power", "say": "{0} extra Kingdom Coins when you claim Medal Rewards, and {1} extra items in the Kingdom of Power Shop." },
+    { "where": "Kingdom of Power", "say": "Squads' Lethality and Health +{0} in the Battle Phase." },
+    { "where": "Kingdom of Power", "say": "Rallies hold {0} more troops in the Battle Phase." }
+   ]
+  },
+  "catherine": {
+   "scope": "Countess Chests",
+   "summary": "A rewards master. She hands out Countess Chests for Conquest, Terror rallies and Realm Journeys, adds Trial Crystals in Mystic Trials and gives extra Pet Adventure attempts.",
+   "who": "Players who clear Mystic Trials, Pet Adventures, Terror rallies and Realm Journeys every day.",
+   "talent": "{1} Countess Chests every {0} minutes of Conquest, up to {2} a day.",
+   "skills": [
+    { "where": "Mystic Trials", "say": "Trial Crystals from Mystic Trial raids +{0}." },
+    { "where": "Pet Adventure", "say": "{1} more Pet Adventure attempts a day, each with a {0} chance of double rewards." },
+    { "where": "Terror rallies", "say": "{0} Countess Chests for each Terror rally you win, up to {1} a day." },
+    { "where": "Realm Journeys", "say": "{1} Countess Chests for every {0} Journey activities, up to {2} a day." }
    ]
   }
  }
