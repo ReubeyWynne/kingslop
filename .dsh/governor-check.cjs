@@ -186,6 +186,17 @@ assert.deepEqual(G.encodeLink(back), encoded, 'a link reads back to itself');
 assert.equal(G.readLink('?lang=en'), null);
 for (const bad of ['?gov=short', '?gov=' + 'X'.repeat(24), '?gov=' + '.'.repeat(6) + 'n' + '.'.repeat(17), '?gov=' + '.'.repeat(24) + '&bag=1.2', '?gov=' + '.'.repeat(24) + '&bag=1000000001....', '?gov=' + '.'.repeat(24) + '&p=whale', '?gov=' + '.'.repeat(24) + '&w=1_1', '?gov=' + '.'.repeat(24) + '&w=11_0_0', '?gov=' + '.'.repeat(24) + '&gt=59'])
   assert.deepEqual(G.readLink(bad), { invalid: true }, bad);
+// Cost to reach's budget travels as b= only when it is not twice the bag, and a fractional one plans on whole materials.
+assert.equal(G.encodeLink({ gear: {}, charms: {}, prefs: { budget: '2' } }).b, undefined);
+assert.equal(G.encodeLink({ gear: {}, charms: {}, prefs: { budget: '1.5' } }).b, '1.5');
+assert.equal(G.readLink('?gov=' + '.'.repeat(24) + '&b=3').prefs.budget, '3');
+assert.deepEqual(G.readLink('?gov=' + '.'.repeat(24) + '&b=4'), { invalid: true });
+{
+  const gold = Object.fromEntries(G.items('gear').map(i => [i.id, 23])), bag = { satin: 1660972, 'gilded-threads': 17845, 'artisans-vision': 10862 };
+  const spent = scale => G.reach('gear', gold, bag, {}, { profile: 'gen4', scale }).cost.satin;
+  assert.ok(spent(1) < spent(1.5) && spent(1.5) < spent(2) && spent(2) < spent(3), 'a larger budget reaches further');
+  assert.ok(spent(1.5) <= Math.floor(1660972 * 1.5));
+}
 // The chest count travels as a sixth bag value, and a five-value link still opens.
 const chestLink = G.encodeLink({ gear: {}, charms: {}, bag: { satin: 5, 'harvest-chest': 30 } });
 assert.equal(chestLink.bag, '5.....30');

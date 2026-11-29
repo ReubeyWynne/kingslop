@@ -18,7 +18,8 @@ const EN = {
   'profileNote.bear': 'Archers first: Bear Hunt runs every two days and pays back in hammers. Infantry keeps level with cavalry for Vikings, Alliance Championship and the rest.',
   'profileNote.custom': 'Your own weights: each troop\'s gains count that many times. A troop at 0 stays where it is.',
   'profileNote.score': 'The most governor score for the materials, for an event day.',
-  billSpend: 'Spends', billReach: 'Needs', spendLeft: '{n} left', needShort: '{n} short', needEnough: 'enough',
+  billSpend: 'Spends', billReach: 'Needs', spendLeft: '{n} left', needShort: '{n} short', needEnough: 'enough', needSpare: '{n} spare',
+  budget1: 'within your bag', budget: 'within {n}× your bag', covered: '{n}% of what it needs',
   stays: 'stays', notSet: 'not set', scoreGain: '+{n} governor score', scoreNone: 'No published score for one of these levels.',
   kindGear: 'Gear', kindCharms: 'Charms',
   nothing: 'Nothing the materials can pay for yet. Count them, or set the level of each piece.',
@@ -128,7 +129,7 @@ Alpine.data('govPlanner', () => {
         result[kind] = { from: state, to: plan.levels, cost: plan.spent, score: plan.score, steps: plan.steps.length, unverified: plan.steps.some(s => !s.verified) };
       } else {
         const goals = Governor.readGoals(options.goals)[kind];
-        const reach = Governor.reach(kind, state, materials.amounts, goals, { profile: options.profile, weights: options.weights });
+        const reach = Governor.reach(kind, state, materials.amounts, goals, { profile: options.profile, weights: options.weights, scale: Number(options.budget) || 2 });
         result[kind] = { from: state, to: reach.levels, cost: reach.cost, score: reach.score, steps: reach.steps, unverified: reach.unverified, spikes: reach.spikes, goals };
       }
       Object.keys(result[kind].cost).forEach(id => { cost[id] = result[kind].cost[id]; });
@@ -197,17 +198,32 @@ Alpine.data('govPlanner', () => {
   },
   pct(n) { return t('gain', { n: this.fmt(Math.round(n * 10) / 10) }); },
   // The bill: one tile per material, what is left or short beneath it (? until counted).
+  /* In Cost to reach, a rule under each tile fills with the share of the need that the bag
+     covers, so materials that run short sooner than the others stand out. The scarcest
+     material of gear, and of charms, is drawn in full signal. */
   get bill() {
     const plan = this.plan, need = this.mode === 'reach', api = globalThis.BH;
+    const share = id => { const have = plan.amounts[id], n = plan.cost[id] || 0; return !need || have === null || !n ? null : Math.min(1, have / n); };
+    const scarcest = {};
+    ['gear', 'charms'].forEach(kind => { const known = Governor.data[kind].materials.map(share).filter(x => x !== null && x < 1); if (known.length) scarcest[kind] = Math.min(...known); });
     return Governor.data.materials.map(m => {
-      const have = plan.amounts[m.id], n = plan.cost[m.id] || 0, out = api.tileText(n, true);
+      const have = plan.amounts[m.id], n = plan.cost[m.id] || 0, out = api.tileText(n, true), kind = Governor.data.gear.materials.includes(m.id) ? 'gear' : 'charms';
       const line = (key, value, cls) => { const text = api.tileText(value); return { text: t(key, { n: text.text }), title: text.title ? t(key, { n: text.title }) : null, cls }; };
       let below;
       if (!need) below = line('spendLeft', have === null ? null : Math.max(0, have - n), 'sheet-left');
+      else if (have !== null && have > n) below = line('needSpare', have - n, 'sheet-left');
       else { const short = have === null ? null : Math.max(0, n - have); below = short === 0 ? { text: t('needEnough'), title: null, cls: '' } : line('needShort', short, short > 0 ? 'sheet-short' : ''); }
-      return { id: m.id, title: this.t(m.key, m.label) + ': ' + this.fmt(n), src: this.art + m.id + '.webp', text: out.text, exact: out.title || null, below };
+      const part = share(m.id), cover = part === null ? null : { p: Math.round(part * 100), low: part < 1 && part === scarcest[kind] };
+      const title = this.t(m.key, m.label) + ': ' + this.fmt(n) + (cover ? ' · ' + t('covered', { n: this.fmt(cover.p) }) : '');
+      return { id: m.id, title, src: this.art + m.id + '.webp', text: out.text, exact: out.title || null, below, cover };
     });
   },
+  // Cost to reach's budget, as an ink-well in the bill's heading; 2× is the default, in ghost ink.
+  get budget() {
+    const saved = snapshot() && snapshot().preferences.governor, held = saved && saved.budget;
+    return { value: this.prefs.budget, ghost: !held, options: Governor.BUDGETS.map(b => ({ value: b, text: b === '1' ? t('budget1') : t('budget', { n: new Intl.NumberFormat(document.documentElement.lang || 'en').format(Number(b)) }) })) };
+  },
+  setBudget(select) { store().setGovernorPreference('budget', select.value === Governor.prefDefaults().budget ? undefined : select.value); },
   /* The chests: a tile per material they open as, with how many and what they give, and a
      tile for the chests that stay closed. With none opened, the closed tile is the answer. */
   get chestTiles() {

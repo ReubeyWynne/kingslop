@@ -145,7 +145,7 @@ function reach(kind, state, bag, goals, options) {
     pinScore = pinScore === null || score(kind, goal) === null || (from && score(kind, from) === null) ? null : pinScore + score(kind, goal) - score(kind, from);
   });
   var budget = {};
-  Object.keys(pinned).forEach(function (id) { var have = bag && Number.isSafeInteger(bag[id]) && bag[id] >= 0 ? bag[id] : 0; budget[id] = Math.max(0, have * scale - pinned[id]); });
+  Object.keys(pinned).forEach(function (id) { var have = bag && Number.isSafeInteger(bag[id]) && bag[id] >= 0 ? bag[id] : 0; budget[id] = Math.max(0, Math.floor(have * scale) - pinned[id]); });
   var planned = plan(kind, free, budget, { profile: options.profile, weights: options.weights, limit: 5000 });
   Object.keys(planned.levels).forEach(function (id) { if (free[id] !== null) levels[id] = planned.levels[id]; });
   var spikes = [];
@@ -270,7 +270,10 @@ function describe(kind, index) {
    from the defaults, w the custom weights as 1_1_3, and g the goals for Cost to reach. A sheet is { gear, charms, bag, prefs }, each keyed by id. */
 var DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', BAG_MAX = 1e9;
 var NAMES = ORDER.concat('score', 'custom');
-var PREFS = { profile: ['p', NAMES.concat(Object.keys(RETIRED))], weights: ['w', 'weights'], gearTarget: ['gt', 'gear'], charmTarget: ['ct', 'charms'], goals: ['g', 'goals'] };
+/* Cost to reach plans with up to this many times the bag (`reach`'s scale), so 2 is up to
+   twice what you hold. */
+var BUDGETS = ['1', '1.5', '2', '3', '5'];
+var PREFS = { profile: ['p', NAMES.concat(Object.keys(RETIRED))], weights: ['w', 'weights'], gearTarget: ['gt', 'gear'], charmTarget: ['ct', 'charms'], goals: ['g', 'goals'], budget: ['b', BUDGETS] };
 /* Goals for Cost to reach, as one string in gov='s form: a level per gear piece then per
    charm, "." where the planner chooses. */
 var GOALS = /^[0-9a-zA-Z.]{24}$/;
@@ -290,7 +293,7 @@ function writeGoals(goals) {
   }).join('');
   return /^\.+$/.test(text) ? '' : text;
 }
-function prefDefaults() { return { profile: 'bear', gearTarget: max('gear'), charmTarget: max('charms') }; }
+function prefDefaults() { return { profile: 'bear', gearTarget: max('gear'), charmTarget: max('charms'), budget: '2' }; }
 function encodeLink(sheet) {
   var out = { gov: ['gear', 'charms'].map(function (kind) {
     return items(kind).map(function (item) { var value = sheet[kind] && sheet[kind][item.id]; return Number.isInteger(value) ? DIGITS[level(kind, value)] : '.'; }).join('');
@@ -338,9 +341,9 @@ function readLink(search) {
 
 // The exports as one object: the default export, what the page's classic scripts read as
 // window.Governor and what require() returns to the CommonJS checks.
-const api = { data: data, max: max, items: items, stat: stat, score: score, verified: verified, cost: cost, toTarget: toTarget, plan: plan, reach: reach, chestSplit: chestSplit, chestCover: chestCover, chestRewards: chestRewards, CHEST_OPTIONS: CHEST_OPTIONS, BAG_IDS: BAG_IDS, readGoals: readGoals, writeGoals: writeGoals, profiles: function () { return NAMES.slice(); }, weights: weightsOf, parseWeights: parseWeights, WEIGHTS: WEIGHTS, events: events, describe: describe, prefDefaults: prefDefaults, encodeLink: encodeLink, readLink: readLink };
+const api = { data: data, max: max, items: items, stat: stat, score: score, verified: verified, cost: cost, toTarget: toTarget, plan: plan, reach: reach, chestSplit: chestSplit, chestCover: chestCover, chestRewards: chestRewards, CHEST_OPTIONS: CHEST_OPTIONS, BAG_IDS: BAG_IDS, BUDGETS: BUDGETS, readGoals: readGoals, writeGoals: writeGoals, profiles: function () { return NAMES.slice(); }, weights: weightsOf, parseWeights: parseWeights, WEIGHTS: WEIGHTS, events: events, describe: describe, prefDefaults: prefDefaults, encodeLink: encodeLink, readLink: readLink };
 const exportedProfiles = api.profiles;
-export { data, max, items, stat, score, verified, cost, toTarget, plan, reach, chestSplit, chestCover, chestRewards, CHEST_OPTIONS, BAG_IDS, readGoals, writeGoals,
+export { data, max, items, stat, score, verified, cost, toTarget, plan, reach, chestSplit, chestCover, chestRewards, CHEST_OPTIONS, BAG_IDS, BUDGETS, readGoals, writeGoals,
   exportedProfiles as profiles, weightsOf as weights, parseWeights, WEIGHTS, events, describe,
   prefDefaults, encodeLink, readLink };
 export { api as default, api as 'module.exports' };

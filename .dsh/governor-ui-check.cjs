@@ -82,7 +82,14 @@ withBrowser({ root }, async ({ browser, origin }) => {
     assert.deepEqual(await weights(), ['inf 1.5', 'cav 0', 'arc 4.2'], 'custom weights are kept');
     await page.click('[role="tab"][data-value="reach"]');
     // Cost to reach spends up to twice the bag by the priority; each piece and charm has a goal ink-well, the planner's pick in ghost ink.
-    assert.equal(await target('billTitle').textContent(), 'Needs');
+    assert.equal(await target('billTitle').locator('span').first().textContent(), 'Needs');
+    // The budget is an ink-well in the heading: twice the bag by default, in ghost ink.
+    assert.equal(await target('budget').inputValue(), '2'); assert.equal(await target('budget').getAttribute('data-ghost'), '');
+    assert.match(await target('budget').locator('option:checked').textContent(), /within 2× your bag/);
+    // Each need has a rule filled with the share the bag covers; the scarcest of gear is in full signal, a covered need is plain.
+    const covers = await page.evaluate(() => [...document.querySelectorAll('[data-planner="bill"] [data-material]')].map(d => { const i = d.querySelector('.gov-cover'); return [d.dataset.material, i.style.getPropertyValue('--p').trim(), i.hasAttribute('data-low'), i.hasAttribute('data-full')]; }));
+    assert.deepEqual(covers.find(c => c[0] === 'artisans-vision').slice(2), [false, false], 'no vision counted: no covered rule');
+    assert.equal(covers.filter(c => c[2]).length, 1, 'one scarcest gear material: ' + JSON.stringify(covers));
     assert.ok(await target('profile').isVisible(), 'the priority orders Cost to reach too');
     const goal = id => page.locator('.gov-row[data-item="' + id + '"] select.gov-goal[data-kind="gear"]');
     assert.equal(await goal('arc-1').getAttribute('data-ghost'), '');
@@ -99,6 +106,14 @@ withBrowser({ root }, async ({ browser, origin }) => {
     await page.waitForFunction(() => /^...[.]{3}/.test(window.PlayerLedger.shared().snapshot().preferences.governor.goals || ''));
     await goal('inf-1').selectOption('');
     await page.waitForFunction(() => !(window.PlayerLedger.shared().snapshot().preferences.governor || {}).goals);
+    // A smaller budget plans a shorter way and is saved; picking twice again clears it.
+    const twice = await goal('arc-1').locator('option:checked').textContent();
+    await target('budget').selectOption('1');
+    await page.waitForFunction(() => (window.PlayerLedger.shared().snapshot().preferences.governor || {}).budget === '1');
+    assert.equal(await target('budget').getAttribute('data-ghost'), null);
+    assert.notEqual(await goal('arc-1').locator('option:checked').textContent(), twice, 'within the bag reaches less far');
+    await target('budget').selectOption('2');
+    await page.waitForFunction(() => !(window.PlayerLedger.shared().snapshot().preferences.governor || {}).budget);
     await page.locator('#governor-gain > summary').click();
     assert.match(await page.locator('#governor-gain .motif-names').textContent(), /attack and defence \+[\d.]+%/);
     await page.locator('#governor-gain > summary').click();
@@ -283,5 +298,5 @@ withBrowser({ root }, async ({ browser, origin }) => {
   assert.equal(await page.locator('a.event-card[href="governor-gear/"]').count(), 1);
   assert.deepEqual(errors, []);
   await context.close();
-  console.log('Governor gear UI: the shared profile and its editor, set all, the answer under Bear first and custom weights and cost to reach with goals per piece, no inner scroll, saving as you go, the share link, start blank, load mine, save as mine from a link, reading a dropped screenshot, Harvest Custom Chests, gear and charms applied apart, RTL and widths pass.');
+  console.log('Governor gear UI: the shared profile and its editor, set all, the answer under Bear first and custom weights and cost to reach with goals per piece, a budget and covered shares, no inner scroll, saving as you go, the share link, start blank, load mine, save as mine from a link, reading a dropped screenshot, Harvest Custom Chests, gear and charms applied apart, RTL and widths pass.');
 }).catch(error => { console.error(error); process.exitCode = 1; });
