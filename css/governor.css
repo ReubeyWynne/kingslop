@@ -42,6 +42,8 @@
 .gov-main .gov-priority { display: flex; flex-direction: row; align-items: center; gap: .8rem; margin: 0; }
 .gov-main .gov-priority select { width: auto; max-width: 18rem; }
 .gov-priority + .gov-gloss { margin-top: .3rem; }
+.gov-main .gov-priority + .gov-priority { margin-top: .4rem; }
+.gov-main .gov-priority > .sheet-label { min-width: 6.5rem; }
 .gov-weights { display: flex; flex-wrap: wrap; align-items: end; gap: .2rem .9rem; margin: .3rem 0 0; }
 .gov-main .gov-weights label { gap: 0; font-size: .75rem; }
 .gov-main .gov-weights input[type="number"] { width: 3.2rem; text-align: center; border-bottom-color: var(--signal-line); }
@@ -60,10 +62,8 @@
 .gov-row-charm .gov-gem { --equipment-gem-size: 1.3rem; width: 1.3rem; height: 1.3rem; }
 .gov-bill h3 { font-size: 1.05rem; margin: .9rem 0 .3rem; }
 .gov-chests[hidden] { display: none; }
-/* Cost to reach's budget sits in the bill's heading as an ink-well, in the body face. */
-.gov-main select.gov-budget { font: .9rem var(--body); text-transform: none; letter-spacing: 0; }
-/* The share of each need that the bag covers, as a ruled bar: dim, the scarcest in full signal,
-   a covered need in plain rule. */
+/* How far along Cost to reach's route the bag of each material pays, as a ruled bar: dim, the
+   one that runs out first in full signal, one that pays the whole way in plain rule. */
 .gov-cover { display: block; width: 70%; height: 3px; margin: .25rem 0 .2rem; background: linear-gradient(var(--amber-dim), var(--amber-dim)) no-repeat 0 0 / calc(var(--p, 0) * 1%) 100%, var(--signal-tint); font-style: normal; }
 .gov-cover[data-low] { background-image: linear-gradient(var(--amber), var(--amber)); }
 .gov-cover[data-full] { background-image: linear-gradient(var(--signal-line), var(--signal-line)); }
