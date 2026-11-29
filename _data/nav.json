@@ -133,5 +133,14 @@
     "group": "tools",
     "ledeKey": "ev.deck.lede.buildings",
     "lede": "every upgrade between you and your next goal."
+  },
+  {
+    "self": "research",
+    "tail": "research/",
+    "labelKey": "research.title",
+    "label": "Research",
+    "group": "tools",
+    "ledeKey": "ev.deck.lede.research",
+    "lede": "every research line, where you stand and what comes next."
   }
 ]

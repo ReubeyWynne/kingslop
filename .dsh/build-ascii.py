@@ -385,7 +385,7 @@ def forge():
 # ── the small emblems ────────────────────────────────────────────────────
 # Each is 29 cells wide, 9 rows tall (crown and charm 10, seal 11), set at line-height 1.25.
 # The helm stands over the hero directory; the seal over governor gear; the keep over
-# building requirements.
+# building requirements; the flask over research.
 
 MW = 29
 
@@ -486,6 +486,21 @@ KEEP = r'''
   |     |   .---.   |     |
   |  +  |   |   |   |  +  |
  _|_____|___|___|___|_____|_ '''
+# Research: a round flask on the study bench. Bubbles rise through the
+# liquid a row a frame and break the surface with a pop; now and then a wisp
+# of vapour climbs the neck and leaves the mouth; the glass catches the light
+# on its shoulder. The glass mirrors; the bubbles and vapour move on their own.
+FLASK = r'''
+
+             .-.
+             | |
+             | |
+           .'   '.
+          /       \
+         |~~~~~~~~~|
+         |         |
+          \       /
+       ____'-._.-'____'''
 PIPS = {1: [(2, 1)], 2: [(0, 0), (4, 2)], 3: [(0, 0), (2, 1), (4, 2)],
         4: [(0, 0), (4, 0), (0, 2), (4, 2)], 5: [(0, 0), (4, 0), (2, 1), (0, 2), (4, 2)],
         6: [(0, 0), (4, 0), (0, 1), (4, 1), (0, 2), (4, 2)]}
@@ -610,6 +625,29 @@ def mini_frames(kind):
             for n, (c, r) in enumerate(((5, 4), (23, 4), (5, 7), (23, 7))):
                 if (i + n * 10) % 40 in (32, 33):
                     arr[r][c] = '*'
+            frames.append(arr)
+    elif kind == 'flask':
+        # Two strings of bubbles, out of step, each rising a row a frame from the
+        # bottom of the liquid and popping in the surface; a wisp of vapour climbs
+        # the neck a row a frame and drifts off above the mouth, in the free row
+        # over the flask; a glint shows inside the glass under the shoulder.
+        base = [list(r.ljust(MW)) for r in art(FLASK)]
+        surface, bottom = 6, 8
+        for i in range(40):
+            arr = [r[:] for r in base]
+            for col, phase in ((12, 0), (16, 3)):
+                step = (i + phase) % 6
+                if step < 2:
+                    arr[bottom - step][col] = 'o' if step else '.'
+                elif step == 2:
+                    arr[surface][col] = '*'
+            wisp = i % 20
+            if wisp < 3:
+                arr[4 - wisp][14] = '.'
+            elif wisp < 6:
+                arr[0][14 + (wisp - 3)] = '~' if wisp == 4 else '.'
+            if i % 40 in (30, 31, 32):
+                arr[5][12] = '*' if i % 40 == 31 else "'"
             frames.append(arr)
     elif kind == 'dice':
         # Two dice tumble side over side, each through a pose balanced on a
@@ -1013,10 +1051,10 @@ def minis():
     # Emblems that face the viewer are drawn symmetrical (DESIGN.md, "Animation quality").
     # The helm is drawn in profile, the way a Spartan helm is best known, and
     # the seal's quartered field is counterchanged rather than mirrored.
-    for name, drawing in (('crown', CROWN), ('charm', CHARM), ('tome', TOME), ('keep', KEEP)):
+    for name, drawing in (('crown', CROWN), ('charm', CHARM), ('tome', TOME), ('keep', KEEP), ('flask', FLASK)):
         assert symmetrical(drawing), f'{name}: the emblem is not symmetrical about column {MW // 2}'
     css = ['/* emblems */']
-    durations = {'charm': 6.4, 'crown': 8, 'dice': 5.6, 'banner': 3.6, 'moon': 19.6, 'helm': 8, 'seal': 8, 'tome': 8, 'keep': 6, 'castle': CASTLE_FRAMES / FPS}
+    durations = {'charm': 6.4, 'crown': 8, 'dice': 5.6, 'banner': 3.6, 'moon': 19.6, 'helm': 8, 'seal': 8, 'tome': 8, 'keep': 6, 'flask': 6, 'castle': CASTLE_FRAMES / FPS}
     for kind, duration in durations.items():
         frames, holds = mini_frames(kind)
         if kind == 'moon':

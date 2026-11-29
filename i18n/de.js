@@ -1401,6 +1401,8 @@ window.__BH_I18N_DATA["de"] = {
   "masters.kicker": "die Meisterakademie",
   "masters.metaTitle": "Meister — dey.ci",
   "research.title": "Forschung",
+  "research.cardLede": "Trag ein, wo jede Forschungslinie der Akademie und der Kriegsakademie steht, und sieh, was die nächste Stufe kostet, braucht und bei deinem Forschungstempo dauert.",
+  "ev.deck.lede.research": "jede Forschungslinie, wo du stehst und was als Nächstes kommt.",
   "research.next": "Als Nächstes: {step}",
   "research.setWhere": "Trag ein, wo du stehst",
   "research.filled": "Außerdem {n} Forschungen eingetragen, die sie braucht, jeweils auf der geringsten nötigen Stufe.",

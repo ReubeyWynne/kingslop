@@ -1401,6 +1401,8 @@ window.__BH_I18N_DATA["zh-Hans"] = {
   "masters.kicker": "导师学院",
   "masters.metaTitle": "导师 — dey.ci",
   "research.title": "研究",
+  "research.cardLede": "记录学院与战争学院每条研究线的进度，查看下一级的花费、条件，以及按你的研究速度所需的时间。",
+  "ev.deck.lede.research": "每条研究线、你的进度和下一步。",
   "research.next": "下一步：{step}",
   "research.setWhere": "设置你当前的进度",
   "research.filled": "也已填入它所需的 {n} 项研究，各按所需的最低等级。",

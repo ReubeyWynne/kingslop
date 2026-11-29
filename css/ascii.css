@@ -121,6 +121,7 @@
 .ascii-mini--charm { height: 13.75em; }
 .ascii-mini--seal { height: 13.75em; }
 .ascii-mini--tome { height: 13.75em; }
+.ascii-mini--flask { height: 12.5em; }
 /* A pet in its pen: the body is the signal hue, the marks over its head are ink.
    The marks layer sits on the pen's top two rows at the column the generator
    found clear of the head (--marks). Mood sets the body: a delighted pet wags

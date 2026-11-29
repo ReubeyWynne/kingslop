@@ -1402,6 +1402,8 @@ window.__BH_I18N_DATA["es"] = {
   "masters.kicker": "la Academia de Maestros",
   "masters.metaTitle": "Maestros — dey.ci",
   "research.title": "Investigación",
+  "research.cardLede": "Anota dónde está cada línea de investigación de la Academia y la Academia de Guerra y mira lo que cuesta, necesita y tarda el siguiente nivel a tu velocidad de investigación.",
+  "ev.deck.lede.research": "cada línea de investigación, dónde estás y qué viene después.",
   "research.next": "Siguiente: {step}",
   "research.setWhere": "Indica dónde estás",
   "research.filled": "También se anotaron {n} investigaciones que necesita, al nivel mínimo que necesita cada una.",

@@ -1400,6 +1400,8 @@ window.__BH_I18N_DATA["tr"] = {
   "masters.kicker": "Ustalar Akademisi",
   "masters.metaTitle": "Ustalar — dey.ci",
   "research.title": "Araştırma",
+  "research.cardLede": "Akademi ve Savaş Akademisi araştırma kollarının her birinin nerede olduğunu gir; sonraki seviyenin maliyetini, şartını ve araştırma hızınla süresini gör.",
+  "ev.deck.lede.research": "her araştırma kolu, nerede olduğun ve sırada ne olduğu.",
   "research.next": "Sıradaki: {step}",
   "research.setWhere": "Nerede olduğunu gir",
   "research.filled": "Gerektirdiği {n} araştırma da, her birinin gereken en düşük seviyesiyle dolduruldu.",

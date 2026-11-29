@@ -1,6 +1,6 @@
 # Research
 
-`research/` lists every Academy and War Academy research with your level, what it gives now, what the next level costs and needs, and what each tree still takes at your research speed. It sits outside the page ring, like Upgrade priority, and is linked from the ledger menu.
+`research/` lists every Academy and War Academy research with your level, what it gives now, what the next level costs and needs, and what each tree still takes at your research speed. It is a tool in the page ring, after Building requirements, with its own hue (the alchemist's orchid), a bubbling-flask ASCII cover (the `flask` scene in `.dsh/build-ascii.py`) and a card on home.
 
 ## Data
 

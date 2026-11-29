@@ -1402,6 +1402,8 @@ window.__BH_I18N_DATA["pt-BR"] = {
   "masters.kicker": "a Academia dos Mestres",
   "masters.metaTitle": "Mestres — dey.ci",
   "research.title": "Pesquisa",
+  "research.cardLede": "Registre onde está cada linha de pesquisa da Academia e da Academia de Guerra e veja o que o próximo nível custa, exige e leva na sua velocidade de pesquisa.",
+  "ev.deck.lede.research": "cada linha de pesquisa, onde você está e o que vem a seguir.",
   "research.next": "Próximo: {step}",
   "research.setWhere": "Diga onde você está",
   "research.filled": "Também foram registradas {n} pesquisas de que ela precisa, no nível mínimo que cada uma exige.",
