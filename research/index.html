@@ -11,6 +11,7 @@ self: research
 <main class="sheet-page sheet-roster" x-data="researchPage" @tabs:select="pick($event.detail)">
   <section class="section hero sheet-hero" id="top">
     <h1 data-i18n="research.title">Research</h1>
+    {% include ascii/motif.html kind="flask" %}
     <p class="lede" data-i18n="research.intro">Every Academy and War Academy research: record your levels to see what the next level costs and needs, and what each tree still takes at your research speed.</p>
     {% include page-notes.html part="pointer" checked="2026-11-29" %}
   </section>

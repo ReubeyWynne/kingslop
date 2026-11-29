@@ -119,7 +119,14 @@ assert.equal(page.token, 'research'); assert.equal(page.canonicalPath, '/researc
 for (const need of ['research-plan.mjs', 'pages/research.mjs']) assert(page.scripts.includes('../js/' + need), need);
 assert(page.css.includes('../css/research.css'));
 Object.entries(pages).filter(([token]) => token !== 'research').forEach(([token, entry]) => (entry.scripts || []).forEach(src => assert(!/research/.test(src), token + ' loads ' + src)));
-assert.match(read('_includes/topbar.html'), /research\/"[^>]*data-i18n="research.title"/);
+// The page ring: Research after Building requirements and before Home, with its cover scene and home card.
+const nav = require('../_data/nav.json'), ring = nav.findIndex(n => n.self === 'research');
+assert.equal(nav[ring - 1].self, 'buildings'); assert.equal(ring, nav.length - 1);
+assert.equal(pages.research.swipePrev.page, 'buildings'); assert.equal(pages.research.swipeNext.page, 'home');
+assert.equal(pages.buildings.swipeNext.page, 'research'); assert.equal(pages.home.swipePrev.page, 'research');
+assert.match(read('_includes/ascii/deck-scene.html'), /when 'research' %}\s*<span class="ascii-mini ascii-mini--flask">/);
+assert.match(read('research/index.html'), /ascii\/motif.html kind="flask"/);
+assert.match(read('index.html'), /href="research\/" data-hover-page="research"/);
 const html = read('research/index.html') + read('js/pages/research.mjs');
 const used = new Set([...[...html.matchAll(/data-i18n(?:-html|-key)?="(research\.[\w.-]+)"/g)].map(m => m[1]), ...[...html.matchAll(/say\('([\w.-]+)'/g)].map(m => 'research.' + m[1])]);
 data.trees.forEach(t => used.add('research.tree.' + t.id));

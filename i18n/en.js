@@ -1875,6 +1875,8 @@ window.__BH_I18N_DATA["en"] = {
   "masters.title": "Masters",
   "masters.metaTitle": "Masters — dey.ci",
   "research.title": "Research",
+  "research.cardLede": "Record where each Academy and War Academy research line stands and see what the next level costs, needs and takes at your research speed.",
+  "ev.deck.lede.research": "every research line, where you stand and what comes next.",
   "research.next": "Next: {step}",
   "research.setWhere": "Set where you are",
   "research.foldShow": "{n} finished rows",

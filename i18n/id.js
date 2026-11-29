@@ -1412,6 +1412,8 @@ window.__BH_I18N_DATA["id"] = {
   "masters.kicker": "Akademi Master",
   "masters.metaTitle": "Master — dey.ci",
   "research.title": "Riset",
+  "research.cardLede": "Catat posisi setiap jalur riset Akademi dan Akademi Perang, lalu lihat biaya, syarat, dan lama level berikutnya pada kecepatan riset kamu.",
+  "ev.deck.lede.research": "setiap jalur riset, posisimu, dan langkah berikutnya.",
   "research.next": "Berikutnya: {step}",
   "research.setWhere": "Atur posisimu",
   "research.foldShow": "{n} baris selesai",

@@ -41,6 +41,7 @@ const scenes = [
   ['seal', '/governor-gear/', '.ascii-mini--seal', 0.25, 32, [1024]],
   ['tome', '/masters/', '.ascii-mini--tome', 1 / 6, 48, [1024]],
   ['keep', '/buildings/', '.ascii-mini--keep', 0.15, 40],
+  ['flask', '/research/', '.ascii-mini--flask', 0.15, 40, [1024]],
 ];
 
 withBrowser({ root }, async ({ browser, origin: base }) => {

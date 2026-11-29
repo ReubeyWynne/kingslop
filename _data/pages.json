@@ -21,10 +21,10 @@
     "brandNoteKey": "home.brandNote",
     "brandNote": "just the guides",
     "swipePrev": {
-      "url": "buildings/",
-      "page": "buildings",
-      "title": "Building requirements",
-      "lede": "what each level needs, every step to your goal."
+      "url": "research/",
+      "page": "research",
+      "title": "Research",
+      "lede": "every research line, where you stand and what comes next."
     },
     "swipeNext": {
       "url": "events/",
@@ -1155,10 +1155,10 @@
       "lede": "tamed, fed and patted; every Advance planned."
     },
     "swipeNext": {
-      "url": "../",
-      "page": "home",
-      "title": "The events",
-      "lede": "the alliance events in plain words — how each one scores, what to do about it."
+      "url": "../research/",
+      "page": "research",
+      "title": "Research",
+      "lede": "every research line, where you stand and what comes next."
     }
   },
   "research": {
@@ -1182,6 +1182,18 @@
     "brand": "Research",
     "brandNoteKey": "research.kicker",
     "brandNote": "the Academy and the War Academy",
+    "swipePrev": {
+      "url": "../buildings/",
+      "page": "buildings",
+      "title": "Building requirements",
+      "lede": "what each level needs, every step to your goal."
+    },
+    "swipeNext": {
+      "url": "../",
+      "page": "home",
+      "title": "The events",
+      "lede": "the alliance events in plain words — how each one scores, what to do about it."
+    },
     "css": [
       "../css/styles.css",
       "../css/events.css",
@@ -1419,10 +1431,10 @@
     ],
     "headScripts": [],
     "swipePrev": {
-      "url": "../buildings/",
-      "page": "buildings",
-      "title": "Building requirements",
-      "lede": "what each level needs, every step to your goal."
+      "url": "../research/",
+      "page": "research",
+      "title": "Research",
+      "lede": "every research line, where you stand and what comes next."
     },
     "swipeNext": {
       "url": "../",

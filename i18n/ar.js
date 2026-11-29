@@ -1398,6 +1398,8 @@ window.__BH_I18N_DATA["ar"] = {
   "masters.kicker": "أكاديمية الأساتذة",
   "masters.metaTitle": "الأساتذة — dey.ci",
   "research.title": "البحث",
+  "research.cardLede": "سجّل أين وصل كل خط بحث في الأكاديمية وأكاديمية الحرب، واطّلع على تكلفة المستوى التالي وشروطه ومدته بسرعة بحثك.",
+  "ev.deck.lede.research": "كل خط بحث، أين وصلت وما التالي.",
   "research.next": "التالي: {step}",
   "research.setWhere": "حدّد أين وصلت",
   "research.foldShow": "{n} صفوف مكتملة",

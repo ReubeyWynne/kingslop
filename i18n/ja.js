@@ -1401,6 +1401,8 @@ window.__BH_I18N_DATA["ja"] = {
   "masters.kicker": "マスターアカデミー",
   "masters.metaTitle": "マスター — dey.ci",
   "research.title": "研究",
+  "research.cardLede": "アカデミーと戦争アカデミーの各研究ラインの位置を記録し、次のレベルのコスト・条件・研究速度での所要時間を確認できます。",
+  "ev.deck.lede.research": "すべての研究ライン、現在の位置と次の一歩。",
   "research.next": "次：{step}",
   "research.setWhere": "現在の位置を設定",
   "research.foldShow": "完了した{n}行",

@@ -1401,6 +1401,8 @@ window.__BH_I18N_DATA["ko"] = {
   "masters.kicker": "마스터 아카데미",
   "masters.metaTitle": "마스터 — dey.ci",
   "research.title": "연구",
+  "research.cardLede": "아카데미와 전쟁 아카데미의 각 연구 라인이 어디까지 왔는지 기록하고, 다음 레벨의 비용과 조건, 내 연구 속도로 걸리는 시간을 확인하세요.",
+  "ev.deck.lede.research": "모든 연구 라인, 현재 위치와 다음 단계.",
   "research.next": "다음: {step}",
   "research.setWhere": "현재 위치를 설정하세요",
   "research.foldShow": "완료된 {n}줄",
