@@ -51,6 +51,14 @@ store.setPet('gray-wolf', { level: 20, advanced: true });
 store.pets(); // { roster: { 'gray-wolf': { level, advanced } }, provenance }
 ```
 
+Research facts serve the Research page. `research.levels` maps a research key from `_data/research.json` (`a` and the game id for the Academy, `w` for the War Academy) to its level (0 for not started, up to its top level, at most 100), with its own entry in `research.provenance`; an absent key has not been read. `research.speed` is the research speed (%) from the game's Bonus Overview, absent until given. Saves without a `research` key stay valid.
+
+```js
+store.setResearch({ a3092: 5, w7001: 3 }); // null forgets a level
+store.setResearchSpeed(65.3);              // null forgets it
+store.research(); // { levels: { a3092: 5, w7001: 3 }, provenance, speed: 65.3 }
+```
+
 Building levels serve the Town Centre. `buildings.levels` maps a building ID (`town-center`, `embassy`, `barracks`, `range`, `stable`, `command-center`, `infirmary`, `war-academy`, `academy`, as in `_data/buildings.json`) to the game's own level ID: `0` (not built), `1`…`30`, `30-1`…`30-4`, `TG 1`, `TG1-1`…`TG1-4`, … `TG 10` (`PlayerLedger.buildingLevel` checks one). Each level has its own entry in `buildings.provenance`. A building missing from the map has not been counted yet. Building requirements (`BUILDING-REQUIREMENTS.md`) also writes the other buildings a prerequisite names, by their `_data/building_paths.json` id (`sawmill`, `quarry`, `storehouse` …), with a numbered copy as `house-1`, `house-3`; the Town Centre and its planner read only the nine above. Truegold, Tempered Truegold and the four resources stay ordinary inventory balances. Upgrade priorities live in `preferences.buildings`: `tiers` maps a building to 1 (Lead), 2 (Keep up), 3 (Spare) or 0 (Skip), and `order` is the tie-break order. Missing entries take the defaults in `BuildingSpend.DEFAULT_TIERS`. Saves without a `buildings` key stay valid.
 
 ```js

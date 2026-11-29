@@ -1,0 +1,78 @@
+---
+layout: page
+self: research
+---
+{% assign data = site.data.research %}{% assign parts = "academy,war-academy" | split: "," %}
+<nav class="toc" id="toc" aria-label="Sections" data-i18n-key="nav.aria" data-i18n-attr="aria-label">
+  <a href="#yours" data-i18n="research.yours">Your research</a>
+  <a href="#academy" data-i18n="town.building.academy">Academy</a>
+  <a href="#war-academy" data-i18n="town.building.war-academy">War Academy</a>
+  <a href="#bonuses" data-i18n="research.bonuses">What your research gives</a>
+  <a href="#how" data-i18n="notes.how">How it works</a>
+  <a href="#sources" data-i18n="directory.sources">Sources &amp; confidence</a>
+</nav>
+<main x-data="researchPage">
+  <section class="section hero" id="top">
+    <h1 data-i18n="research.title">Research</h1>
+    <p class="lede" data-i18n="research.intro">Every Academy and War Academy research: record your levels to see what the next level costs and needs, and what each tree still takes at your research speed.</p>
+    {% include page-notes.html part="pointer" checked="2026-11-29" %}
+  </section>
+
+  <section class="section" id="yours" aria-labelledby="yours-title">
+    <h2 id="yours-title" data-i18n="research.yours">Your research</h2>
+    <fieldset class="research-mine" disabled :disabled="!writable" @change="edit($event.target)">
+      <legend class="visually-hidden" data-i18n="research.yours">Your research</legend>
+      <label><span data-i18n="research.speed">Research speed (%)</span><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" data-field="speed" :value="speedField"></label>
+      <p class="research-building"><span data-i18n="town.building.academy">Academy</span> <b data-research="academy" x-text="building('academy')">?</b></p>
+      <p class="research-building"><span data-i18n="town.building.war-academy">War Academy</span> <b data-research="war-academy" x-text="building('war-academy')">?</b></p>
+      <output class="seal" role="status" :data-state="seal" x-text="sealText"></output>
+    </fieldset>
+    <p class="note" data-i18n-html="research.speedNote">The research speed on the game's Bonus Overview, with no temporary boost running. Academy and War Academy levels come from <a href="../buildings/">Building requirements</a>.</p>
+    {% for part in parts %}
+    <div class="research-part" data-part="{{ part }}">
+      <h3 data-i18n="town.building.{{ part }}">{% if part == 'academy' %}Academy{% else %}War Academy{% endif %}</h3>
+      <p class="research-part-line" x-text="partLine('{{ part }}')"></p>
+      <ul class="research-cost"><template x-for="cost in partCosts('{{ part }}')" :key="cost.r"><li :title="cost.title" :data-short="cost.short"><img :src="cost.art" alt="" width="24" height="24" loading="lazy"><b x-text="cost.amount"></b><span class="research-res" x-text="cost.name"></span><template x-if="cost.have"><small class="research-have" x-text="cost.have"></small></template></li></template></ul>
+      <p class="research-unread" x-text="partUnread('{{ part }}')"></p>
+    </div>
+    {% endfor %}
+    <p class="research-speedups" x-text="speedups"></p>
+  </section>
+
+  {% for part in parts %}
+  <section class="section" id="{{ part }}" aria-labelledby="{{ part }}-title">
+    <h2 id="{{ part }}-title" data-i18n="town.building.{{ part }}">{% if part == 'academy' %}Academy{% else %}War Academy{% endif %}</h2>
+    {% assign trees = data.trees | where: "building", part %}{% for tree in trees %}{% assign techs = data.techs | where: "tree", tree.id %}
+    <details class="research-tree" id="research-{{ tree.id }}" name="research-tree" data-tree="{{ tree.id }}">
+      <summary><b data-i18n="research.tree.{{ tree.id }}">{{ tree.name }}</b> <span class="research-tree-line" x-text="treeLine('{{ tree.id }}')"></span></summary>
+      <ul class="research-cost research-cost-small"><template x-for="cost in treeCosts('{{ tree.id }}')" :key="cost.r"><li :title="cost.title" :data-short="cost.short"><img :src="cost.art" alt="" width="18" height="18" loading="lazy"><b x-text="cost.amount"></b><template x-if="cost.have"><small class="research-have" x-text="cost.have"></small></template></li></template></ul>
+      <ol class="research-rows">{% assign row = 0 %}{% for tech in techs %}{% if tech.row != row %}{% unless forloop.first %}</ol></li>{% endunless %}<li class="research-row"><ol class="research-row-techs">{% assign row = tech.row %}{% endif %}
+        <li class="research-tech" id="research-{{ tech.key }}" data-tech="{{ tech.key }}" :data-state="state('{{ tech.key }}')">
+          <p class="research-tech-name"><b lang="en">{{ tech.name | escape }}</b> <small lang="en">{{ tech.stat | escape }}</small></p>
+          <label class="research-lv"><span class="visually-hidden" data-i18n="research.level">Level</span><select data-field="level" data-tech="{{ tech.key }}" :value="pick('{{ tech.key }}')" @change="edit($event.target)" disabled :disabled="!writable"><option value="">?</option>{% for n in (0..tech.max) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select><span class="research-of">/ {{ tech.max }}</span></label>
+          <p class="research-now" x-text="now('{{ tech.key }}')"></p>
+          <p class="research-next" x-text="next('{{ tech.key }}')"></p>
+          <ul class="research-cost research-cost-small"><template x-for="cost in nextCosts('{{ tech.key }}')" :key="cost.r"><li :title="cost.title"><img :src="cost.art" alt="" width="16" height="16" loading="lazy"><b x-text="cost.amount"></b></li></template></ul>
+        </li>{% if forloop.last %}</ol></li>{% endif %}{% endfor %}
+      </ol>
+    </details>
+    {% endfor %}
+  </section>
+  {% endfor %}
+
+  <section class="section" id="bonuses" aria-labelledby="bonuses-title">
+    <h2 id="bonuses-title" data-i18n="research.bonuses">What your research gives</h2>
+    <table class="research-bonuses">
+      <thead><tr><th scope="col" data-i18n="research.stat">Stat</th><th scope="col" data-i18n="research.now">Now</th><th scope="col" data-i18n="research.atTop">All researched</th></tr></thead>
+      <tbody><template x-for="row in bonuses" :key="row.stat"><tr><th scope="row" lang="en" x-text="row.stat"></th><td x-text="row.now"></td><td x-text="row.top"></td></tr></template></tbody>
+    </table>
+    <p class="note" x-text="bonusesEmpty"></p>
+  </section>
+
+  {% capture own %}<details id="maths">
+      <summary data-i18n="notes.maths">The maths</summary>
+      <p data-i18n="research.how">A level's stat and power are the research's totals at that level, as the game shows them. Time is the base time divided by one plus your research speed, the way the game's timer reads. A tree's remaining cost adds every level above yours; a research you have not entered counts from level 0.</p>
+    </details>{% endcapture %}
+  {% include page-notes.html part="how" own=own points=false %}
+  {% include page-notes.html part="sources" sources=data.sources checked="2026-11-29" note="research.sourceNote" note_en="Every research, level, cost, time and requirement is read from the Kingshot client's own tables (version 1.14.27) and checked against the game's research screens." %}
+</main>

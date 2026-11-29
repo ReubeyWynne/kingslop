@@ -12,6 +12,7 @@ No generated raster artwork is included.
 | `shard-mythic.webp`, `shard-epic.webp`, `shard-rare.webp` | `https://kingshotoptimizer.com/images/icons/resources/{name}.webp` |
 | `general-speedup.webp`, `learning-speedup.webp` | `https://kingshotoptimizer.com/images/icons/resources/{name}.webp` |
 | `bread.webp`, `wood.webp`, `stone.webp`, `iron.webp`, `stamina.webp` | `https://kingshotoptimizer.com/images/icons/resources/{name}.webp` |
+| `gold.webp` (128 px scaled to 64 px), `research-speedup.webp` | `https://kingshotoptimizer.com/images/icons/resources/{name}.webp`, retrieved 29 November 2026 |
 
 The 64-pixel WebP files are unchanged. Assets are served from this
 repository, without runtime hotlinks. `healing-speedup.svg` and `hero-widget-chest.svg` are original static vector
