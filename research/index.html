@@ -57,45 +57,44 @@ self: research
       <div class="sheet-answer" id="rs-answer" data-half="answer">
         <h2 data-i18n="research.plan">Research plan</h2>
         <div class="rs-plan-inputs">
-          <label class="rs-speed"><span class="sheet-label" data-i18n="research.speed">Research speed (%)</span><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" placeholder="?" data-field="speed" :value="speedField" @change="setSpeed($event.target)" disabled :disabled="!writable"></label>
-          <label><span class="sheet-label" data-i18n="research.spend.general">General speedups to add (days)</span><input type="number" min="0" step="0.5" inputmode="decimal" placeholder="0" data-field="general" :value="generalDays" :max="Math.floor(generalHeld / 144) / 10" @change="setGeneral($event.target)"><small x-text="generalHeld ? say('spend.held', 'of {days} held', { days: duration(generalHeld * 60) }) : ''"></small></label>
-          <label><span class="sheet-label" data-i18n="gov.priority">Priority</span><select data-field="profile" :value="priority" @change="profile = $event.target.value">{% include priority-options.html %}</select></label>
+          <label class="rs-field"><span class="sheet-label" data-i18n="research.speed">Research speed (%)</span><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" placeholder="?" data-field="speed" :value="speedField" @change="setSpeed($event.target)" disabled :disabled="!writable"></label>
+          <label class="rs-field"><span class="sheet-label" data-i18n="research.spend.general">General speedups (days)</span><input type="number" min="0" step="0.5" inputmode="decimal" placeholder="0" data-field="general" :value="generalDays" :max="Math.floor(generalHeld / 144) / 10" @change="setGeneral($event.target)"><small x-text="generalHeld ? say('spend.held', 'of {days} held', { days: duration(generalHeld * 60) }) : ''"></small></label>
+          <label class="rs-field rs-field-wide"><span class="sheet-label" data-i18n="gov.priority">Priority</span><select data-field="profile" :value="priority" @change="profile = $event.target.value">{% include priority-options.html %}</select></label>
         </div>
         <div class="sheet-modes rs-scope" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="scope" role="tablist" aria-label="Goal" data-i18n-key="research.goal" data-i18n-attr="aria-label">
-          <button type="button" role="tab" data-value="reach" :aria-selected="String(scope === 'reach')" :tabindex="scope === 'reach' ? 0 : -1" aria-selected="true" @click="tabsSelect($el)" data-i18n="research.reach">What you can reach</button>
+          <button type="button" role="tab" data-value="reach" :aria-selected="String(scope === 'reach')" :tabindex="scope === 'reach' ? 0 : -1" aria-selected="true" @click="tabsSelect($el)" data-i18n="research.reach">Your reach</button>
           <button type="button" role="tab" data-value="tree" :aria-selected="String(scope === 'tree')" :tabindex="scope === 'tree' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" x-text="treeName(tree)">Battle</button>
           <button type="button" role="tab" data-value="academy" :aria-selected="String(scope === 'academy')" :tabindex="scope === 'academy' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" data-i18n="town.building.academy">Academy</button>
           <button type="button" role="tab" data-value="war-academy" :aria-selected="String(scope === 'war-academy')" :tabindex="scope === 'war-academy' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" data-i18n="town.building.war-academy">War Academy</button>
           <button type="button" role="tab" data-value="goal" :aria-selected="String(scope === 'goal')" :tabindex="scope === 'goal' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" hidden :hidden="!target" lang="en" x-text="goalName"></button>
         </div>
         <div class="rs-reach" x-show="scope === 'reach'">
-          <p class="note" data-i18n="research.spend.lede">Your research speedups, and any general ones you add, on the research that buys the most combat a minute, with your resources, gold, Truegold Dust and chests.</p>
-          <p class="rs-spend-line" x-text="spend.line"></p>
-          <ul class="rs-spend-gains"><template x-for="g in spend.gains" :key="g.stat"><li><b x-text="g.text"></b> <span lang="en" x-text="g.stat"></span></li></template></ul>
-          <ol class="rs-spend-steps"><template x-for="s in spend.steps" :key="s.key + s.levels"><li>
-            <img :src="s.icon" alt="" width="40" height="40" loading="lazy">
-            <span class="rs-spend-name"><b lang="en" x-text="s.name"></b> <span x-text="s.levels"></span></span>
-            <span class="rs-spend-meta"><span x-text="s.gives" lang="en"></span> · <span x-text="s.time"></span></span>
-          </li></template></ol>
+          <p class="rs-total"><output x-text="spend.total">—</output> <small x-text="spend.sub"></small></p>
+          <ul class="rs-gains"><template x-for="g in spend.gains" :key="g.stat"><li><b x-text="g.text"></b> <span lang="en" x-text="g.stat"></span></li></template></ul>
+          <table class="rs-steps" :hidden="!spend.steps.length">
+            <thead><tr><th scope="col" data-i18n="research.col.step">Research</th><th scope="col" data-i18n="research.col.time">Time</th></tr></thead>
+            <tbody><template x-for="s in spend.steps" :key="s.key + s.levels"><tr>
+              <th scope="row"><img :src="s.icon" alt="" width="24" height="24" loading="lazy"><span><b lang="en" x-text="s.name"></b> <span class="rs-steps-levels" x-text="s.levels"></span><small lang="en" x-text="s.gives"></small></span></th>
+              <td x-text="s.time"></td>
+            </tr></template></tbody>
+          </table>
           <p class="note" x-text="spend.more"></p>
           <div class="sheet-strip rs-bill" :hidden="!spend.cost.length"><template x-for="cost in spend.cost" :key="cost.r"><div :title="cost.title"><img :src="cost.art" alt="" width="40" height="40" loading="lazy"><strong x-text="cost.amount"></strong><small x-text="cost.name"></small><small :class="cost.short === 'true' ? 'sheet-short' : 'sheet-left'" x-text="cost.have"></small></div></template></div>
           <p class="note" x-text="spend.opened"></p>
-          <div class="rs-spend-kvk">
-            <p class="sheet-label" data-i18n="research.spend.kvkTitle">KvK points</p>
-            <p x-text="spend.kvk"></p>
-            <p x-text="spend.troops"></p>
-            <p class="rs-spend-forgone" x-text="spend.forgone"></p>
-          </div>
+          <h3 class="sheet-subhead" data-i18n="research.spend.kvkTitle">KvK points</h3>
+          <table class="rs-ledger"><tbody><template x-for="row in spend.kvk" :key="row.label"><tr :data-loss="row.loss ? '' : null"><th scope="row" x-text="row.label"></th><td x-text="row.value"></td></tr></template></tbody></table>
+          <p class="note" x-text="spend.kvkNote"></p>
           <template x-for="n in spend.notes" :key="n"><p class="note" x-text="n"></p></template>
         </div>
         <div class="rs-goal" x-show="scope !== 'reach'" style="display: none">
+          <p class="rs-total"><output x-text="answer.total">—</output> <small data-i18n="research.timeLeft">Research time left</small></p>
           <p class="rs-progress-line" x-text="answer.line"></p>
           <div class="rs-progress" aria-hidden="true" x-show="scope !== 'goal'"><span :style="'width:' + answer.share + '%'"></span></div>
-          <p class="rs-time"><span class="sheet-label" data-i18n="research.timeLeft">Research time left</span> <b x-text="answer.time">?</b></p>
-          <p class="rs-cover" x-text="answer.speedups"></p>
           <div class="sheet-strip rs-bill"><template x-for="cost in answer.costs" :key="cost.r"><div :title="cost.title"><img :src="cost.art" alt="" width="40" height="40" loading="lazy"><strong x-text="cost.amount"></strong><small x-text="cost.name"></small><small :class="cost.short === 'true' ? 'sheet-short' : 'sheet-left'" x-text="cost.have"></small></div></template></div>
-          <p class="rs-cover" x-text="answer.shortLine"></p>
-          <ul class="rs-chips rs-short"><template x-for="cost in answer.short" :key="cost.r"><li :title="cost.title"><img :src="cost.art" alt="" width="24" height="24"><b x-text="cost.amount"></b></li></template></ul>
+          <h3 class="sheet-subhead" data-i18n="research.cover.title">What is missing</h3>
+          <p class="rs-cover" x-text="answer.speedups"></p>
+          <p class="rs-cover" :data-covered="answer.covered ? '' : null" x-text="answer.shortLine"></p>
+          <div class="sheet-strip rs-bill rs-short" :hidden="!answer.short.length"><template x-for="cost in answer.short" :key="cost.r"><div :title="cost.title"><img :src="cost.art" alt="" width="40" height="40" loading="lazy"><strong x-text="cost.amount"></strong><small x-text="cost.name"></small></div></template></div>
           <p class="note rs-waits" x-text="answer.waits"></p>
           <p class="note rs-unread" x-text="answer.unread"></p>
           <button type="button" class="rs-clear" x-show="scope === 'goal'" @click="clearGoal()" data-i18n="research.clearGoal">Clear this goal</button>
@@ -138,6 +137,8 @@ self: research
 
   {% capture own %}<details id="maths">
       <summary data-i18n="notes.maths">The maths</summary>
+      <p data-i18n="research.spend.lede">Your reach spends your research speedups, and any general ones you add, on the research that buys the most combat a minute, with your resources, gold, Truegold Dust and chests.</p>
+      <p data-i18n="research.spend.how">A step's worth follows the battle simulator: attack multiplies with lethality and defense with health, so +1% is worth 1 ÷ (1 + your Bonus Overview total) of that pair, weighted by troop as the priority sets. Economy and growth research are not scored; they are bought only when combat research needs them first.</p>
       <p data-i18n="research.how">A level's stat and power are the research's totals at that level, as the game shows them. Time is the base time divided by one plus your research speed, the way the game's timer reads. A tree's remaining cost adds every level above yours; a research you have not entered counts from level 0.</p>
     </details>{% endcapture %}
   {% include page-notes.html part="how" own=own points=false %}

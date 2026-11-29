@@ -20,6 +20,8 @@ const VIEWS = { growth: ['growth'], economy: ['economy'], battle: ['battle'], br
 const EMPTY = { levels: {}, speed: null, buildings: {} };
 // The last spend plan, by what it was worked out from: the getter is read many times a render.
 let planned = { key: null, value: null };
+// What one step of the plan adds, as the game words the stat.
+const S_GIVES = (page, tech, s) => page.value(tech, R.valueAt(tech, s.to) - R.valueAt(tech, s.from)) + ' ' + tech.stat;
 function read() {
   const snapshot = Alpine.store('ledger').snapshot;
   if (!snapshot) return EMPTY;
@@ -159,7 +161,7 @@ Alpine.data('researchPage', () => ({
       costs: finished ? [] : this.costs(sum, true),
       unread: sum.unread ? this.say('unread', '{n} researches not entered yet are counted from level 0.', { n: this.fmt(sum.unread) }) : '',
       waits: Object.keys(waits).map(b => this.say('needsBuilding', 'needs {building} {level}', { building: this.t('town.building.' + b, b), level: waits[b] })).join(' · '),
-      speedups: '', short: [], shortLine: ''
+      speedups: '', short: [], shortLine: '', total: finished ? '—' : this.duration(sum.seconds)
     };
     if (finished) return out;
     // Speedups: research first, then general; what is left is real time, or more speedups.
@@ -173,6 +175,7 @@ Alpine.data('researchPage', () => ({
     }
     const c = Spend.cover(sum.cost, this.have);
     out.short = Object.keys(c.short).map(r => ({ r, art: '../img/items/' + r + '.webp', amount: this.amount(c.short[r]), name: this.item(r), title: this.fmt(c.short[r]) + ' ' + this.item(r) }));
+    out.covered = !out.short.length && !c.unknown.length;
     const opened = [1, 2, 3].filter(lv => c.opened[lv]).map(lv => this.say('spend.chest', 'Lv.{lv} custom chests: {n}', { lv, n: this.fmt(c.opened[lv]) })).join(' · ');
     const unknown = c.unknown.length ? this.say('cover.unknown', 'Not recorded, so not checked: {items}.', { items: c.unknown.map(r => this.item(r)).join(', ') }) : '';
     out.shortLine = out.short.length ? this.say('cover.shortRes', 'Still short after your packs and chests:') : unknown ? unknown : this.say('cover.covered', 'Your resources, packs and chests cover it.') + (opened ? ' ' + opened : '');
@@ -225,10 +228,9 @@ Alpine.data('researchPage', () => ({
     const kvk = Spend.kvk(result, this.general, snapshot);
     const minutesText = m => this.duration(m * 60);
     const steps = result.steps.map(s => {
-      const tech = R.find(s.key), chips = [];
-      R.RESOURCES.forEach((r, i) => { if (s.cost[i]) chips.push({ r, art: '../img/items/' + r + '.webp', amount: this.amount(s.cost[i]), title: this.fmt(s.cost[i]) + ' ' + this.item(r) }); });
+      const tech = R.find(s.key);
       return { key: s.key, name: tech.name, icon: '../img/research/' + tech.icon + '.webp', levels: this.fmt(s.from) + ' → ' + this.fmt(s.to),
-        gives: this.value(tech, R.valueAt(tech, s.to) - R.valueAt(tech, s.from)) + ' ' + tech.stat, time: this.duration(s.seconds), chips };
+        gives: S_GIVES(this, tech, s), time: this.duration(s.seconds) };
     });
     const gains = Object.keys(result.gains).map(stat => ({ stat, text: '+' + this.figure(result.gains[stat].value, result.gains[stat].percent) }));
     const notes = [];
@@ -237,14 +239,17 @@ Alpine.data('researchPage', () => ({
     if (result.unknown.length) notes.push(this.say('spend.unknown', 'Not recorded, so not limiting the plan: {items}.', { items: result.unknown.map(r => this.item(r)).join(', ') }));
     if (result.unread.length && result.unread.length === R.TECHS.length) notes.push(this.say('spend.noLevels', 'No research levels recorded: the plan starts every research from 0.'));
     const opened = [1, 2, 3].filter(lv => result.opened[lv]).map(lv => this.say('spend.chest', 'Lv.{lv} custom chests: {n}', { lv, n: this.fmt(result.opened[lv]) }));
+    const rows = [{ label: this.say('kvk.research', 'Research, prep days 1 and 5'), value: this.fmt(Math.round(kvk.research)) }];
+    if (kvk.troopRate !== null && this.general) rows.push({ label: this.say('kvk.troops', 'The general minutes you added, as T{tier} troops on day 4', { tier: kvk.troopTier }), value: this.fmt(Math.round(Math.min(this.general, result.minutes) * kvk.troopRate)) });
+    if (kvk.forgone) rows.push({ label: this.say('kvk.forgone', 'Given up for stats that last'), value: '−' + this.fmt(Math.round(kvk.forgone)), loss: true });
     return {
       steps: steps.slice(0, 15), more: steps.length > 15 ? this.say('spend.more', 'and {n} more steps', { n: this.fmt(steps.length - 15) }) : '', gains, opened: opened.join(' · '), notes,
-      line: !minutes ? this.say('spend.none', 'No speedups to plan with.') : this.say('spend.line', '{used} of {budget} of speedups buy {n} research steps.', { used: minutesText(result.minutes), budget: minutesText(minutes), n: this.fmt(result.steps.length) }),
+      total: !minutes ? '—' : this.say('spend.total', '{n} steps · {time}', { n: this.fmt(result.steps.length), time: minutesText(result.minutes) }),
+      sub: !minutes ? this.say('spend.none', 'No speedups to plan with.') : this.say('spend.of', 'of {budget} of speedups', { budget: minutesText(minutes) }),
       cost: this.costs({ cost: result.cost }, true),
-      kvk: this.say('spend.kvk', 'On KvK prep days 1 and 5 this research scores {points} points ({rate} a minute, {dust} a Truegold Dust).', { points: this.fmt(Math.round(kvk.research)), rate: this.fmt(kvk.minuteRate), dust: this.fmt(kvk.dustRate) }),
-      troops: kvk.troopRate === null ? this.say('spend.troopsUnknown', 'Record your training speed and camp tiers on the Town Centre to compare with troops.')
-        : this.say('spend.troops', 'A general minute trains T{tier} troops on day 4 for {rate} points at {speed}% training speed, against {minute} on research.', { tier: kvk.troopTier, rate: this.fmt(Math.round(kvk.troopRate * 10) / 10), speed: this.fmt(kvk.trainingSpeed), minute: this.fmt(kvk.minuteRate) }),
-      forgone: kvk.forgone ? this.say('spend.forgone', 'The {days} of general speedups you added give up {points} KvK points against troops, for stats that last.', { days: minutesText(this.general), points: this.fmt(Math.round(kvk.forgone)) }) : ''
+      kvk: rows,
+      kvkNote: kvk.troopRate === null ? this.say('spend.troopsUnknown', 'Record your training speed and camp tiers on the Town Centre to compare with troops.')
+        : this.say('kvk.rates', 'Research scores {rate} a minute and {dust} a Truegold Dust; T{tier} troops {troop} a general minute at {speed}% training speed with the KvK buff.', { rate: this.fmt(kvk.minuteRate), dust: this.fmt(kvk.dustRate), tier: kvk.troopTier, troop: this.fmt(Math.round(kvk.troopRate * 10) / 10), speed: this.fmt(kvk.trainingSpeed) })
     };
   },
   get bonusesEmpty() { return this.bonuses.length ? '' : this.say('bonusesEmpty', 'Enter your research levels to see what they give.'); },

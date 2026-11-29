@@ -103,7 +103,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.locator('#rs-answer-tab').click();
   assert.equal(await page.locator('#rs-answer h2').textContent(), 'Research plan');
   assert.equal(await page.locator('.rs-scope [data-value="reach"]').getAttribute('aria-selected'), 'true');
-  assert.equal(await page.locator('.rs-reach .rs-spend-line').textContent(), 'No speedups to plan with.');
+  assert.equal(await page.locator('.rs-reach .rs-total small').textContent(), 'No speedups to plan with.');
   assert.equal(await page.locator('.rs-goal').isVisible(), false);
   assert.equal(await page.locator('.rs-scope [data-value="tree"]').textContent(), 'Advanced');
   await page.locator('.rs-scope [data-value="tree"]').click();
@@ -120,7 +120,8 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.evaluate(() => { const s = PlayerLedger.shared(); s.setBalance('speedup-research', 3 * 1440); s.setBalance('speedup-general', 20 * 1440); s.setTraining('speed', 100); for (const c of ['inf', 'cav', 'arc']) s.setTraining(c, 10); for (const r of ['bread', 'wood', 'stone', 'iron', 'gold']) s.setBalance(r, 1000); s.setBalance('chest-custom-1', 2); });
   await page.waitForFunction(() => /^Short by .+ of speedups/.test(document.querySelector('.rs-goal .rs-cover').textContent));
   assert.equal(await page.locator('.rs-goal .rs-cover').nth(1).textContent(), 'Still short after your packs and chests:');
-  assert(await page.locator('.rs-short li').count() >= 4);
+  assert(await page.locator('.rs-short > div').count() >= 4);
+  await page.locator('#rs-answer').screenshot({ path: path.join(output, 'goal-390.png') });
   // One research as the goal, from its sheet; clearing it returns to the reach.
   await page.locator('#rs-mine-tab').click(); await page.locator('#rs-tab-battle').click();
   await page.locator(row + ' .rs-node').click();
@@ -136,13 +137,15 @@ withBrowser({ root }, async ({ browser, origin }) => {
   assert.equal(await page.locator('.rs-scope [data-value="reach"]').getAttribute('aria-selected'), 'true');
   // The reach: research speedups, plus general ones added, bought as research; the KvK line against troops.
   await page.evaluate(() => { const s = PlayerLedger.shared(); for (const r of ['bread', 'wood', 'stone', 'iron', 'gold']) s.setBalance(r, null); });
-  await page.waitForFunction(() => document.querySelectorAll('.rs-reach .rs-spend-steps li').length > 0);
-  assert.match(await page.locator('.rs-reach .rs-spend-line').textContent(), / of 3d of speedups buy \d+ research steps\.$/);
+  await page.waitForFunction(() => document.querySelectorAll('.rs-reach .rs-steps tbody tr').length > 0);
+  assert.match(await page.locator('.rs-reach .rs-total output').textContent(), /^\d+ steps · /);
+  assert.equal(await page.locator('.rs-reach .rs-total small').textContent(), 'of 3d of speedups');
   await page.locator('[data-field="general"]').fill('5'); await page.locator('[data-field="general"]').press('Tab');
-  await page.waitForFunction(() => / of 8d of speedups/.test(document.querySelector('.rs-reach .rs-spend-line').textContent));
-  assert.match(await page.locator('.rs-reach .rs-spend-kvk').textContent(), /scores [\d,]+ points[\s\S]*T10 troops on day 4[\s\S]*give up [\d,]+ KvK points/);
+  await page.waitForFunction(() => document.querySelector('.rs-reach .rs-total small').textContent === 'of 8d of speedups');
+  assert.deepEqual(await page.locator('.rs-ledger th').allTextContents(), ['Research, prep days 1 and 5', 'The general minutes you added, as T10 troops on day 4', 'Given up for stats that last']);
+  assert.match(await page.locator('.rs-ledger tr[data-loss] td').textContent(), /^−[\d,]+$/);
   await page.locator('[data-field="profile"]').selectOption('equal');
-  assert(await page.locator('.rs-reach .rs-spend-gains li').count() > 0);
+  assert(await page.locator('.rs-reach .rs-gains li').count() > 0);
   await page.locator('#rs-answer').screenshot({ path: path.join(output, 'plan-390.png') });
   // Every language at every width: nothing overflows, on either half or the sheet.
   const langs = fs.readdirSync('i18n').filter(f => f.endsWith('.js')).map(f => f.slice(0, -3));
@@ -153,7 +156,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
       await page.setViewportSize({ width, height: 900 });
       for (const half of width <= 780 ? ['rs-mine-tab', 'rs-answer-tab'] : [null]) {
         if (half) await page.locator('#' + half).click();
-        const failures = await page.evaluate(() => [...document.querySelectorAll('.rs-console,.rs-trees,.rs-tree-row,.rs-row,.rs-fold,.rs-cell,.rs-plan-inputs,.rs-scope,.rs-reach,.rs-goal,.rs-spend-steps li,.sheet-answer,.rs-bill,.topbar')].filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.tagName));
+        const failures = await page.evaluate(() => [...document.querySelectorAll('.rs-console,.rs-trees,.rs-tree-row,.rs-row,.rs-fold,.rs-cell,.rs-plan-inputs,.rs-scope,.rs-reach,.rs-goal,.rs-steps,.rs-ledger,.sheet-answer,.rs-bill,.topbar')].filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.tagName));
         assert.deepEqual(failures, [], lang + ' at ' + width + (half ? ' ' + half : ''));
       }
     }
