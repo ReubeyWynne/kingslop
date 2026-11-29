@@ -2,77 +2,105 @@
 layout: page
 self: research
 ---
-{% assign data = site.data.research %}{% assign parts = "academy,war-academy" | split: "," %}
+{% assign data = site.data.research %}{% assign buildings = "academy,war-academy" | split: "," %}
 <nav class="toc" id="toc" aria-label="Sections" data-i18n-key="nav.aria" data-i18n-attr="aria-label">
-  <a href="#yours" data-i18n="research.yours">Your research</a>
-  <a href="#academy" data-i18n="town.building.academy">Academy</a>
-  <a href="#war-academy" data-i18n="town.building.war-academy">War Academy</a>
-  <a href="#bonuses" data-i18n="research.bonuses">What your research gives</a>
+  <a href="#planner" data-i18n="research.title">Research</a>
   <a href="#how" data-i18n="notes.how">How it works</a>
   <a href="#sources" data-i18n="directory.sources">Sources &amp; confidence</a>
 </nav>
-<main x-data="researchPage">
-  <section class="section hero" id="top">
+<main class="sheet-page sheet-roster" x-data="researchPage" @tabs:select="pick($event.detail)">
+  <section class="section hero sheet-hero" id="top">
     <h1 data-i18n="research.title">Research</h1>
     <p class="lede" data-i18n="research.intro">Every Academy and War Academy research: record your levels to see what the next level costs and needs, and what each tree still takes at your research speed.</p>
     {% include page-notes.html part="pointer" checked="2026-11-29" %}
   </section>
 
-  <section class="section" id="yours" aria-labelledby="yours-title">
-    <h2 id="yours-title" data-i18n="research.yours">Your research</h2>
-    <fieldset class="research-mine" disabled :disabled="!writable" @change="edit($event.target)">
-      <legend class="visually-hidden" data-i18n="research.yours">Your research</legend>
-      <label><span data-i18n="research.speed">Research speed (%)</span><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" data-field="speed" :value="speedField"></label>
-      <p class="research-building"><span data-i18n="town.building.academy">Academy</span> <b data-research="academy" x-text="building('academy')">?</b></p>
-      <p class="research-building"><span data-i18n="town.building.war-academy">War Academy</span> <b data-research="war-academy" x-text="building('war-academy')">?</b></p>
-      <output class="seal" role="status" :data-state="seal" x-text="sealText"></output>
-    </fieldset>
-    <p class="note" data-i18n-html="research.speedNote">The research speed on the game's Bonus Overview, with no temporary boost running. Academy and War Academy levels come from <a href="../buildings/">Building requirements</a>.</p>
-    {% for part in parts %}
-    <div class="research-part" data-part="{{ part }}">
-      <h3 data-i18n="town.building.{{ part }}">{% if part == 'academy' %}Academy{% else %}War Academy{% endif %}</h3>
-      <p class="research-part-line" x-text="partLine('{{ part }}')"></p>
-      <ul class="research-cost"><template x-for="cost in partCosts('{{ part }}')" :key="cost.r"><li :title="cost.title" :data-short="cost.short"><img :src="cost.art" alt="" width="24" height="24" loading="lazy"><b x-text="cost.amount"></b><span class="research-res" x-text="cost.name"></span><template x-if="cost.have"><small class="research-have" x-text="cost.have"></small></template></li></template></ul>
-      <p class="research-unread" x-text="partUnread('{{ part }}')"></p>
+  <section class="section sheet-console roster-console rs-console" id="planner" :data-view="view" data-view="mine" aria-label="Research" data-i18n-key="research.title" data-i18n-attr="aria-label">
+    <div class="sheet-views" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="view" role="tablist" aria-label="Research" data-i18n-key="research.title" data-i18n-attr="aria-label" hidden :hidden="false">
+      <button type="button" role="tab" id="rs-mine-tab" aria-controls="rs-mine" aria-selected="true" data-value="mine" @click="tabsSelect($el)" data-i18n="research.yours">Your research</button>
+      <button type="button" role="tab" id="rs-answer-tab" aria-controls="rs-answer" aria-selected="false" tabindex="-1" data-value="answer" @click="tabsSelect($el)" data-i18n="research.takes">What it takes</button>
     </div>
-    {% endfor %}
-    <p class="research-speedups" x-text="speedups"></p>
+    <div class="sheet-workspace">
+      <div class="sheet-side" id="rs-mine" data-half="mine">
+        <h2 data-i18n="research.yours">Your research</h2>
+        <div class="rs-trees" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="tree" role="tablist" aria-label="Research trees" data-i18n-key="research.trees" data-i18n-attr="aria-label">
+          {% for building in buildings %}{% assign trees = data.trees | where: "building", building %}
+          <p class="sheet-label rs-building" data-i18n="town.building.{{ building }}">{% if building == 'academy' %}Academy{% else %}War Academy{% endif %}</p>
+          <div class="rs-tree-row" data-building="{{ building }}">{% for tree in trees %}
+            <button type="button" role="tab" id="rs-tab-{{ tree.id }}" aria-controls="research-{{ tree.id }}" data-value="{{ tree.id }}" aria-selected="{% if tree.id == 'battle' %}true{% else %}false{% endif %}"{% unless tree.id == 'battle' %} tabindex="-1"{% endunless %} @click="tabsSelect($el)"><span class="rs-tree-name" data-i18n="research.tree.{{ tree.id }}">{{ tree.name }}</span><small class="rs-tree-count" x-text="treeCount('{{ tree.id }}')"></small></button>{% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        {% for tree in data.trees %}{% assign families = data.families | where: "tree", tree.id %}
+        <div class="rs-tree" id="research-{{ tree.id }}" role="tabpanel" aria-labelledby="rs-tab-{{ tree.id }}" data-tree="{{ tree.id }}"{% unless tree.id == 'battle' %} hidden{% endunless %} :hidden="tree !== '{{ tree.id }}'">
+          <ol class="rs-families">{% for family in families %}
+            <li class="rs-family" data-family="{{ family.keys | first }}">
+              <img class="rs-icon" src="../img/research/{{ family.icon }}.webp" width="96" height="96" alt="" loading="lazy" decoding="async">
+              <div class="rs-family-body">
+                <p class="rs-family-head"><b lang="en">{{ family.family | escape }}</b> <span class="rs-family-now" x-text="familyNow('{{ family.keys | first }}')"></span></p>
+                <p class="rs-family-stat" lang="en">{{ family.stat | escape }}</p>
+                <ol class="rs-tiers">{% for key in family.keys %}{% assign tech = data.techs | where: "key", key | first %}{% assign tier = tech.name | remove_first: family.family | strip %}
+                  <li><button type="button" class="rs-tier" id="research-{{ key }}" data-tech="{{ key }}" :data-state="state('{{ key }}')" :aria-label="tierLabel('{{ key }}')" @click="open('{{ key }}')" disabled :disabled="!ready"><span class="rs-tier-n">{% if tier == '' %}Lv{% else %}{{ tier }}{% endif %}</span><span class="rs-tier-lv" x-text="tierLevel('{{ key }}')">? / {{ tech.max }}</span></button></li>{% endfor %}
+                </ol>
+              </div>
+            </li>{% endfor %}
+          </ol>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="sheet-answer" id="rs-answer" data-half="answer">
+        <h2 data-i18n="research.takes">What it takes</h2>
+        <label class="rs-speed"><span class="sheet-label" data-i18n="research.speed">Research speed (%)</span><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" placeholder="?" data-field="speed" :value="speedField" @change="setSpeed($event.target)" disabled :disabled="!writable"></label>
+        <div class="sheet-modes rs-scope" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="scope" role="tablist" aria-label="Scope" data-i18n-key="research.scope" data-i18n-attr="aria-label">
+          <button type="button" role="tab" data-value="tree" aria-selected="true" @click="tabsSelect($el)" x-text="treeName(tree)">Battle</button>
+          <button type="button" role="tab" data-value="academy" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" data-i18n="town.building.academy">Academy</button>
+          <button type="button" role="tab" data-value="war-academy" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" data-i18n="town.building.war-academy">War Academy</button>
+        </div>
+        <p class="rs-progress-line" x-text="answer.line"></p>
+        <div class="rs-progress" aria-hidden="true"><span :style="'width:' + answer.share + '%'"></span></div>
+        <p class="rs-time"><span class="sheet-label" data-i18n="research.timeLeft">Research time left</span> <b x-text="answer.time">?</b></p>
+        <div class="sheet-strip rs-bill"><template x-for="cost in answer.costs" :key="cost.r"><div :title="cost.title"><img :src="cost.art" alt="" width="40" height="40" loading="lazy"><strong x-text="cost.amount"></strong><small x-text="cost.name"></small><small :class="cost.short === 'true' ? 'sheet-short' : 'sheet-left'" x-text="cost.have"></small></div></template></div>
+        <p class="note rs-unread" x-text="answer.unread"></p>
+        <p class="rs-buildings"><span><span data-i18n="town.building.academy">Academy</span> <b data-research="academy" x-text="building('academy')">?</b></span> <span><span data-i18n="town.building.war-academy">War Academy</span> <b data-research="war-academy" x-text="building('war-academy')">?</b></span> <a href="../buildings/" data-i18n="research.setBuildings">set on Building requirements</a></p>
+        <p class="rs-speedups" x-text="speedups"></p>
+        <details class="fold" id="research-bonuses">
+          <summary data-i18n="research.bonuses">What your research gives</summary>
+          <table class="rs-bonuses">
+            <thead><tr><th scope="col" data-i18n="research.stat">Stat</th><th scope="col" data-i18n="research.now">Now</th><th scope="col" data-i18n="research.atTop">All researched</th></tr></thead>
+            <tbody><template x-for="row in bonuses" :key="row.stat"><tr><th scope="row" lang="en" x-text="row.stat"></th><td x-text="row.now"></td><td x-text="row.top"></td></tr></template></tbody>
+          </table>
+          <p class="note" x-text="bonusesEmpty"></p>
+        </details>
+        <output class="seal" role="status" :data-state="seal" x-text="sealText"></output>
+      </div>
+    </div>
+    <noscript><p data-i18n="research.noJS">Turn on JavaScript to record your research.</p></noscript>
   </section>
 
-  {% for part in parts %}
-  <section class="section" id="{{ part }}" aria-labelledby="{{ part }}-title">
-    <h2 id="{{ part }}-title" data-i18n="town.building.{{ part }}">{% if part == 'academy' %}Academy{% else %}War Academy{% endif %}</h2>
-    {% assign trees = data.trees | where: "building", part %}{% for tree in trees %}{% assign techs = data.techs | where: "tree", tree.id %}
-    <details class="research-tree" id="research-{{ tree.id }}" name="research-tree" data-tree="{{ tree.id }}">
-      <summary><b data-i18n="research.tree.{{ tree.id }}">{{ tree.name }}</b> <span class="research-tree-line" x-text="treeLine('{{ tree.id }}')"></span></summary>
-      <ul class="research-cost research-cost-small"><template x-for="cost in treeCosts('{{ tree.id }}')" :key="cost.r"><li :title="cost.title" :data-short="cost.short"><img :src="cost.art" alt="" width="18" height="18" loading="lazy"><b x-text="cost.amount"></b><template x-if="cost.have"><small class="research-have" x-text="cost.have"></small></template></li></template></ul>
-      <ol class="research-rows">{% assign row = 0 %}{% for tech in techs %}{% if tech.row != row %}{% unless forloop.first %}</ol></li>{% endunless %}<li class="research-row"><ol class="research-row-techs">{% assign row = tech.row %}{% endif %}
-        <li class="research-tech" id="research-{{ tech.key }}" data-tech="{{ tech.key }}" :data-state="state('{{ tech.key }}')">
-          <p class="research-tech-name"><b lang="en">{{ tech.name | escape }}</b> <small lang="en">{{ tech.stat | escape }}</small></p>
-          <label class="research-lv"><span class="visually-hidden" data-i18n="research.level">Level</span><select data-field="level" data-tech="{{ tech.key }}" :value="pick('{{ tech.key }}')" @change="edit($event.target)" disabled :disabled="!writable"><option value="">?</option>{% for n in (0..tech.max) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select><span class="research-of">/ {{ tech.max }}</span></label>
-          <p class="research-now" x-text="now('{{ tech.key }}')"></p>
-          <p class="research-next" x-text="next('{{ tech.key }}')"></p>
-          <ul class="research-cost research-cost-small"><template x-for="cost in nextCosts('{{ tech.key }}')" :key="cost.r"><li :title="cost.title"><img :src="cost.art" alt="" width="16" height="16" loading="lazy"><b x-text="cost.amount"></b></li></template></ul>
-        </li>{% if forloop.last %}</ol></li>{% endif %}{% endfor %}
-      </ol>
-    </details>
-    {% endfor %}
-  </section>
-  {% endfor %}
-
-  <section class="section" id="bonuses" aria-labelledby="bonuses-title">
-    <h2 id="bonuses-title" data-i18n="research.bonuses">What your research gives</h2>
-    <table class="research-bonuses">
-      <thead><tr><th scope="col" data-i18n="research.stat">Stat</th><th scope="col" data-i18n="research.now">Now</th><th scope="col" data-i18n="research.atTop">All researched</th></tr></thead>
-      <tbody><template x-for="row in bonuses" :key="row.stat"><tr><th scope="row" lang="en" x-text="row.stat"></th><td x-text="row.now"></td><td x-text="row.top"></td></tr></template></tbody>
-    </table>
-    <p class="note" x-text="bonusesEmpty"></p>
-  </section>
+  <dialog class="rs-sheet" id="rs-sheet" aria-labelledby="rs-sheet-title" x-effect="picking ? $el.open || $el.showModal() : $el.open && $el.close()" @close="picking = null" @click.self="picking = null">
+    <template x-if="sheet">
+      <div class="rs-sheet-body">
+        <div class="rs-sheet-head"><img :src="sheet.icon" alt="" width="96" height="96"><div><h2 id="rs-sheet-title" lang="en" x-text="sheet.name"></h2><p lang="en" x-text="sheet.stat"></p></div><button type="button" class="rs-close" @click="picking = null" aria-label="Close" data-i18n-key="research.close" data-i18n-attr="aria-label">×</button></div>
+        <p class="rs-sheet-now" x-text="sheet.now"></p>
+        <p class="sheet-label" data-i18n="research.yourLevel">Your level</p>
+        <div class="rs-grid"><template x-for="option in sheet.grid" :key="option.value"><button type="button" :data-level="option.value" :aria-pressed="option.pressed" x-text="option.text" @click="choose(option.value)"></button></template></div>
+        <p class="rs-filled" x-text="filledNote"></p>
+        <template x-if="sheet.many"><label class="rs-many"><span class="sheet-label" data-i18n="research.level">Level</span><input type="number" min="0" :max="sheet.max" step="1" inputmode="numeric" :value="sheet.level" @change="choose($event.target.value)"></label></template>
+        <div class="rs-next" :hidden="!sheet.next">
+          <p class="sheet-label" x-text="sheet.nextTitle"></p>
+          <p class="rs-next-line" :data-blocked="sheet.blocked ? '' : null" x-text="sheet.nextLine"></p>
+          <ul class="rs-chips"><template x-for="cost in sheet.costs" :key="cost.r"><li :title="cost.title"><img :src="cost.art" alt="" width="24" height="24"><b x-text="cost.amount"></b></li></template></ul>
+        </div>
+        <button type="button" class="rs-unsure" @click="choose('')" data-i18n="research.unsure">Not sure</button>
+      </div>
+    </template>
+  </dialog>
 
   {% capture own %}<details id="maths">
       <summary data-i18n="notes.maths">The maths</summary>
       <p data-i18n="research.how">A level's stat and power are the research's totals at that level, as the game shows them. Time is the base time divided by one plus your research speed, the way the game's timer reads. A tree's remaining cost adds every level above yours; a research you have not entered counts from level 0.</p>
     </details>{% endcapture %}
   {% include page-notes.html part="how" own=own points=false %}
-  {% include page-notes.html part="sources" sources=data.sources checked="2026-11-29" note="research.sourceNote" note_en="Every research, level, cost, time and requirement is read from the Kingshot client's own tables (version 1.14.27) and checked against the game's research screens." %}
+  {% include page-notes.html part="sources" sources=data.sources checked="2026-11-29" note="research.sourceNote" note_en="Every research, level, cost, time and requirement is read from the Kingshot client's own tables (version 1.14.27) and checked against the game's research screens." art="research.artNote" art_en="Research icons are Kingshot game art, published by Century Games." %}
 </main>

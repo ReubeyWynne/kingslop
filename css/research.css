@@ -1,58 +1,104 @@
-/* Research: your speed and buildings, what each building's research still costs, then every tree
-   as a fold with its ladder of rows. A row holds one to three researches side by side, as the
-   game lays them out; each is an ink-well level, what it gives now and what the next level takes. */
-html[data-page="research"] .hero h1 { font-size: clamp(2rem, 7vw, 3.6rem); }
-
-.research-mine { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .6rem 1rem; align-items: end; margin: var(--space-s) 0; padding: 0; border: 0; }
-.research-mine label { display: grid; gap: .2rem; min-width: 0; }
-.research-mine label > span, .research-building span { font-size: .75rem; color: var(--ink-muted); }
-.research-mine input { min-height: 44px; padding: .2rem .4rem; border: 0; border-bottom: 1px dashed var(--amber-dim); background: none; color: var(--ink); font: 1rem/1.2 var(--display-2); font-variant-numeric: tabular-nums; }
-.research-mine input:focus-visible { outline: none; border-bottom-style: solid; border-bottom-color: var(--amber); background: var(--signal-tint); }
-.research-building { display: grid; gap: .2rem; margin: 0; }
-.research-building b { font: 1rem/1.2 var(--display-2); color: var(--ink); min-height: 44px; display: flex; align-items: center; }
-
-.research-part { padding-block: .5rem; border-top: 1px solid var(--signal-line); }
-.research-part h3 { margin: .2rem 0; }
-.research-part-line, .research-unread, .research-speedups { margin: .2rem 0; font-size: var(--step--1); color: var(--ink-dim); }
-.research-unread:empty, .research-speedups:empty { display: none; }
-
-/* Cost tiles: the short figure, the resource, and what you hold (amber when short). */
-.research-cost { list-style: none; padding: 0; margin: .3rem 0; display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; }
-.research-cost:empty { display: none; }
-.research-cost li { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; font-variant-numeric: tabular-nums; }
-.research-cost img { flex: none; }
-.research-res { color: var(--ink-dim); font-size: var(--step--1); }
-.research-have { color: var(--ink-muted); font-size: .8em; }
-.research-cost li[data-short="true"] .research-have { color: var(--amber); }
-.research-cost-small { gap: .2rem .8rem; font-size: var(--step--1); }
-
-/* Trees: one fold each, one open at a time. */
-.research-tree { border-top: 1px solid var(--signal-line); padding-block: .4rem; }
-.research-tree > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .8rem; min-height: 44px; cursor: pointer; }
-.research-tree > summary b { font: 1.15rem/1.2 var(--display-2); color: var(--amber); }
-.research-tree-line { font-size: var(--step--1); color: var(--ink-dim); }
-.research-rows, .research-row-techs { list-style: none; margin: 0; padding: 0; }
-.research-rows { display: grid; gap: .5rem; margin-top: .4rem; }
-.research-row-techs { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .5rem; }
-.research-tech { min-width: 0; padding: .5rem .6rem; border: 1px solid var(--signal-line); background: var(--void-2); }
-.research-tech[data-state="done"] { border-color: var(--amber-dim); }
-.research-tech[data-state="blocked"] { opacity: .75; }
-.research-tech-name { margin: 0; display: grid; gap: .1rem; }
-.research-tech-name b { overflow-wrap: anywhere; }
-.research-tech-name small { color: var(--ink-muted); font-size: .75rem; overflow-wrap: anywhere; }
-.research-lv { display: inline-flex; align-items: center; gap: .3rem; margin: .3rem 0 .1rem; }
-.research-lv select { min-height: 44px; min-width: 3.6rem; padding: .2rem .3rem; border: 0; border-bottom: 1px dashed var(--amber-dim); background: none; color: var(--ink); font: 1rem/1.2 var(--display-2); font-variant-numeric: tabular-nums; }
-.research-lv select:focus-visible { outline: none; border-bottom-style: solid; border-bottom-color: var(--amber); background: var(--signal-tint); }
-.research-of { color: var(--ink-muted); font-size: var(--step--1); }
-.research-now { margin: 0; color: var(--amber); font-variant-numeric: tabular-nums; }
-.research-next { margin: .1rem 0 0; font-size: var(--step--1); color: var(--ink-dim); overflow-wrap: anywhere; }
-.research-tech[data-state="blocked"] .research-next { color: var(--amber-dim); }
-.research-now:empty, .research-next:empty { display: none; }
-
-.research-bonuses { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.research-bonuses th, .research-bonuses td { padding: .35rem .5rem; border-bottom: 1px solid var(--signal-line); text-align: start; }
-.research-bonuses td { text-align: end; }
-.research-bonuses thead th { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); }
-.research-bonuses thead th + th { text-align: end; }
-.research-bonuses tbody:empty { display: none; }
+/* Research: the planner frame (css/sheet.css) with the tree picker and the tree's families on the
+   left, what the tree or building still takes on the right, and one level sheet for the tier you
+   tap. A family is one row: the game's icon, its name and stat, and a strip of tier cells. */
 html[data-page="research"] .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* The tree picker: each building's trees as one boxed row of tabs, with the levels done beneath. */
+.rs-trees { display: grid; gap: .25rem; margin: 0 0 .6rem; }
+.rs-building { margin: .35rem 0 0; }
+.rs-tree-row { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; border: 1px solid var(--signal-line); }
+.rs-tree-row button { display: grid; justify-items: center; gap: .05rem; min-width: 0; min-height: 2.9rem; padding: .3rem .2rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-muted); font: 700 .9rem/1.1 var(--body); cursor: pointer; }
+.rs-tree-row button + button { border-inline-start: 1px solid var(--signal-line); }
+.rs-tree-row button:hover, .rs-tree-row button:focus-visible { color: var(--ink); outline: none; background: var(--signal-tint); }
+.rs-tree-row [aria-selected="true"] { color: var(--amber); background: var(--signal-tint); border-bottom-color: var(--amber); }
+.rs-tree-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-tree-count { font: 400 .72rem/1 var(--body); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.rs-tree-row [aria-selected="true"] .rs-tree-count { color: var(--amber-dim); }
+
+/* A family: icon, name with what it gives now, its stat, then its tiers. */
+.rs-families { list-style: none; margin: 0; padding: 0; }
+.rs-family { display: grid; grid-template-columns: var(--icon-tile) minmax(0, 1fr); gap: .3rem .7rem; align-items: start; padding: .55rem 0; border-bottom: 1px solid var(--signal-line); }
+.rs-icon { width: var(--icon-tile); height: var(--icon-tile); object-fit: contain; margin-top: .1rem; }
+.rs-family-body { min-width: 0; }
+.rs-family-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 .6rem; margin: 0; }
+.rs-family-head b { font: 600 1rem/1.25 var(--display-2); color: var(--ink); overflow-wrap: anywhere; }
+.rs-family-now { color: var(--amber); font-variant-numeric: tabular-nums; font-size: .95rem; }
+.rs-family-stat { margin: 0 0 .3rem; font-size: .8rem; color: var(--ink-muted); overflow-wrap: anywhere; }
+
+/* Tier cells: the tier's numeral over your level; done in the signal, unread dashed, waiting dimmed. */
+.rs-tiers { list-style: none; margin: 0; padding: 0; display: flex; gap: .25rem; }
+.rs-tiers li { flex: 1 1 0; min-width: 0; max-width: 3.6rem; }
+.rs-tier { display: grid; justify-items: center; align-content: center; gap: .1rem; width: 100%; min-height: 44px; padding: .2rem .1rem; border: 1px solid var(--signal-line); border-radius: 2px; background: var(--void-2); color: var(--ink); cursor: pointer; font: inherit; }
+.rs-tier:hover, .rs-tier:focus-visible { border-color: var(--amber); outline: none; background: var(--signal-tint); }
+.rs-tier:disabled { cursor: default; }
+.rs-tier-n { font: 700 .68rem/1 var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); }
+.rs-tier-lv { font: 600 .9rem/1.1 var(--display-2); font-variant-numeric: tabular-nums; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+.rs-tier[data-state="unread"] { border-style: dashed; border-color: rgba(157, 149, 127, .35); background: transparent; }
+.rs-tier[data-state="unread"] .rs-tier-lv { color: var(--ink-muted); font-weight: 400; }
+.rs-tier[data-state="none"] .rs-tier-lv { color: var(--ink-dim); }
+.rs-tier[data-state="open"] { border-color: var(--amber-dim); }
+.rs-tier[data-state="done"] { border-color: var(--amber); background: var(--signal-tint); }
+.rs-tier[data-state="done"] .rs-tier-lv, .rs-tier[data-state="done"] .rs-tier-n { color: var(--amber); }
+.rs-tier[data-state="blocked"] { opacity: .6; }
+
+/* The answer. */
+.rs-speed { display: grid; gap: .15rem; max-width: 14rem; margin: 0 0 .7rem; }
+.rs-speed input { min-height: 44px; padding: .2rem 0; border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; background: transparent; color: var(--ink); font: 1.1rem/1.2 var(--display-2); font-variant-numeric: tabular-nums; }
+.rs-speed input:focus-visible { outline: none; border-bottom-color: var(--amber); }
+.rs-progress-line { margin: .6rem 0 .25rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.rs-progress { height: 4px; background: var(--void-2); border: 1px solid var(--signal-line); margin-bottom: .6rem; }
+.rs-progress span { display: block; height: 100%; background: var(--amber); }
+.rs-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; margin: 0 0 .4rem; }
+.rs-time b { font: 600 1.25rem/1.2 var(--display-2); color: var(--ink); font-variant-numeric: tabular-nums; }
+.rs-bill { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr)); row-gap: .6rem; }
+.rs-filled { margin: -.2rem 0 .6rem; font-size: .85rem; font-style: italic; color: var(--ink-dim); }
+.rs-filled:empty { display: none; }
+/* The answer's scope: the same boxed row as the tree picker. */
+.rs-scope button { min-width: 0; overflow-wrap: anywhere; hyphens: auto; padding-inline: .25rem; min-height: 2.6rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-muted); font: 700 .9rem/1.1 var(--body); cursor: pointer; }
+.rs-scope button:hover, .rs-scope button:focus-visible { color: var(--ink); outline: none; background: var(--signal-tint); }
+.rs-bill:empty { display: none; }
+.rs-unread:empty, .rs-speedups:empty { display: none; }
+.rs-buildings { display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .9rem; color: var(--ink-dim); }
+.rs-buildings b { color: var(--ink); font-family: var(--display-2); }
+.rs-buildings a { color: var(--amber); }
+.rs-speedups { font-size: .9rem; color: var(--ink-dim); }
+.rs-bonuses { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.rs-bonuses th, .rs-bonuses td { padding: .3rem .4rem; border-bottom: 1px solid var(--signal-line); text-align: start; }
+.rs-bonuses td { text-align: end; white-space: nowrap; }
+.rs-bonuses thead th { font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); }
+.rs-bonuses thead th + th { text-align: end; }
+
+/* The level sheet: a floating slip with a hairline and a lift (the Thin-Line + Lift Rule). */
+.rs-sheet { position: fixed; inset: 0; margin: auto; width: min(26rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain; padding: 1rem; border: 1px solid var(--signal-line); border-radius: 2px; color: var(--ink); background: var(--void-2); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); }
+.rs-sheet::backdrop { background: rgba(8, 6, 10, .8); }
+.rs-sheet-head { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: .7rem; align-items: center; margin-bottom: .5rem; }
+.rs-sheet-head img { width: 3.4rem; height: 3.4rem; }
+.rs-sheet-head h2 { margin: 0; font-size: 1.15rem; line-height: 1.2; }
+.rs-sheet-head h2::before { display: none; }
+.rs-sheet-head p { margin: 0; font-size: .85rem; color: var(--ink-muted); }
+.rs-close { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--ink-muted); font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.rs-close:hover, .rs-close:focus-visible { color: var(--amber); outline: none; }
+.rs-sheet-now { margin: 0 0 .7rem; color: var(--amber); font-variant-numeric: tabular-nums; }
+.rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.9rem, 1fr)); gap: .3rem; margin: .25rem 0 .6rem; }
+.rs-grid button, .rs-unsure { min-height: 44px; border: 1px solid var(--signal-line); border-radius: 2px; background: var(--void); color: var(--ink); font: .95rem/1.1 var(--display-2); font-variant-numeric: tabular-nums; cursor: pointer; }
+.rs-grid button:hover, .rs-grid button:focus-visible, .rs-unsure:hover, .rs-unsure:focus-visible { border-color: var(--amber); outline: none; }
+.rs-grid button[aria-pressed="true"] { border-color: var(--amber); background: var(--amber); color: var(--void); }
+.rs-many { display: grid; gap: .15rem; max-width: 10rem; margin: 0 0 .6rem; }
+.rs-many input { min-height: 44px; border: 0; border-bottom: 1px solid var(--ink-muted); background: transparent; color: var(--ink); font: 1.05rem var(--display-2); }
+.rs-many input:focus-visible { outline: none; border-bottom-color: var(--amber); }
+.rs-next { padding: .6rem 0; border-top: 1px solid var(--signal-line); }
+.rs-next .sheet-label { margin: 0 0 .2rem; }
+.rs-next-line { margin: 0 0 .4rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.rs-next-line[data-blocked] { color: var(--amber); }
+.rs-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
+.rs-chips li { display: inline-flex; align-items: center; gap: .3rem; font-variant-numeric: tabular-nums; }
+.rs-chips img { width: var(--icon-inline); height: var(--icon-inline); }
+.rs-unsure { width: 100%; margin-top: .4rem; font-family: var(--body); font-weight: 700; color: var(--ink-dim); }
+
+@media (min-width: 781px) {
+  .rs-console .sheet-workspace { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .rs-console .sheet-answer { position: sticky; top: 4.5rem; }
+}
+@media (min-width: 1100px) {
+  .rs-families { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
+}

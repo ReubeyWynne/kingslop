@@ -966,6 +966,22 @@ html[data-page="buildings"], html[data-page="home"]:has(.event-card[data-hover-p
   --signal-halo: rgba(216, 176, 140, .28);
 }
 
+/* ─── Research — the alchemist's orchid ─────────────── */
+html[data-page="research"] {
+  --void: #120E16;        /* study night — ink-violet black     */
+  --void-2: #1C1622;      /* one step up (fields)              */
+  --amber: #D98FE0;       /* alchemist's orchid — the research signal */
+  --amber-dim: #A866B0;   /* faded tincture — secondary        */
+  --ember: rgba(217, 143, 224, 0.15); /* lamp-lit motes          */
+  --ember-2: rgba(168, 102, 176, 0.10);
+  --ember-3: rgba(241, 227, 194, 0.07);
+  --chrome: rgba(18, 14, 22, .94);
+  --signal-line: rgba(217, 143, 224, .35);
+  --signal-tint: rgba(217, 143, 224, .07);
+  --signal-glow: rgba(217, 143, 224, .22);
+  --signal-halo: rgba(217, 143, 224, .28);
+}
+
 /* ─── Pets — the coral Beast Cage ─────────────────────── */
 html[data-page="pets"], html[data-page="home"]:has(.event-card[data-hover-page="pets"]:is(:hover, :focus-within)), .deck-card[data-page="pets"] {
   --void: #140F10;        /* den night — warm earth-black       */

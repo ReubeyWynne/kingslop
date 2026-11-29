@@ -65,6 +65,17 @@ assert.equal(archer.find(s => s.stat === 'Archer Attack').value, 31.75);
 assert.equal(archer.find(s => s.stat === 'Infantry Attack').value, 31.75);
 assert(R.stats({}).every(s => s.value === 0 && s.top > 0));
 assert.equal(R.rows('advanced').map(r => r.techs.length).reduce((a, b) => a + b, 0), 92);
+// Families: every tier of one line together, 87 in all, each with the game's icon.
+assert.equal(data.families.length, 87);
+assert.deepEqual(data.families.flatMap(f => f.keys).sort(), [...keys].sort());
+for (const f of data.families) { assert(fs.existsSync(path.join(__dirname, '../img/research', f.icon + '.webp')), f.icon); assert(f.keys.every(k => R.find(k).family === f.family && R.find(k).tree === f.tree)); }
+assert.deepEqual(R.families('growth')[0].tiers.map(t => t.name), ['Tooling Up I', 'Tooling Up II', 'Tooling Up III', 'Tooling Up IV', 'Tooling Up V', 'Tooling Up VI', 'Tooling Up VII']);
+// A level implies its prerequisites: what the game requires before it could start, raised over what is saved.
+const implied = R.implied('a3092', 1, {});
+assert(Object.keys(implied).length > 0);
+for (const [key, lv] of pt.levels[0].after) assert(implied[key] >= lv, key);
+assert.deepEqual(R.implied('a3092', 1, Object.fromEntries(Object.entries(implied).map(([k, v]) => [k, v + 0]))), {});
+assert.deepEqual(R.implied('a1001', 1, {}), {}, 'the first research needs nothing');
 
 // The save: research levels by key and the research speed, both optional.
 const store = Ledger.create(storage());
@@ -95,7 +106,7 @@ const used = new Set([...[...html.matchAll(/data-i18n(?:-html|-key)?="(research\
 data.trees.forEach(t => used.add('research.tree.' + t.id));
 for (const file of fs.readdirSync(path.join(__dirname, '../i18n')).filter(f => f.endsWith('.js'))) {
   const text = read('i18n/' + file);
-  for (const key of used) if (!/research\.tree\.\{/.test(key)) assert(text.includes('"' + key + '"'), file + ' lacks ' + key);
+  for (const key of used) if (!key.endsWith('.')) assert(text.includes('"' + key + '"'), file + ' lacks ' + key);
 }
 for (const file of ['bread', 'wood', 'stone', 'iron', 'gold', 'truegold-dust', 'tempered-truegold']) assert(fs.existsSync(path.join(__dirname, '../img/items', file + '.webp')), file);
 
