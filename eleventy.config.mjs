@@ -23,6 +23,7 @@ export default function (eleventyConfig) {
   const templates = new Set(files.filter(f => hasFrontMatter(path.join(root, f))));
   for (const f of files) if (!templates.has(f)) eleventyConfig.addPassthroughCopy(f);
   eleventyConfig.setUseGitIgnore(false);
+  eleventyConfig.addWatchTarget('packages/kingshot');
   for (const f of allFiles(root)) {
     if (!/\.(html|liquid)$/.test(f) || templates.has(f)) continue;
     if (f.startsWith('_includes/') || f.startsWith('_layouts/')) continue;
@@ -42,7 +43,7 @@ export default function (eleventyConfig) {
     const time = new Date();
     const built = await buildScripts({ root, data, bundle, stamp: String(Math.floor(time.getTime() / 1000)) });
     written = built.files;
-    return { url: SITE_URL, time, data, scripts: built.scripts, lateScripts: built.late };
+    return { url: SITE_URL, time, data, scripts: built.scripts, lateScripts: built.late, workers: built.workers };
   });
 
   eleventyConfig.on('eleventy.after', ({ directories }) => {

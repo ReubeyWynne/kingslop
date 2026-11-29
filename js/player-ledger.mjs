@@ -66,6 +66,7 @@ function object(value) { return value && typeof value === 'object' && !Array.isA
 // Resources run to hundreds of billions and beyond; specific fields cap themselves lower.
 function count(value) { return Number.isSafeInteger(value) && value >= 0 && value <= 1e15; }
 function timestamp(value) { return typeof value === 'string' && Number.isFinite(Date.parse(value)); }
+function isoTimestamp(value) { return timestamp(value) && new Date(value).toISOString() === value; }
 function id(value) { return typeof value === 'string' && /^[a-z][a-z0-9-]{0,79}$/.test(value); }
 function percent(value) { return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100000; }
 function troopId(type, tier, tg) { return 'troop-' + type + '-t' + tier + '-tg' + tg; }
@@ -111,8 +112,13 @@ function troopKey(key) {
   var m = /^troop-(inf|cav|arc)-t([1-9]|1[01])-tg([0-5])$/.exec(key);
   return m ? { type: m[1], tier: +m[2], tg: +m[3] } : null;
 }
+var PROVENANCE_SOURCES = ['manual', 'legacy', 'screenshot', 'plan', 'reset', 'file', 'capture'];
+var CAPTURE_IMPORT_ID = /^capture-[a-f0-9]{40}-[0-9a-z]+$/;
 function provenance(value) {
-  return object(value) && ['manual', 'legacy', 'screenshot', 'plan', 'reset', 'file'].includes(value.source) && timestamp(value.at) && (value.importId === undefined || id(value.importId));
+  if (!(object(value) && PROVENANCE_SOURCES.includes(value.source) && timestamp(value.at) && (value.importId === undefined || id(value.importId)))) return false;
+  return value.source !== 'capture' || isoTimestamp(value.at) && typeof value.importId === 'string' && CAPTURE_IMPORT_ID.test(value.importId) &&
+    Object.keys(value).every(function (key) { return ['source', 'at', 'importId', 'observedAt'].includes(key); }) &&
+    (value.observedAt === undefined || isoTimestamp(value.observedAt));
 }
 function piece(value) {
   return object(value) && (value.quality === null || ['epic', 'mythic', 'red'].includes(value.quality)) && (value.level === null || count(value.level) && value.level <= (value.quality === 'epic' ? 80 : value.quality === 'mythic' ? 100 : 200)) && (value.mastery === null || count(value.mastery) && value.mastery <= 20) && (value.quality !== 'epic' || value.mastery === null || value.mastery === 0) && (value.quality !== 'red' || (value.level === null || value.level >= 100) && (value.mastery === null || value.mastery >= (value.level === null || value.level < 120 ? 10 : 10 + Math.floor((value.level - 100) / 20))));
@@ -140,15 +146,96 @@ function seasonalRecord(value) {
 function empty() {
   return { format: 'kingshot-player', schemaVersion: 1, revision: 0, updatedAt: new Date().toISOString(), inventory: {}, heroGear: { pieces: {}, provenance: {}, parts: null }, governorGear: { status: 'unsupported', pieces: {} }, governorCharms: { status: 'unsupported', slots: {} }, combat: { stats: {}, provenance: {} }, imports: [], preferences: { heroGear: {} }, migration: null };
 }
-// A confirmed screenshot records the before/after values of the facts that it supplied.
-var IMPORT_SOURCES = ['hero-gear', 'backpack', 'pets', 'governor', 'bonus-overview'];
-var IMPORT_DELTAS = ['inventoryDelta', 'itemDelta', 'petDelta', 'governorGearDelta', 'governorCharmsDelta', 'overviewDelta'];
+// An import records the before/after values of the facts that it supplied.
+var IMPORT_SOURCES = ['hero-gear', 'backpack', 'pets', 'governor', 'bonus-overview', 'capture'];
+var IMPORT_DELTAS = ['inventoryDelta', 'itemDelta', 'petDelta', 'governorGearDelta', 'governorCharmsDelta', 'overviewDelta', 'heroesDelta', 'mastersDelta', 'researchDelta'];
+var GEAR_FIELDS = ['quality', 'level', 'mastery'];
+function governorLevel(spec, value) { return count(value) && value <= spec.max; }
+function researchLevel(value) { return count(value) && value <= RESEARCH.level; }
+var CAPTURE_SPECS = {
+  inventory: { delta: 'inventoryDelta', key: id, value: count },
+  heroGear: {
+    delta: 'itemDelta', key: function (key) { return PIECES.includes(key); }, value: piece,
+    fields: GEAR_FIELDS, blank: { quality: null, level: null, mastery: null }
+  },
+  governorGear: {
+    delta: 'governorGearDelta', key: function (key) { return GOVERNOR.gear.ids.includes(key); },
+    value: function (value) { return governorLevel(GOVERNOR.gear, value); }
+  },
+  governorCharms: {
+    delta: 'governorCharmsDelta', key: function (key) { return GOVERNOR.charms.ids.includes(key); },
+    value: function (value) { return governorLevel(GOVERNOR.charms, value); }
+  },
+  heroes: {
+    delta: 'heroesDelta', key: heroKey, value: hero, fields: HERO.fields,
+    blank: { level: null, stars: null, widget: null, skills: null }, slots: HERO.skills
+  },
+  masters: {
+    delta: 'mastersDelta', key: heroKey, value: masterRecord, fields: MASTER.fields,
+    blank: { affinity: null, ready: false, skills: Array(MASTER.skills).fill(null) }, slots: MASTER.skills
+  },
+  research: { delta: 'researchDelta', key: researchKey, value: researchLevel }
+};
+var CAPTURE_BY_DELTA = Object.fromEntries(Object.values(CAPTURE_SPECS).map(function (spec) { return [spec.delta, spec]; }));
+var IMPORT_HEADER = ['id', 'sourceType', 'at', 'contentHash', 'confirmation'];
+function captureTarget(kind, key) {
+  var spec = typeof kind === 'string' && Object.hasOwn(CAPTURE_SPECS, kind) && CAPTURE_SPECS[kind];
+  return spec && spec.key(key) ? spec.delta : null;
+}
+function captureValue(spec, value) {
+  if (!spec.value(value)) return false;
+  if (!spec.fields) return true;
+  if (!Object.keys(value).every(function (key) { return spec.fields.includes(key); }) ||
+      spec === CAPTURE_SPECS.heroGear && !GEAR_FIELDS.every(function (key) { return Object.hasOwn(value, key); })) return false;
+  if (!Array.isArray(value.skills)) return true;
+  var slots = Object.keys(value.skills);
+  return slots.length === value.skills.length && slots.every(function (key, i) { return key === String(i); });
+}
+function captureChanged(spec, before, after) {
+  if (!spec.fields) return before !== after;
+  var changed = false;
+  for (var field of spec.fields) {
+    var last = before && before[field], value = after[field];
+    if (field === 'skills') {
+      for (var i = 0; i < spec.slots; i++) {
+        var oldLevel = last && last[i], level = value && value[i];
+        if (oldLevel != null && level == null) return false;
+        if (level != null && level !== oldLevel) changed = true;
+      }
+    } else {
+      if (last != null && value == null) return false;
+      if (value != null && value !== last) changed = true;
+    }
+  }
+  return changed;
+}
+function captureEqual(spec, left, right) {
+  return left === right || left !== null && right !== null && spec.fields &&
+    spec.fields.every(function (field) { return same(left[field], right[field]); });
+}
+function captureDelta(spec, delta) {
+  return object(delta) && Object.keys(delta).every(function (key) { return ['before', 'after', 'observedAt'].includes(key); }) &&
+    (delta.before === null || captureValue(spec, delta.before)) && captureValue(spec, delta.after) &&
+    (delta.observedAt === undefined || isoTimestamp(delta.observedAt)) && captureChanged(spec, delta.before, delta.after);
+}
+function captureRecord(record) {
+  return typeof record.contentHash === 'string' && CAPTURE_IMPORT_ID.test(record.id) && record.id.startsWith('capture-' + record.contentHash.slice(0, 40) + '-') &&
+    isoTimestamp(record.at) && Object.keys(record).length > IMPORT_HEADER.length &&
+    Object.keys(record).every(function (kind) {
+      if (IMPORT_HEADER.includes(kind)) return true;
+      if (!Object.hasOwn(CAPTURE_BY_DELTA, kind) || !object(record[kind])) return false;
+      var spec = CAPTURE_BY_DELTA[kind], keys = Object.keys(record[kind]);
+      return keys.length && keys.every(function (key) { return spec.key(key) && captureDelta(spec, record[kind][key]); });
+    });
+}
 function overviewRow(row) {
   return object(row) && Object.keys(row).length === STATS.length && STATS.every(function (key) { return percent(row[key]); });
 }
 function importError(code, message) { return Object.assign(new Error(message), { code: code }); }
 function importRecord(record) {
   if (!(object(record) && id(record.id) && IMPORT_SOURCES.includes(record.sourceType) && timestamp(record.at) && /^[a-f0-9]{64}$/.test(record.contentHash) && record.confirmation === 'confirmed')) return false;
+  if (record.sourceType === 'capture') return captureRecord(record);
+  if (['heroesDelta', 'mastersDelta', 'researchDelta'].some(function (kind) { return Object.hasOwn(record, kind); })) return false;
   var gear = record.itemDelta === undefined ? {} : record.itemDelta, stock = record.inventoryDelta === undefined ? {} : record.inventoryDelta, pets = record.petDelta === undefined ? {} : record.petDelta;
   if (!object(gear) || !object(stock) || !object(pets) || (record.sourceType === 'hero-gear' && !object(record.itemDelta))) return false;
   var petLevel = function (level) { return count(level) && level >= 1 && level <= PET.level; };
@@ -157,7 +244,7 @@ function importRecord(record) {
       !Object.keys(stock).every(function (key) { var delta = stock[key]; return id(key) && object(delta) && (delta.before === null || count(delta.before)) && count(delta.after); })) return false;
   return ['gear', 'charms'].every(function (kind) {
     var delta = record[kind === 'gear' ? 'governorGearDelta' : 'governorCharmsDelta'], spec = GOVERNOR[kind];
-    var level = function (n) { return count(n) && n <= spec.max; };
+    var level = function (n) { return governorLevel(spec, n); };
     return delta === undefined || record.sourceType === 'governor' && object(delta) && Object.keys(delta).every(function (key) {
       var change = delta[key];
       return spec.ids.includes(key) && object(change) && (change.before === null || level(change.before)) && level(change.after);
@@ -177,7 +264,7 @@ function validHistory(value) {
 }
 function historyEntry(entry) {
   return object(entry) && same(Object.keys(entry).sort(), ['after', 'at', 'before', 'id', 'source']) && timestamp(entry.at) && id(entry.id) && (entry.before === null || count(entry.before)) && count(entry.after) &&
-    (entry.source === null || ['manual', 'legacy', 'screenshot', 'plan', 'reset', 'file'].includes(entry.source));
+    (entry.source === null || PROVENANCE_SOURCES.includes(entry.source));
 }
 function validate(value) {
   value = upgradeMasters(value);
@@ -237,7 +324,7 @@ function validate(value) {
     var research = value.research;
     valid(object(research) && Object.keys(research).every(function (key) { return key === 'levels' || key === 'provenance' || key === 'speed'; }) &&
       object(research.levels) && object(research.provenance) && same(Object.keys(research.levels).sort(), Object.keys(research.provenance).sort()));
-    Object.keys(research.levels).forEach(function (key) { valid(researchKey(key) && count(research.levels[key]) && research.levels[key] <= RESEARCH.level && provenance(research.provenance[key])); });
+    Object.keys(research.levels).forEach(function (key) { valid(researchKey(key) && researchLevel(research.levels[key]) && provenance(research.provenance[key])); });
     if (research.speed !== undefined) valid(percent(research.speed));
   }
   if (value.training !== undefined) {
@@ -285,6 +372,91 @@ function validate(value) {
   });
   valid(value.migration === null || object(value.migration) && value.migration.from === LEGACY && timestamp(value.migration.at));
   return copy(value);
+}
+// Inventory keeps the value and provenance together. Optional sections only materialise on a write.
+function importMaps(next, kind, init) {
+  if (kind === 'inventoryDelta') return { values: next.inventory };
+  if (kind === 'itemDelta') return { values: next.heroGear.pieces, facts: next.heroGear.provenance };
+  var section, field;
+  if (kind === 'petDelta' || kind === 'heroesDelta' || kind === 'mastersDelta' || kind === 'researchDelta') {
+    var name = kind === 'petDelta' ? 'pets' : kind.slice(0, -5);
+    field = name === 'research' ? 'levels' : 'roster';
+    if (!next[name] && init) next[name] = { [field]: {}, provenance: {} };
+    section = next[name];
+    return section && { values: section[field], facts: section.provenance };
+  }
+  if (kind === 'overviewDelta') {
+    if (!next.combat && init) next.combat = { stats: {}, provenance: {} };
+    if (next.combat && !next.combat.overview && init) { next.combat.overview = {}; next.combat.overviewProvenance = {}; }
+    return next.combat && next.combat.overview && { values: next.combat.overview, facts: next.combat.overviewProvenance };
+  }
+  var spec = GOVERNOR[kind === 'governorGearDelta' ? 'gear' : 'charms'];
+  section = next[spec.section];
+  if (section.status !== 'tracked' && init) { section.status = 'tracked'; section.provenance = {}; }
+  return section.status === 'tracked' ? { values: section[spec.field], facts: section.provenance } : null;
+}
+function importField(maps, key) {
+  return [Object.hasOwn(maps.values, key) ? maps.values[key] : null, maps.facts && Object.hasOwn(maps.facts, key) ? maps.facts[key] : null];
+}
+function captureStoredValue(kind, value) {
+  if (value === null) return null;
+  if (kind === 'inventoryDelta') return value.status === 'confirmed' ? value.amount : null;
+  if (kind === 'governorGearDelta' || kind === 'governorCharmsDelta') return value.level;
+  var fields = CAPTURE_BY_DELTA[kind].fields;
+  if (!fields) return value;
+  var result = {};
+  fields.forEach(function (field) { if (Object.hasOwn(value, field)) result[field] = value[field]; });
+  return result;
+}
+function captureUndoField(kind, field) {
+  var value = field[0], facts = field[1];
+  if (kind === 'inventoryDelta' && value !== null) facts = value.provenance;
+  if (facts) {
+    var safe = { source: facts.source, at: facts.at };
+    if (facts.importId !== undefined) safe.importId = facts.importId;
+    if (facts.source === 'capture' && facts.observedAt !== undefined) safe.observedAt = facts.observedAt;
+    facts = safe;
+  }
+  if (value === null) return [null, null];
+  if (kind === 'inventoryDelta') return [{ amount: value.amount, status: value.status, provenance: facts }, null];
+  if (kind === 'governorGearDelta' || kind === 'governorCharmsDelta') return [{ level: value.level }, facts];
+  return [captureStoredValue(kind, value), facts];
+}
+function mergeCapture(spec, before, patch) {
+  if (!spec.fields) return patch;
+  if (!object(patch) || !Object.keys(patch).length) return null;
+  var result = Object.assign({}, spec.blank, before);
+  for (var field of Object.keys(patch)) {
+    var value = patch[field];
+    if (!spec.fields.includes(field) || value == null) return null;
+    if (field === 'skills') {
+      if (!object(value) && !Array.isArray(value)) return null;
+      var slots = Object.keys(value);
+      if (!slots.length || !slots.every(function (slot) {
+        var index = +slot;
+        return Number.isInteger(index) && index >= 0 && index < spec.slots && String(index) === slot && value[slot] != null;
+      })) return null;
+      var skills = result.skills ? result.skills.slice() : [];
+      for (var slot of slots) {
+        while (skills.length < +slot) skills.push(null);
+        skills[+slot] = value[slot];
+      }
+      result.skills = skills;
+    } else result[field] = value;
+  }
+  // `ready` is mandatory in the ledger. Without an observation, a new master needs a
+  // known non-gate affinity, and an existing master can't carry the flag to a new gate.
+  if (spec === CAPTURE_SPECS.masters && !Object.hasOwn(patch, 'ready') &&
+      (!before && result.affinity === null || gateLevel(result.affinity) && result.affinity !== (before && before.affinity))) return null;
+  return result;
+}
+function captureObservation(snapshot, kind, key, patch) {
+  var delta = captureTarget(kind, key);
+  if (!delta) return null;
+  var maps = importMaps(snapshot, delta, false), [prior, facts] = maps ? importField(maps, key) : [null, null];
+  var before = captureStoredValue(delta, prior), spec = CAPTURE_BY_DELTA[delta], value = mergeCapture(spec, before, patch);
+  if (!captureValue(spec, value) || !captureChanged(spec, before, value)) return null;
+  return { before: copy(before), value: copy(value), provenance: delta === 'inventoryDelta' ? prior && prior.provenance : facts };
 }
 function create(storage, events) {
   var listeners = [], current, stored, oldStored;
@@ -512,7 +684,7 @@ function create(storage, events) {
   }
   // Research levels by key ({ a1001: 3 }); null forgets a level, so it reads as unread again.
   function setResearch(levels, source, expected) {
-    valid(object(levels) && Object.keys(levels).every(function (key) { return researchKey(key) && (levels[key] === null || count(levels[key]) && levels[key] <= RESEARCH.level); }));
+    valid(object(levels) && Object.keys(levels).every(function (key) { return researchKey(key) && (levels[key] === null || researchLevel(levels[key])); }));
     return transaction(function (value) {
       if (!value.research) value.research = { levels: {}, provenance: {} };
       var at = new Date().toISOString();
@@ -634,7 +806,7 @@ function create(storage, events) {
     spec.ids.forEach(function (id) { levels[id] = section.status === 'tracked' && Object.hasOwn(section[spec.field], id) ? section[spec.field][id].level : null; });
     return levels;
   }
-  function governorLevels(spec, levels) { valid(object(levels) && Object.keys(levels).every(function (id) { return spec.ids.includes(id) && (levels[id] === null || count(levels[id]) && levels[id] <= spec.max); })); }
+  function governorLevels(spec, levels) { valid(object(levels) && Object.keys(levels).every(function (id) { return spec.ids.includes(id) && (levels[id] === null || governorLevel(spec, levels[id])); })); }
   function writeGovernor(next, spec, levels, facts) {
     var section = next[spec.section];
     if (section.status !== 'tracked') { section.status = 'tracked'; section[spec.field] = {}; section.provenance = {}; }
@@ -713,43 +885,33 @@ function create(storage, events) {
     });
     return commit(next, next.revision);
   }
-  // Inventory keeps the value and its provenance in the same entry. The optional maps
-  // only materialise when a screenshot writes to them.
-  function importMaps(next, kind, init) {
-    if (kind === 'inventoryDelta') return { values: next.inventory };
-    if (kind === 'itemDelta') return { values: next.heroGear.pieces, facts: next.heroGear.provenance };
-    if (kind === 'petDelta') {
-      if (!next.pets && init) next.pets = { roster: {}, provenance: {} };
-      return next.pets && { values: next.pets.roster, facts: next.pets.provenance };
-    }
-    if (kind === 'overviewDelta') {
-      if (!next.combat && init) next.combat = { stats: {}, provenance: {} };
-      if (next.combat && !next.combat.overview && init) { next.combat.overview = {}; next.combat.overviewProvenance = {}; }
-      return next.combat && next.combat.overview && { values: next.combat.overview, facts: next.combat.overviewProvenance };
-    }
-    var spec = GOVERNOR[kind === 'governorGearDelta' ? 'gear' : 'charms'], section = next[spec.section];
-    if (section.status !== 'tracked' && init) { section.status = 'tracked'; section.provenance = {}; }
-    return section.status === 'tracked' ? { values: section[spec.field], facts: section.provenance } : null;
-  }
-  function importField(maps, key) {
-    return [Object.hasOwn(maps.values, key) ? maps.values[key] : null, maps.facts && Object.hasOwn(maps.facts, key) ? maps.facts[key] : null];
-  }
-  // Confirm one reviewed screenshot. A Bonus Overview can add complete rows to its first
-  // record. It can never write a row that the same image already supplied.
+  // A capture or Bonus Overview can add unconfirmed rows to an existing import.
   function applyImport(record, expected, reversible) {
-    valid(importRecord(record));
+    var capture = object(record) && record.sourceType === 'capture';
+    if (capture && !(Number.isSafeInteger(expected) && expected >= 0 && importRecord(record))) throw importError('invalid', 'Invalid capture import');
+    if (!capture) valid(importRecord(record));
     var changes = [], created = [], xpParts = null;
     var saved = transaction(function (next) {
       var old = next.imports.find(function (entry) { return entry.contentHash === record.contentHash || entry.id === record.id; });
       if (old) {
-        if (record.sourceType !== 'bonus-overview' || old.sourceType !== record.sourceType || old.id !== record.id || old.contentHash !== record.contentHash ||
-            !record.overviewDelta || !Object.keys(record.overviewDelta).length ||
-            Object.keys(record.overviewDelta).some(function (key) { return Object.hasOwn(old.overviewDelta || {}, key); })) {
-          throw importError('already', 'Screenshot already confirmed');
+        var sameImport = old.sourceType === record.sourceType && old.id === record.id && old.contentHash === record.contentHash;
+        if (capture) {
+          if (!sameImport || IMPORT_DELTAS.some(function (kind) {
+            return Object.keys(record[kind] || {}).some(function (key) { return Object.hasOwn(old[kind] || {}, key); });
+          })) throw importError('already', 'Capture fields already confirmed');
+          IMPORT_DELTAS.forEach(function (kind) {
+            if (record[kind]) old[kind] = Object.assign({}, old[kind], copy(record[kind]));
+          });
+        } else {
+          if (record.sourceType !== 'bonus-overview' || !sameImport ||
+              !record.overviewDelta || !Object.keys(record.overviewDelta).length ||
+              Object.keys(record.overviewDelta).some(function (key) { return Object.hasOwn(old.overviewDelta || {}, key); })) {
+            throw importError('already', 'Screenshot already confirmed');
+          }
+          old.overviewDelta = Object.assign({}, old.overviewDelta, record.overviewDelta);
         }
-        old.overviewDelta = Object.assign({}, old.overviewDelta, record.overviewDelta);
       } else next.imports.push(copy(record));
-      var facts = { source: 'screenshot', at: record.at, importId: record.id };
+      var facts = { source: capture ? 'capture' : 'screenshot', at: record.at, importId: record.id };
       IMPORT_DELTAS.forEach(function (kind) {
         var delta = record[kind], keys = Object.keys(delta || {});
         if (!keys.length) return;
@@ -759,17 +921,22 @@ function create(storage, events) {
         }
         var maps = importMaps(next, kind, true);
         keys.forEach(function (key) {
-          var value = delta[key].after, before = reversible ? importField(maps, key) : null;
+          var value = delta[key].after, before = reversible || capture ? importField(maps, key) : null;
+          var rowFacts = facts;
+          if (capture) {
+            if (!captureEqual(CAPTURE_BY_DELTA[kind], captureStoredValue(kind, before[0]), delta[key].before)) throw importError('changed', 'The reviewed capture fields have changed');
+            if (delta[key].observedAt !== undefined) rowFacts = Object.assign({}, facts, { observedAt: delta[key].observedAt });
+          }
           if (kind === 'inventoryDelta') {
-            value = { amount: value, status: 'confirmed', provenance: facts };
+            value = { amount: value, status: 'confirmed', provenance: rowFacts };
             if (key === ITEMS.xp) { xpParts = next.heroGear.parts; next.heroGear.parts = null; }
           } else if (kind === 'petDelta') {
             var prior = maps.values[key];
             value = { level: value, advanced: !!(prior && prior.advanced && prior.level === value) };
           } else if (kind === 'governorGearDelta' || kind === 'governorCharmsDelta') value = { level: value };
           maps.values[key] = value;
-          if (maps.facts) maps.facts[key] = facts;
-          if (reversible) changes.push({ kind: kind, key: key, before: before, after: importField(maps, key) });
+          if (maps.facts) maps.facts[key] = rowFacts;
+          if (reversible) changes.push({ kind: kind, key: key, before: capture ? captureUndoField(kind, before) : before, after: importField(maps, key) });
         });
       });
     }, expected);
@@ -778,15 +945,25 @@ function create(storage, events) {
   function undoImport(undo) {
     valid(object(undo) && id(undo.id) && /^[a-f0-9]{64}$/.test(undo.hash) && timestamp(undo.at) && Array.isArray(undo.changes) && Array.isArray(undo.created));
     var next = snapshot(), index = next.imports.findIndex(function (record) { return record.id === undo.id && record.contentHash === undo.hash; });
-    if (index === -1) throw importError('changed', 'Screenshot is no longer in the save');
-    var record = next.imports[index], restored = 0, balances = new Map(), skipped = new Set();
+    if (index === -1) throw importError('changed', CAPTURE_IMPORT_ID.test(undo.id) ? 'Capture is no longer in the save' : 'Screenshot is no longer in the save');
+    var record = next.imports[index], capture = record.sourceType === 'capture', restored = 0, balances = new Map(), skipped = new Set();
     undo.changes.forEach(function (change) {
       var kind = change.kind, key = change.key;
       valid(IMPORT_DELTAS.includes(kind) && Array.isArray(change.before) && change.before.length === 2 && Array.isArray(change.after) && change.after.length === 2);
-      var maps = importMaps(next, kind, false);
-      if (!Object.hasOwn(record[kind] || {}, key) || !maps || !same(importField(maps, key), change.after)) { skipped.add(kind); return; }
+      if (capture) valid(Object.hasOwn(CAPTURE_BY_DELTA, kind) && CAPTURE_BY_DELTA[kind].key(key));
+      var maps = importMaps(next, kind, false), current = maps && importField(maps, key);
+      if (!Object.hasOwn(record[kind] || {}, key) || !current ||
+          !(capture ? same(captureUndoField(kind, current), captureUndoField(kind, change.after)) : same(current, change.after))) { skipped.add(kind); return; }
+      if (capture) {
+        var delta = record[kind][key], facts = kind === 'inventoryDelta' ? current[0] && current[0].provenance : current[1];
+        if (!facts || facts.source !== 'capture' || facts.importId !== record.id || facts.observedAt !== delta.observedAt ||
+            !captureEqual(CAPTURE_BY_DELTA[kind], captureStoredValue(kind, current[0]), delta.after)) { skipped.add(kind); return; }
+        valid(same(change.before, captureUndoField(kind, change.before)) &&
+          captureEqual(CAPTURE_BY_DELTA[kind], captureStoredValue(kind, change.before[0]), delta.before));
+      }
       if (kind === 'inventoryDelta' && key === ITEMS.xp) {
         if (next.heroGear.parts !== null) { skipped.add(kind); return; }
+        if (capture && undo.xpParts !== null) valid(object(undo.xpParts) && same(Object.keys(undo.xpParts).sort(), ['hundred', 'remainder', 'ten']));
         next.heroGear.parts = undo.xpParts;
       }
       if (kind === 'inventoryDelta') balances.set(key, record[kind][key]);
@@ -795,12 +972,13 @@ function create(storage, events) {
         if (change.before[1] === null) delete maps.facts[key]; else maps.facts[key] = change.before[1];
       }
       delete record[kind][key];
-      if (!Object.keys(record[kind]).length && kind !== 'itemDelta') delete record[kind];
+      if (!Object.keys(record[kind]).length && (capture || kind !== 'itemDelta')) delete record[kind];
       restored++;
     });
     if (!restored) throw importError('changed', 'The imported values have changed');
     if (!IMPORT_DELTAS.some(function (kind) { return Object.keys(record[kind] || {}).length; })) next.imports.splice(index, 1);
     undo.created.forEach(function (kind) {
+      if (capture && (!Object.hasOwn(CAPTURE_BY_DELTA, kind) || !undo.changes.some(function (change) { return change.kind === kind; }))) return;
       if (!IMPORT_DELTAS.includes(kind) || skipped.has(kind)) return;
       var maps = importMaps(next, kind, false);
       if (!maps || Object.keys(maps.values).length) return;
@@ -808,15 +986,18 @@ function create(storage, events) {
       else if (kind === 'overviewDelta') { delete next.combat.overview; delete next.combat.overviewProvenance; }
       else if (kind === 'governorGearDelta') next.governorGear = { status: 'unsupported', pieces: {} };
       else if (kind === 'governorCharmsDelta') next.governorCharms = { status: 'unsupported', slots: {} };
+      else if (kind === 'heroesDelta') delete next.heroes;
+      else if (kind === 'mastersDelta') delete next.masters;
+      else if (kind === 'researchDelta' && next.research.speed === undefined) delete next.research;
     });
-    if (undo.created.includes('combat') && next.combat && !next.combat.overview && !Object.keys(next.combat.stats).length) delete next.combat;
+    if (!capture && undo.created.includes('combat') && next.combat && !next.combat.overview && !Object.keys(next.combat.stats).length) delete next.combat;
     // Drop the balance history entries for the facts actually restored.
     var log;
     if (balances.size) {
       log = readHistory();
       log.entries = log.entries.filter(function (entry) {
         var delta = balances.get(entry.id);
-        return !delta || entry.at !== undo.at || entry.source !== 'screenshot' || entry.before !== delta.before || entry.after !== delta.after;
+        return !delta || entry.at !== undo.at || entry.source !== (capture ? 'capture' : 'screenshot') || entry.before !== delta.before || entry.after !== delta.after;
       });
     }
     commit(next, next.revision, log);
@@ -883,4 +1064,5 @@ export { KEY, LEGACY as LEGACY_KEY, confirmed, exportedITEMS as ITEMS, exportedG
   exportedPET as PET, troopId, masterEmblemId, heroShardId, heroWidgetId, widgetChestId,
   buildingLevel, exportedIMPORT_SOURCES as IMPORT_SOURCES, empty, seasonalRecord, validate,
   validHistory, HISTORY as HISTORY_KEY, exportedGOALS as GOALS, goal, create };
+export { captureTarget, captureObservation };
 export { api as default, api as 'module.exports' };

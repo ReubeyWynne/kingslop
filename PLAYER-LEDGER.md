@@ -85,7 +85,7 @@ store.setPriorityRole('farm'); // null forgets it; anything else is rejected
 store.setPriorityGoals([{ kind: 'pet', target: 'gray-wolf', level: 50 }]); // the whole list; [] forgets it
 ```
 
-`preferences.heroGear` holds only optimisation/UI choices. Resource bags and piece lists are derived from the ledger, not duplicated in preferences. A write touches changed facts and explicitly edited fields, preserving unrelated inventory and provenance. `source` distinguishes manual, legacy, screenshot, plan, reset and file edits.
+`preferences.heroGear` holds only optimisation/UI choices. Resource bags and piece lists are derived from the ledger, not duplicated in preferences. A write touches changed facts and explicitly edited fields, preserving unrelated inventory and provenance. `source` distinguishes manual, legacy, screenshot, capture, plan, reset and file edits.
 
 ## Kingdom context
 
@@ -121,8 +121,11 @@ Screenshot imports write only confirmed fields. The history records the original
 | `pets` | `petDelta` |
 | `governor` | `governorGearDelta`, `governorCharmsDelta` |
 | `bonus-overview` | `overviewDelta` |
+| `capture` | `inventoryDelta`, `itemDelta`, `governorGearDelta`, `governorCharmsDelta`, `heroesDelta`, `mastersDelta`, `researchDelta` |
 
-The delta entries are `{ before, after }`, keyed by the item, piece, slot or row. For pets, a level marks the pet tamed and retains its Advance only if the level is unchanged. A confirmed file cannot overwrite its previous import. A Bonus Overview file can add complete rows if those rows were not previously recorded for that hash. Battle Details go to the simulator draft and do not enter ledger history or backups. See [Screenshot import](SCREENSHOT-IMPORT.md).
+Screenshot delta entries are `{ before, after }`, keyed by the item, piece, slot or row. For pets, a level marks the pet tamed and retains its Advance only if the level is unchanged. A confirmed screenshot cannot overwrite its previous import. A Bonus Overview file can add complete rows if those rows were not previously recorded for that hash. Battle Details go to the simulator draft and do not enter ledger history or backups. See [File import](SCREENSHOT-IMPORT.md).
+
+Capture delta entries can also carry an ISO `observedAt`. Capture provenance keeps that time separate from the save time in `at`. The capture hash comes from redacted observations rather than the original bytes. A repeat save can confirm other fields from the same capture, but cannot save a field that its record already contains. Undo removes the receipt only for a field that it restores. No recording, account name or filename enters the ledger or its backups.
 
 ## Inventory history
 

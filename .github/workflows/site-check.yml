@@ -438,6 +438,10 @@ jobs:
               - *shared
               - .dsh/screen-import*.cjs
               - .dsh/import-fixtures/**
+              - .dsh/capture-*.mjs
+              - _data/capture-catalogue.json
+              - js/capture-*.mjs
+              - packages/kingshot/**
               - js/ocr-*.js
               - js/screen-import*.js
               - js/import-*.js
@@ -493,7 +497,7 @@ jobs:
         if: needs.changes.outputs.logic == 'true'
         shell: bash
         run: |
-          find js i18n .dsh -type f \( -name '*.js' -o -name '*.cjs' -o -name '*.mjs' \) -print0 |
+          find js i18n .dsh packages -type f \( -name '*.js' -o -name '*.cjs' -o -name '*.mjs' \) -print0 |
           while IFS= read -r -d '' file; do
             node --check "$file"
           done
@@ -623,6 +627,12 @@ jobs:
       - name: Check screenshot import destinations
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/import-destinations-check.mjs
+      - name: Check local capture decoding, projections and saves
+        if: needs.changes.outputs.logic == 'true'
+        run: |
+          node .dsh/capture-kernel-check.mjs
+          node .dsh/capture-proposals-check.mjs
+          node .dsh/capture-ledger-check.mjs
       - name: Check unit inputs
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/unit-input-check.cjs
@@ -833,6 +843,9 @@ jobs:
       - name: Check English and Japanese OCR fixtures
         if: matrix.group == 'import'
         run: node .dsh/screen-import-corpus-check.cjs
+      - name: Check local capture imports in the shared inbox
+        if: matrix.group == 'import'
+        run: node .dsh/capture-ui-check.mjs
       - name: Upload previews
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

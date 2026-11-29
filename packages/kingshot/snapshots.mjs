@@ -1,0 +1,198 @@
+const text = new TextDecoder('utf-8', { fatal: true });
+const malformed = () => { throw new Error('malformed'); };
+const dataView = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+
+function unpack(frame) {
+  // One zero-packed header can expand to eight bytes. The TCP length bounds this allocation.
+  const output = new Uint8Array(frame.length * 8);
+  let from = 0, to = 0;
+  while (from < frame.length) {
+    const mask = frame[from++];
+    if (mask === 255) {
+      if (from === frame.length) malformed();
+      const size = (frame[from++] + 1) * 8;
+      if (from + size > frame.length) malformed();
+      output.set(frame.subarray(from, from + size), to);
+      from += size;
+      to += size;
+    } else {
+      for (let bit = 1; bit <= 128; bit *= 2, to++) {
+        if (!(mask & bit)) continue;
+        if (from === frame.length) malformed();
+        output[to] = frame[from++];
+      }
+    }
+  }
+  return output.subarray(0, to);
+}
+
+const integer = (value) => {
+  if (typeof value === 'number') return value;
+  const data = dataView(value);
+  if (value.length === 4) return data.getInt32(0, true);
+  if (value.length !== 8) malformed();
+  const num = Number(data.getBigInt64(0, true));
+  if (!Number.isSafeInteger(num)) malformed();
+  return num;
+};
+
+// Validate lengths for skipped fields without interpreting their contents.
+function struct(bytes, schema, target = {}) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 2) malformed();
+  const data = dataView(bytes), count = data.getUint16(0, true);
+  let tag = -1, offset = 2 + count * 2;
+  if (offset > bytes.length) malformed();
+  for (let i = 2; i < 2 + count * 2; i += 2) {
+    const field = data.getUint16(i, true);
+    if (field & 1) { tag += (field + 1) / 2; continue; }
+    const hint = schema[++tag];
+    let value;
+    if (field) value = field / 2 - 1;
+    else {
+      if (offset + 4 > bytes.length) malformed();
+      const size = data.getUint32(offset, true);
+      offset += 4;
+      if (offset + size > bytes.length) malformed();
+      if (hint) value = bytes.subarray(offset, offset + size);
+      offset += size;
+    }
+    if (hint) target[hint[0]] = hint[1](value);
+  }
+  return offset;
+}
+
+function list(schema, validate = () => true) {
+  return (bytes) => {
+    if (!(bytes instanceof Uint8Array)) malformed();
+    const rows = [], data = dataView(bytes);
+    for (let offset = 0; offset < bytes.length;) {
+      if (offset + 4 > bytes.length || rows.length >= 8192) malformed();
+      const size = data.getUint32(offset, true), start = offset + 4;
+      offset = start + size;
+      if (offset > bytes.length) malformed();
+      const row = {};
+      if (struct(bytes.subarray(start, offset), schema, row) !== size || !validate(row)) malformed();
+      rows.push(row);
+    }
+    return rows;
+  };
+}
+
+const num = (name) => [name, integer];
+const nested = (name, schema) => [name, (value) => {
+  const result = {};
+  if (struct(value, schema, result) !== value.length) malformed();
+  return result;
+}];
+const positive = (value) => value > 0;
+const validId = (row) => positive(row.id);
+const validLevel = (row) => validId(row) && row.level >= 0;
+const skillList = list({ 0: num('id'), 1: num('level') }, validLevel);
+const researchList = list({ 0: num('id'), 1: num('level') }, validLevel);
+const snapshot = (key, readRows) => [key, { 0: ['rows', readRows] }];
+const snapshots = new Map([
+  [1101, snapshot('backpack', list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && row.count >= 0))],
+  [8651, snapshot('heroGear', list({ 1: num('id'), 2: num('enhancement'), 4: num('mastery'), 5: num('slot'), 6: num('heroId') }, validId))],
+  [1801, snapshot('heroes', list({ 0: num('id'), 1: num('level'), 3: num('stars'), 4: ['skills', skillList], 7: num('widget') }, validId))],
+  [10476, snapshot('governor', list({ 0: num('slot'), 1: nested('equipment', {
+    0: num('id'), 1: ['charms', list({ 0: num('slot'), 1: num('id') })],
+  }) }, (row) => positive(row.slot) && row.equipment !== undefined))],
+  [30461, snapshot('masters', list({ 0: num('id'), 2: num('level'), 3: num('classLevel'), 7: num('research'), 8: ['skills', skillList] }, validId))],
+  [4151, snapshot('academy', researchList)],
+  [12731, snapshot('warAcademy', researchList)],
+]);
+const packetHeader = { 0: num('tag'), 1: num('session'), 2: nested('encryption', { 0: num('method'), 1: num('length') }) };
+const localIdentity = { 0: ['name', (value) => value instanceof Uint8Array && value.length <= 192 ? text.decode(value) : undefined], 3: num('uid'), 5: num('kingdom') };
+const handshake = { 0: num('code'), 1: num('kingdom'), 3: num('uid'), 17: ['key', (value) => value] };
+
+function cipher(key) {
+  const state = Uint8Array.from({ length: 256 }, (_, index) => index);
+  let j = 0;
+  for (let i = 0; i < 256; i++) {
+    j = (j + state[i] + key[i % key.length]) & 255;
+    const a = state[i]; state[i] = state[j]; state[j] = a;
+  }
+  let i = 0;
+  j = 0;
+  return (bytes, length) => {
+    for (let n = 0; n < length; n++) {
+      i = (i + 1) & 255;
+      j = (j + state[i]) & 255;
+      const a = state[i]; state[i] = state[j]; state[j] = a;
+      bytes[n] ^= state[(state[i] + state[j]) & 255];
+    }
+  };
+}
+
+function snapshotRows(kind, rows) {
+  if (kind === 'governor') return rows.flatMap(({ slot, equipment }) => positive(equipment.id) ? [{
+    id: equipment.id, slot, charms: (equipment.charms ?? []).filter((charm) => validId(charm) && positive(charm.slot)),
+  }] : []);
+  if (kind === 'heroGear') return rows.filter((row) => positive(row.heroId));
+  if (kind === 'academy' || kind === 'warAcademy') return rows.filter((row) => positive(row.level));
+  return rows;
+}
+
+// All connection state is private and discarded with the flow. Authentication fields never leave this closure.
+export function snapshotDecoder(accountFor, warn) {
+  let pending = null, uid, account, key, ciphers = [];
+  return (client, frame, at) => {
+    const bytes = unpack(frame), header = {};
+    const offset = struct(bytes, packetHeader, header);
+    const { tag, session, encryption } = header;
+    const spec = !client && snapshots.get(tag);
+    const body = bytes.subarray(offset);
+    const method = encryption?.method ?? 0;
+    if (method && key) {
+      if (method === 1) {
+        // This mode has no state between frames, so unrelated bodies can stay encrypted.
+        if (spec || (!client && (tag === 1010 || tag === undefined && session === pending))) {
+          for (let i = 0; i < body.length; i++) body[i] ^= key[i % key.length];
+        }
+      } else {
+        const index = client ? 0 : 1;
+        const length = encryption.length > 0 ? Math.min(encryption.length, body.length) : body.length;
+        (ciphers[index] ??= cipher(key))(body, length);
+      }
+    }
+    if (client) {
+      if (tag === 1 && positive(session)) {
+        pending = session;
+        uid = account = undefined;
+      } else if (session === pending) pending = null;
+      return;
+    }
+    if (tag === undefined && pending !== null && pending === session) {
+      pending = null;
+      uid = account = undefined;
+      if (method && !key) { warn('encrypted'); return; }
+      const login = {};
+      struct(body, handshake, login);
+      if (login.code !== 0 || !positive(login.uid)) return;
+      uid = login.uid;
+      key = login.key instanceof Uint8Array && login.key.length > 0 && login.key.length <= 256 ? login.key.slice() : undefined;
+      ciphers = [];
+      account = accountFor(uid);
+      if (account && positive(login.kingdom)) account.kingdom = login.kingdom;
+      return;
+    }
+    if (!spec && tag !== 1010) return;
+    if (!account) { if (spec) warn('unattributed'); return; }
+    if (method && !key) { warn('encrypted'); return; }
+    if (tag === 1010) {
+      const identity = {};
+      struct(body, localIdentity, identity);
+      if (identity.uid !== uid) return;
+      if (identity.name?.trim() && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(identity.name)) account.name = identity.name;
+      if (positive(identity.kingdom)) account.kingdom = identity.kingdom;
+      return;
+    }
+    const [kind, schema] = spec, snapshot = {};
+    struct(body, schema, snapshot);
+    if (!snapshot.rows) return;
+    const prior = account.sections[kind];
+    if (!prior || prior.at === null || (at !== null && at >= prior.at)) {
+      account.sections[kind] = { at, rows: snapshotRows(kind, snapshot.rows) };
+    }
+  };
+}

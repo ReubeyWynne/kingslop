@@ -1,4 +1,4 @@
-# Screenshot import
+# File import
 
 The shared header opens one inbox on every page. File selection, image paste and file drop use the same queue as the calculators' import buttons. Pasting into an editor leaves the editor alone. The `#screenshot-help` and `#screenshot-recipe` links open the illustrated guide, separate from the add and save controls.
 
@@ -8,7 +8,7 @@ Opening Import from the header moves focus to the inbox heading as the inbox app
 
 `js/pages/screen-import.mjs` tracks selection by file ID. Enqueue happens in selection order, before hashing or reading. Another file finishing updates its own thumbnail and status without changing the selected file, focus, review scroll or action positions. Only the review body scrolls. The original crop stays beside each value, or above a group of fields that share evidence. Low-confidence fields start out unticked. The review can show only fields that need checking or all fields.
 
-`js/import-queue.js` keeps original files, proposals, crops and thumbnail blobs in the `bh-screen-import` IndexedDB queue. It waits for the transaction to commit and uses memory if storage fails. Queued and interrupted files resume after navigation. Session storage holds selection, per-file scroll, edits in progress and one undo for this tab. Unknown, failed and superseded files remain visible until removed. Failed files can be retried.
+`js/import-queue.js` keeps screenshot files, proposals, crops and thumbnail blobs in the `bh-screen-import` IndexedDB queue. It waits for the transaction to commit and uses memory if storage fails. Queued and interrupted screenshots resume after navigation. Session storage holds the screenshot selection, scroll, edits in progress and one undo for this tab. Unknown, failed and superseded files remain visible until removed. Failed screenshots can be retried.
 
 ## Confirmed values go directly to their destination
 
@@ -25,7 +25,7 @@ Opening Import from the header moves focus to the inbox heading as the inbox app
 
 `js/import-destinations.mjs` validates the reviewed proposals and chooses the destination without looking for a page's DOM. The importer uses the current ledger, so account fields on a guest sheet go to its in-memory store. The Battle Simulator draft remains separate from both the player ledger and its backups. Open destination pages refresh through their store or draft subscriptions rather than an import DOM event.
 
-Confirmed ledger imports are keyed by the original file's SHA-256. For overlapping inventory images, the newer confirmed observation takes precedence. Undo restores the fields and provenance that still match the last import, without reverting unrelated subsequent edits. See [the ledger contract](PLAYER-LEDGER.md#migration-and-recovery).
+Confirmed screenshot imports are keyed by the original file's SHA-256. For overlapping inventory images, the newer confirmed observation takes precedence. Undo restores the fields and provenance that still match the last import, without reverting unrelated subsequent edits. See [the ledger contract](PLAYER-LEDGER.md#migration-and-recovery).
 
 ## Game art and labels reduce the amount of OCR
 
@@ -36,6 +36,25 @@ The inbox loads `js/screen-import-reader.mjs` only when a file needs reading. It
 For Governor Profile, geometry gates a single prepared descriptor file. Rebuild it with `node .dsh/build-governor-import-art.cjs` using the existing gear and charm art. Imports never fetch the individual governor gear and charm images for recognition. Rebuild the mined catalogue with `python .dsh/build-import-art.py` and the local game extraction inputs described in [art and label sources](img/screen-import/catalog/SOURCES.md).
 
 Later widget chests, Tempered Truegold, Truegold Dust and newer pets have catalogue art. They still need labelled, rendered tiles before they can be added to the Backpack or Pet List matcher. Atlas sprites do not include the tile backgrounds and placement in screenshots. The governor corpus also needs red profiles and charms beyond level 6. Keep unverified matches out of the confirmed defaults.
+
+## One capture can update several tools in the same save
+
+Choose or drop a `.pcap` or `.pcapng` of your own game session, up to 256 MiB. It must include the game login and the account snapshots. If the file contains several accounts, choose one for review. Compare the capture time and changed values, then confirm the destination and save. On a guest sheet, the save and undo stay on that sheet.
+
+| Captured data | What the inbox proposes |
+| --- | --- |
+| Backpack | Recognised item counts, including hero shards and widgets, Master emblems and manuscripts, and speedup minutes from known denominations. It does not infer missing holdings or combine wallet resources with packaged items. |
+| Hero gear | Observed enhancement and mastery by equipped hero, with quality where the item and level identify it. A shared mythic/red item ID at enhancement 100 does not identify the quality. Choose the hero when several sets match the same troop type. |
+| Governor gear and charms | Grades, stars and charm levels in recognised slots, mapped from the mined gear and gem IDs. |
+| Heroes | Owned catalogue heroes, base level, star tier, widget level and observed Expedition skill levels. Training level does not replace base level. |
+| Masters | Affinity, Relationship Advancement, the four configured skill levels and the Special Research level where observed. The talent is not one of the four skills. |
+| Research | Completed Academy and War Academy levels. The capture does not set a queued research level or research speed. |
+
+The lazily loaded `js/capture-import-worker.mjs` streams the file into the [portable reader](packages/kingshot/README.md). It returns only mapped account snapshots and warnings. Unrelated traffic and credentials never leave the reader. The inbox does not upload the file or put it in IndexedDB. Leaving the page clears unsaved capture reviews.
+
+`js/capture-proposals.mjs` uses `_data/capture-catalogue.json`. Regenerate it with `python .dsh/build-capture-data.py` and the sibling `game-of-kingshot-re/data` tables, or pass that directory as an argument. The catalogue contains selected mined IDs, labels and level bounds, not the full client tables or any observed player data.
+
+The review leaves earlier or undated changes unticked when there is a saved value. `js/capture-destinations.mjs` checks the ledger revision and writes the selected fields in one transaction. The save keeps the confirmed before and after values, their capture times and a digest of the redacted observations for repeat detection. It does not keep account names, addresses or packet bytes.
 
 ## Browser checks exercise the shipped worker and destinations
 
@@ -50,3 +69,5 @@ node .dsh/import-destinations-check.mjs
 ```
 
 The corpus check runs the real worker against labelled English and Japanese screenshots and an unsupported arena crop. It logs cold and warm read times at 4× CPU throttling without timing gates. This emulates a slower mobile viewport; it does not measure a physical phone. `node .dsh/screen-import-check.cjs` checks adapters against recorded words. Use `node .dsh/import-record.cjs <fixture-name>` to record worker output and `node .dsh/import-signatures.cjs <adapter> <fixtures…>` to compare tile signatures. Manually verify ground truth before promoting recorded output to a test expectation.
+
+Run `node .dsh/capture-kernel-check.mjs`, `node .dsh/capture-proposals-check.mjs`, `node .dsh/capture-ledger-check.mjs` and `node .dsh/capture-ui-check.mjs` for capture support. The browser check exercises the shipped worker, real screenshot review during a capture read, guest isolation and 320 px RTL. To compare a private recording with an independently decoded archive, run `node .dsh/capture-parity-check.mjs <capture> <timed-jsonl>`. It prints counts, not captured values. Do not add real recordings or decoded archives to the checkout.

@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import { projectCapture } from '../js/capture-proposals.mjs';
+
+const at = 1795000000000;
+const { rows, gearSets } = projectCapture({ sections: {
+  backpack: { at, rows: [
+    { id: 500240, count: 9 }, { id: 200101, count: 2 }, { id: 200102, count: 3 },
+    { id: 500230, count: 3 }, { id: 500231, count: 2 }, { id: 500011, count: 22 },
+    { id: 500252, count: 4 }, { id: 570001, count: 10 }, { id: 570300, count: 0 },
+    { id: 999999, count: 60 }
+  ] },
+  heroes: { at, rows: [{ id: 50011, level: 42, stars: 14, widget: 2, skills: [
+    { id: 500116, level: 4 }, { id: 500117, level: 5 }, { id: 500114, level: 3 }
+  ] }] },
+  heroGear: { at, rows: [
+    { id: 1011501, heroId: 50011, slot: 1, enhancement: 80, mastery: 5 },
+    { id: 1021501, heroId: 50011, slot: 2, enhancement: 120, mastery: 11 },
+    { id: 1031501, heroId: 50011, slot: 3, enhancement: 100, mastery: 10 },
+    { id: 1041401, heroId: 50004, slot: 4 },
+    { id: 1041501, enhancement: 90 },
+    { id: 1021501, heroId: 50004, slot: 1, enhancement: 99 },
+    { id: 1033501, heroId: 50004, slot: 3, enhancement: 99 }
+  ] },
+  governor: { at, rows: [
+    { id: 1010, slot: 1, charms: [{ id: 204, slot: 1 }, { id: 104, slot: 2 }] },
+    { id: 30571, slot: 3, charms: [{ id: 1211, slot: 2 }] },
+    { id: 4000, slot: 4, charms: [{ id: 100, slot: 1 }] }
+  ] },
+  masters: { at, rows: [
+    { id: 7001, level: 10, classLevel: 1, research: 12, skills: [
+      { id: 70014, level: 0 }, { id: 7001, level: 6 }, { id: 70011, level: 4 }, { id: 70012, level: 7 }
+    ] },
+    { id: 7002, level: 20, classLevel: 3 },
+    { id: 7003, level: 20, research: 1 },
+    { id: 7004, level: 23, classLevel: 5 }
+  ] },
+  academy: { at, rows: [{ id: 3092, level: 2 }, { id: 1001, level: 4 }] },
+  warAcademy: { at: null, rows: [{ id: 7001, level: 3 }] }
+} });
+
+assert.deepEqual(Object.fromEntries(rows.map(({ kind, id, value }) => [`${kind}:${id}`, value])), {
+  'inventory:forgehammer': 9,
+  'inventory:speedup-general': 17,
+  'inventory:hero-gear-xp': 230,
+  'inventory:hero-shards-amadeus': 22,
+  'inventory:hero-widgets-amadeus': 4,
+  'inventory:master-emblems-valora': 10,
+  'inventory:masters-manuscript': 0,
+  'heroes:amadeus': { level: 42, stars: 14, widget: 2, skills: { 0: 3, 2: 4 } },
+  'masters:valora': { affinity: 10, ready: true, research: 12, skills: { 0: 4, 3: 0 } },
+  'masters:pan': { affinity: 20, ready: false },
+  'masters:roman': { research: 1 },
+  'governorGear:cav-1': 10,
+  'governorCharms:cav-1-1': 4,
+  'governorGear:inf-1': 57,
+  'governorCharms:inf-1-2': 21,
+  'governorGear:inf-2': 0,
+  'governorCharms:inf-2-1': 0,
+  'research:a3092': 2,
+  'research:w7001': 3
+});
+assert.equal(rows.find(row => row.id === 'a3092').at, at);
+assert.equal(rows.find(row => row.id === 'w7001').at, null);
+assert.equal(rows.find(row => row.id === 'forgehammer').labelKey, 'gear.hammers');
+assert.match(rows.find(row => row.id === 'forgehammer').icon, /^\/img\//);
+assert.equal(gearSets.length, 1);
+assert.equal(gearSets[0].type, 'inf');
+assert.deepEqual(gearSets[0].choices.map(choice => [choice.id, choice.label,
+  choice.rows.map(({ id, value }) => [id, value])]), [
+  [50004, 'Howard', [['inf-boots', { quality: 'epic' }]]],
+  [50011, 'Amadeus', [
+    ['inf-helm', { quality: 'mythic', level: 80, mastery: 5 }],
+    ['inf-gloves', { quality: 'red', level: 120, mastery: 11 }],
+    ['inf-chest', { level: 100, mastery: 10 }]
+  ]]
+]);
+
+assert.deepEqual(projectCapture({ sections: {
+  backpack: { rows: [{ id: 200101, count: 2 }, { id: 200102, count: 1 }, { id: 200102, count: 3 }] },
+  heroes: { rows: [{ id: 50011 }, { id: 50011, level: 42 }] },
+  heroGear: { rows: [
+    { id: 1011501, heroId: 50011, enhancement: 30 }, { id: 1011501, heroId: 50011, enhancement: 60 }
+  ] },
+  academy: { rows: [{ id: 3092, level: 4 }, { id: 3092, level: 5 }] }
+} }), { rows: [], gearSets: [] });
+assert.deepEqual(projectCapture({}), { rows: [], gearSets: [] });
+console.log('Capture proposals check passed');

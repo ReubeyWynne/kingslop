@@ -133,7 +133,7 @@ export async function bundleModules({ root, boot, mods, before = [], minify = fa
 }
 
 /** Builds every bundle. Returns { scripts: { token: [root-relative src, …] }, late: { token: […] },
-    files: { path: text } }; `late` is what a page loads after paint (pages.json lateScripts).
+    files: { path: text }, workers: { stem: versionedPath } }; `late` is what a page loads after paint (pages.json lateScripts).
     `stamp` versions the unbundled classic scripts, as before. */
 export async function buildScripts({ root, data, bundle, stamp }) {
   const liquid = createLiquid(root);
@@ -206,8 +206,11 @@ export async function buildScripts({ root, data, bundle, stamp }) {
   }
 
   // Workers written as modules, bundled into the classic scripts the pages start.
+  const workers = {};
   for (const name of fs.readdirSync(path.join(root, 'js')).filter(n => /-worker\.mjs$/.test(n)).sort()) {
-    files['js/' + name.replace(/\.mjs$/, '.js')] = await esbuild(root, "import './js/" + name + "';\n", bundle);
+    const stem = name.slice(0, -4), file = 'js/' + stem + '.js';
+    files[file] = await esbuild(root, "import './js/" + name + "';\n", bundle);
+    workers[stem] = file + '?v=' + hash(files[file]);
   }
-  return { scripts, late, files };
+  return { scripts, late, files, workers };
 }
