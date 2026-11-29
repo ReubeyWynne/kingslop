@@ -1430,6 +1430,7 @@ window.__BH_I18N_DATA["zh-Hans"] = {
   "research.tree.growth": "发展",
   "research.tree.economy": "经济",
   "research.tree.battle": "战斗",
+  "research.tree.branches": "兵种分支",
   "research.tree.infantry": "步兵",
   "research.tree.cavalry": "骑兵",
   "research.tree.archer": "弓兵",

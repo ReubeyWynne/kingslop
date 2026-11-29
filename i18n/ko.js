@@ -1430,6 +1430,7 @@ window.__BH_I18N_DATA["ko"] = {
   "research.tree.growth": "성장",
   "research.tree.economy": "경제",
   "research.tree.battle": "전투",
+  "research.tree.branches": "병종별",
   "research.tree.infantry": "보병",
   "research.tree.cavalry": "기병",
   "research.tree.archer": "궁병",

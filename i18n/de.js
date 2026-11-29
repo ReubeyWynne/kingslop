@@ -1430,6 +1430,7 @@ window.__BH_I18N_DATA["de"] = {
   "research.tree.growth": "Wachstum",
   "research.tree.economy": "Wirtschaft",
   "research.tree.battle": "Kampf",
+  "research.tree.branches": "Zweige",
   "research.tree.infantry": "Infanterie",
   "research.tree.cavalry": "Kavallerie",
   "research.tree.archer": "Bogenschützen",

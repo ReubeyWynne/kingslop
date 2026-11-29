@@ -1427,6 +1427,7 @@ window.__BH_I18N_DATA["ar"] = {
   "research.tree.growth": "النمو",
   "research.tree.economy": "الاقتصاد",
   "research.tree.battle": "المعركة",
+  "research.tree.branches": "الفروع",
   "research.tree.infantry": "المشاة",
   "research.tree.cavalry": "الفرسان",
   "research.tree.archer": "الرماة",

@@ -23,25 +23,26 @@ self: research
     <div class="sheet-workspace">
       <div class="sheet-side" id="rs-mine" data-half="mine">
         <h2 data-i18n="research.yours">Your research</h2>
+        {% assign views = "growth:academy,economy:academy,battle:academy,branches:war-academy,advanced:war-academy" | split: "," %}
         <div class="rs-trees" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="tree" role="tablist" aria-label="Research trees" data-i18n-key="research.trees" data-i18n-attr="aria-label">
-          {% for building in buildings %}{% assign trees = data.trees | where: "building", building %}
+          {% for building in buildings %}
           <p class="sheet-label rs-building" data-i18n="town.building.{{ building }}">{% if building == 'academy' %}Academy{% else %}War Academy{% endif %}</p>
-          <div class="rs-tree-row" data-building="{{ building }}">{% for tree in trees %}
-            <button type="button" role="tab" id="rs-tab-{{ tree.id }}" aria-controls="research-{{ tree.id }}" data-value="{{ tree.id }}" aria-selected="{% if tree.id == 'battle' %}true{% else %}false{% endif %}"{% unless tree.id == 'battle' %} tabindex="-1"{% endunless %} @click="tabsSelect($el)"><span class="rs-tree-name" data-i18n="research.tree.{{ tree.id }}">{{ tree.name }}</span><small class="rs-tree-count" x-text="treeCount('{{ tree.id }}')"></small></button>{% endfor %}
+          <div class="rs-tree-row" data-building="{{ building }}">{% for view in views %}{% assign v = view | split: ":" %}{% if v[1] == building %}
+            <button type="button" role="tab" id="rs-tab-{{ v[0] }}" aria-controls="research-{{ v[0] }}" data-value="{{ v[0] }}" aria-selected="{% if v[0] == 'battle' %}true{% else %}false{% endif %}"{% unless v[0] == 'battle' %} tabindex="-1"{% endunless %} @click="tabsSelect($el)"><span class="rs-tree-name" data-i18n="research.tree.{{ v[0] }}">{{ v[0] | capitalize }}</span><small class="rs-tree-count" x-text="treeCount('{{ v[0] }}')"></small></button>{% endif %}{% endfor %}
           </div>
           {% endfor %}
         </div>
-        {% for tree in data.trees %}{% assign families = data.families | where: "tree", tree.id %}
-        <div class="rs-tree" id="research-{{ tree.id }}" role="tabpanel" aria-labelledby="rs-tab-{{ tree.id }}" data-tree="{{ tree.id }}"{% unless tree.id == 'battle' %} hidden{% endunless %} :hidden="tree !== '{{ tree.id }}'">
-          <ol class="rs-families">{% for family in families %}
+        {% for view in views %}{% assign v = view | split: ":" %}{% if v[0] == 'branches' %}{% assign inf = data.families | where: "tree", "infantry" %}{% assign cav = data.families | where: "tree", "cavalry" %}{% assign arc = data.families | where: "tree", "archer" %}{% assign families = inf | concat: cav | concat: arc %}{% else %}{% assign families = data.families | where: "tree", v[0] %}{% endif %}
+        <div class="rs-tree" id="research-{{ v[0] }}" role="tabpanel" aria-labelledby="rs-tab-{{ v[0] }}" data-tree="{{ v[0] }}"{% unless v[0] == 'battle' %} hidden{% endunless %} :hidden="tree !== '{{ v[0] }}'">
+          {% if v[0] == 'branches' %}<p class="rs-columns" aria-hidden="true"><span data-i18n="research.tree.infantry">Infantry</span><span data-i18n="research.tree.cavalry">Cavalry</span><span data-i18n="research.tree.archer">Archers</span></p>{% endif %}
+          <p class="note rs-hint" x-text="hint('{{ v[0] }}')"></p>
+          <ol class="rs-grid-tree">{% for family in families %}
             {% assign first = family.keys | first %}{% assign levels = 0 %}{% for key in family.keys %}{% assign tech = data.techs | where: "key", key | first %}{% assign levels = levels | plus: tech.max %}{% endfor %}
-            <li class="rs-family" id="research-{{ first }}" data-family="{{ first }}" :data-state="famState('{{ first }}')">
-              <button type="button" class="rs-row" @click="open('{{ first }}')" disabled :disabled="!ready" :aria-label="rowLabel('{{ first }}')">
-                <img class="rs-icon" src="../img/research/{{ family.icon }}.webp" width="96" height="96" alt="" loading="lazy" decoding="async">
-                <span class="rs-row-main">
-                  <span class="rs-row-top"><b lang="en">{{ family.family | escape }}</b><span class="rs-gain" x-text="familyNow('{{ first }}')"></span></span>
-                  <span class="rs-row-sub"><span class="rs-where"><span lang="en">{{ family.stat | escape }}</span> <span class="rs-pos" x-text="posText('{{ first }}')">{% if family.keys.size > 1 %}{{ family.keys.size }} tiers · {% endif %}{{ levels }} levels</span></span><span class="rs-row-next" x-text="nextText('{{ first }}')"></span></span>
-                </span>
+            <li class="rs-cell" id="research-{{ first }}" data-family="{{ first }}" style="grid-row: {{ family.row }}; grid-column: {{ family.col }}" :data-state="famState('{{ first }}')">
+              <button type="button" class="rs-node" @click="open('{{ first }}')" disabled :disabled="!ready" :aria-label="rowLabel('{{ first }}')">
+                <span class="rs-node-art"><img src="../img/research/{{ family.icon }}.webp" width="96" height="96" alt="" loading="lazy" decoding="async"><b class="rs-badge" x-text="badge('{{ first }}')">{% if family.keys.size > 1 %}{{ family.keys.size }}×{% endif %}{{ levels }}</b></span>
+                <span class="rs-node-name" lang="en">{{ family.family | escape }}</span>
+                <span class="rs-node-next" x-text="nextText('{{ first }}')"></span>
               </button>
               <span class="rs-rule" aria-hidden="true"><span :style="'width:' + share('{{ first }}') + '%'"></span></span>
             </li>{% endfor %}

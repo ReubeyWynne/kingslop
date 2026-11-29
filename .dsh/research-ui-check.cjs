@@ -1,5 +1,5 @@
-// Research page in a browser: one tree at a time, each research line one row (where you stand and the
-// next step), the level sheet placing a whole line and what it needed first into the shared save, the
+// Research page in a browser: one tree at a time laid out in the game's columns, each research line one
+// cell (icon, where you stand, the next step), the level sheet placing a whole line and what it needed first into the shared save, the
 // answer for a tree or a building, every language at five widths, and the page without JavaScript.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { withBrowser } = require('./lib/browser-harness.cjs');
@@ -10,23 +10,24 @@ withBrowser({ root }, async ({ browser, origin }) => {
   fs.mkdirSync(output, { recursive: true });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }), page = await context.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  const ready = p => p.waitForFunction(() => { const b = document.querySelector('.rs-row'); return b && !b.disabled; });
+  const ready = p => p.waitForFunction(() => { const b = document.querySelector('.rs-node'); return b && !b.disabled; });
   const ledger = () => page.evaluate(() => PlayerLedger.shared().research());
   const row = '#research-' + first;
   await page.goto(origin + '/research/?lang=en'); await ready(page);
   assert.equal(await page.locator('h1').count(), 1);
-  assert.equal(await page.locator('.rs-trees [role="tab"]').count(), data.trees.length);
-  assert.equal(await page.locator('.rs-family').count(), data.families.length);
-  // One tree at a time: Battle first, one row per line, two lines per row.
+  assert.deepEqual(await page.locator('.rs-trees [role="tab"]').evaluateAll(n => n.map(x => x.dataset.value)), ['growth', 'economy', 'battle', 'branches', 'advanced']);
+  assert.equal(await page.locator('.rs-cell').count(), data.families.length);
+  // One tree at a time, as the game lays it out: Battle first, Weapons Prep alone, then the troops in three columns.
   assert.deepEqual(await page.locator('.rs-tree:not([hidden])').evaluateAll(n => n.map(x => x.dataset.tree)), ['battle']);
-  assert.equal(await page.locator('#research-battle .rs-family').count(), 17);
-  const height = await page.locator(row).evaluate(el => el.getBoundingClientRect().height);
-  assert(height < 72, 'a row stays two lines high: ' + height);
-  assert.equal(await page.locator(row + ' .rs-pos').textContent(), '· ?');
-  assert.equal(await page.locator(row + ' .rs-row-next').textContent(), 'Set where you are');
+  assert.equal(await page.locator('#research-battle .rs-cell').count(), 17);
+  const place = name => page.locator('#research-battle .rs-cell').filter({ hasText: name }).first().evaluate(el => [el.style.gridRow, el.style.gridColumn].map(s => s.split(' ')[0]));
+  assert.deepEqual(await place('Weapons Prep'), ['1', '2']);
+  assert.deepEqual([await place('Reprisal Tactics'), await place('Precision Targeting'), await place('Cavalry Charge')], [['2', '1'], ['2', '2'], ['2', '3']]);
+  assert.equal(await page.locator(row + ' .rs-badge').textContent(), '?');
+  assert.equal(await page.locator('#research-battle .rs-hint').textContent(), 'Set where you are');
   // The sheet opens on the line; picking tier V level 5 places the whole line and what it needed first.
   await page.evaluate(() => PlayerLedger.shared().setBuilding('academy', '28'));
-  await page.locator(row + ' .rs-row').click();
+  await page.locator(row + ' .rs-node').click();
   assert.equal(await page.locator('#rs-sheet .rs-tierpick button').count(), PT.tiers.length);
   await page.locator('#rs-sheet .rs-tierpick [data-tier="4"]').click();
   await page.locator('#rs-sheet .rs-grid [data-level="5"]').click();
@@ -42,9 +43,8 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#rs-sheet').evaluate(d => d.open), false);
   assert.equal(await page.locator(row).getAttribute('data-state'), 'blocked');
-  assert.equal(await page.locator(row + ' .rs-pos').textContent(), '· V 5/6');
-  assert.equal(await page.locator(row + ' .rs-gain').textContent(), '+67.25%');
-  assert.equal(await page.locator(row + ' .rs-row-next').textContent(), 'needs Academy 29');
+  assert.equal(await page.locator(row + ' .rs-badge').textContent(), 'V 5/6');
+  assert.equal(await page.locator(row + ' .rs-node-next').textContent(), 'needs Academy 29');
   // Research speed in the answer: the game's own timer (17d 08:40 at 65.3% is 10d 12:04).
   await page.locator('#rs-answer-tab').click();
   assert.equal(await page.locator('#rs-mine').isVisible(), false);
@@ -52,9 +52,9 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.waitForFunction(() => PlayerLedger.shared().research().speed === 65.3);
   await page.locator('#rs-mine-tab').click();
   await page.evaluate(() => PlayerLedger.shared().setBuilding('academy', '29'));
-  await page.waitForFunction(sel => document.querySelector(sel + ' .rs-row-next').textContent === 'Next: 10d 12h', row);
+  await page.waitForFunction(sel => document.querySelector(sel + ' .rs-node-next').textContent === 'Next: 10d 12h', row);
   // The last level of the last tier completes the line; Not sure forgets it.
-  await page.locator(row + ' .rs-row').click();
+  await page.locator(row + ' .rs-node').click();
   await page.locator('#rs-sheet .rs-tierpick [data-tier="5"]').click();
   await page.locator('#rs-sheet .rs-grid [data-level="6"]').click();
   await page.waitForFunction(sel => document.querySelector(sel).dataset.state === 'done', row);
@@ -63,7 +63,12 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.locator('#rs-sheet .rs-tierpick [data-tier="5"]').click();
   await page.locator('#rs-sheet .rs-grid [data-level="6"]').click();
   await page.locator('#rs-sheet .rs-close').click();
-  assert.equal(await page.locator(row + ' .rs-pos').textContent(), '· ✓');
+  assert.equal(await page.locator(row + ' .rs-badge').textContent(), 'Max');
+  // The War Academy's branches: the three troops side by side, one row per step.
+  await page.locator('#rs-tab-branches').click();
+  assert.deepEqual(await page.locator('#research-branches .rs-columns span').allTextContents(), ['Infantry', 'Cavalry', 'Archers']);
+  assert.equal(await page.locator('#research-branches .rs-cell').count(), 30);
+  assert.deepEqual(await page.locator('#research-branches .rs-cell').evaluateAll(n => n.filter(x => x.style.gridRow.split(' ')[0] === '1').map(x => x.style.gridColumn.split(' ')[0])), ['1', '2', '3']);
   // Another tree; the answer follows it, or a whole building.
   await page.locator('#rs-tab-advanced').click();
   assert.deepEqual(await page.locator('.rs-tree:not([hidden])').evaluateAll(n => n.map(x => x.dataset.tree)), ['advanced']);
@@ -86,12 +91,12 @@ withBrowser({ root }, async ({ browser, origin }) => {
       await page.setViewportSize({ width, height: 900 });
       for (const half of width <= 780 ? ['rs-mine-tab', 'rs-answer-tab'] : [null]) {
         if (half) await page.locator('#' + half).click();
-        const failures = await page.evaluate(() => [...document.querySelectorAll('.rs-console,.rs-trees,.rs-tree-row,.rs-family,.rs-row,.sheet-answer,.rs-bill,.topbar')].filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.tagName));
+        const failures = await page.evaluate(() => [...document.querySelectorAll('.rs-console,.rs-trees,.rs-tree-row,.rs-grid-tree,.rs-cell,.sheet-answer,.rs-bill,.topbar')].filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.tagName));
         assert.deepEqual(failures, [], lang + ' at ' + width + (half ? ' ' + half : ''));
       }
     }
     await page.setViewportSize({ width: 320, height: 800 }); await page.locator('#rs-mine-tab').click();
-    await page.locator(row + ' .rs-row').click();
+    await page.locator(row + ' .rs-node').click();
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.rs-sheet, .rs-sheet *')].filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.tagName)), [], lang + ' sheet');
     await page.keyboard.press('Escape');
     if (lang === 'ar') { await page.setViewportSize({ width: 390, height: 844 }); await page.locator('#planner').screenshot({ path: path.join(output, 'ar.png') }); }
@@ -101,8 +106,8 @@ withBrowser({ root }, async ({ browser, origin }) => {
   // Without JavaScript every tree and line still reads, with its size.
   const nojs = await browser.newContext({ javaScriptEnabled: false }), plain = await nojs.newPage();
   await plain.goto(origin + '/research/');
-  assert.equal(await plain.locator('.rs-family').count(), data.families.length);
-  assert.match(await plain.locator(row).textContent(), /Precision Targeting[\s\S]*Archer Attack[\s\S]*6 tiers · 27 levels/);
+  assert.equal(await plain.locator('.rs-cell').count(), data.families.length);
+  assert.match(await plain.locator(row).textContent(), /6×27[\s\S]*Precision Targeting/);
   assert.deepEqual(errors, []);
-  console.log('Research UI: one row per line, the sheet placing a line and its prerequisites into the save, the answer by tree and building, 10 languages at 5 widths and the static page pass.');
+  console.log('Research UI: the game\'s columns, one cell per line, the sheet placing a line and its prerequisites into the save, the answer by tree and building, 10 languages at 5 widths and the static page pass.');
 }).catch(e => { console.error(e); process.exitCode = 1; });

@@ -1441,6 +1441,7 @@ window.__BH_I18N_DATA["id"] = {
   "research.tree.growth": "Pertumbuhan",
   "research.tree.economy": "Ekonomi",
   "research.tree.battle": "Pertempuran",
+  "research.tree.branches": "Cabang",
   "research.tree.infantry": "Infanteri",
   "research.tree.cavalry": "Kavaleri",
   "research.tree.archer": "Pemanah",

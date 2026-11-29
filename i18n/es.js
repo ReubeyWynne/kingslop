@@ -1431,6 +1431,7 @@ window.__BH_I18N_DATA["es"] = {
   "research.tree.growth": "Crecimiento",
   "research.tree.economy": "Economía",
   "research.tree.battle": "Batalla",
+  "research.tree.branches": "Ramas",
   "research.tree.infantry": "Infantería",
   "research.tree.cavalry": "Caballería",
   "research.tree.archer": "Arqueros",

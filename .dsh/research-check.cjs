@@ -76,6 +76,13 @@ assert(Object.keys(implied).length > 0);
 for (const [key, lv] of pt.levels[0].after) assert(implied[key] >= lv, key);
 assert.deepEqual(R.implied('a3092', 1, Object.fromEntries(Object.entries(implied).map(([k, v]) => [k, v + 0]))), {});
 assert.deepEqual(R.implied('a1001', 1, {}), {}, 'the first research needs nothing');
+// The grid: every line in a cell of three columns, as the game lays it out, no two in one cell.
+const cell = name => { const f = data.families.find(x => x.family === name && x.tree === 'battle'); return [f.row, f.col]; };
+assert.deepEqual([cell('Weapons Prep'), cell('Reprisal Tactics'), cell('Precision Targeting'), cell('Cavalry Charge'), cell('Special Defensive Training')], [[1, 2], [2, 1], [2, 2], [2, 3], [4, 2]]);
+for (const f of data.families) assert(Number.isInteger(f.row) && f.row >= 1 && [1, 2, 3].includes(f.col), f.family);
+const view = f => ['infantry', 'cavalry', 'archer'].includes(f.tree) ? 'branches' : f.tree;
+assert.equal(new Set(data.families.map(f => view(f) + ':' + f.row + ':' + f.col)).size, data.families.length);
+assert.deepEqual(['infantry', 'cavalry', 'archer'].map(tree => [...new Set(data.families.filter(f => f.tree === tree).map(f => f.col))]), [[1], [2], [3]]);
 // A line as one position: tier and level, earlier tiers done, later ones untouched.
 const line = R.familyOf('a3092');
 assert.equal(line.family, 'Precision Targeting'); assert.equal(R.familyOf(line.tiers[0].key), line);

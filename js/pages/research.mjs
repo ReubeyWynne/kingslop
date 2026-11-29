@@ -11,7 +11,9 @@ import R from '../research-plan.mjs';
 
 const NAMES = { bread: 'priority.item.bread', wood: 'priority.item.wood', stone: 'priority.item.stone', iron: 'priority.item.iron', gold: 'research.gold', 'truegold-dust': 'ks.available.item.truegold-dust', 'tempered-truegold': 'priority.item.tempered-truegold' };
 const EN = { bread: 'Bread', wood: 'Wood', stone: 'Stone', iron: 'Iron', gold: 'Gold', 'truegold-dust': 'Truegold Dust', 'tempered-truegold': 'Tempered Truegold' };
-const TREE_EN = { growth: 'Growth', economy: 'Economy', battle: 'Battle', infantry: 'Infantry', cavalry: 'Cavalry', archer: 'Archers', advanced: 'Advanced' };
+const TREE_EN = { growth: 'Growth', economy: 'Economy', battle: 'Battle', branches: 'Branches', infantry: 'Infantry', cavalry: 'Cavalry', archer: 'Archers', advanced: 'Advanced' };
+// The page's tabs: the Academy's three trees, and the War Academy's three troop branches side by side, then its advanced tree.
+const VIEWS = { growth: ['growth'], economy: ['economy'], battle: ['battle'], branches: ['infantry', 'cavalry', 'archer'], advanced: ['advanced'] };
 const EMPTY = { levels: {}, speed: null, buildings: {} };
 // The tiers that make a family, by the key of its first tier.
 const FAMILY = {};
@@ -71,7 +73,17 @@ Alpine.data('researchPage', () => ({
   },
 
   // ── The trees ─────────────────────────────────────────────────────────
-  treeCount(id) { const t = R.tree(id, this.mine.levels, null); return this.fmt(t.done) + '/' + this.fmt(t.levels); },
+  // Over a tree with lines not set yet, one line saying how.
+  hint(view) { return VIEWS[view].some(id => R.inTree(id).some(t => R.level(this.mine.levels, t.key) === null)) ? this.say('setWhere', 'Set where you are') : ''; },
+  treeCount(view) { let done = 0, all = 0; VIEWS[view].forEach(id => { const t = R.tree(id, this.mine.levels, null); done += t.done; all += t.levels; }); return this.fmt(done) + '/' + this.fmt(all); },
+  // A cell's badge, as the game marks a node: where you stand in the line, or MAX.
+  badge(first) {
+    const at = R.position(FAMILY[first], this.mine.levels);
+    if (!at.known) return '?';
+    if (at.complete) return this.say('max', 'Max');
+    const tier = this.numeral(at.tech), lv = this.fmt(at.level) + '/' + this.fmt(at.tech.max);
+    return tier ? tier + ' ' + lv : lv;
+  },
   // A research line as one position: its tier numeral (I…VII) when it has tiers, and where you stand.
   numeral(tech) { const family = R.familyOf(tech.key); return family.tiers.length > 1 ? tech.name.slice(family.family.length).trim() : ''; },
   famState(first) {
@@ -92,8 +104,7 @@ Alpine.data('researchPage', () => ({
   // The row's right-hand note: the next level's time at your speed, what holds it back, or a prompt.
   nextText(first) {
     const family = FAMILY[first], at = R.position(family, this.mine.levels);
-    if (!at.known) return this.say('setWhere', 'Set where you are');
-    if (at.complete) return '';
+    if (!at.known || at.complete) return '';
     const tech = at.tech, block = R.blocker(tech, at.level, this.mine.buildings, this.mine.levels);
     if (block && block.kind === 'building') return this.say('needsBuilding', 'needs {building} {level}', { building: this.t('town.building.' + block.building, block.building), level: block.level });
     if (block) return this.say('needsTech', 'needs {name} level {level}', { name: R.find(block.key).name, level: this.fmt(block.level) });
@@ -110,7 +121,7 @@ Alpine.data('researchPage', () => ({
 
   // ── The answer ────────────────────────────────────────────────────────
   get answer() {
-    const ids = this.scope === 'tree' ? [this.tree] : R.TREES.filter(t => t.building === this.scope).map(t => t.id);
+    const ids = this.scope === 'tree' ? VIEWS[this.tree] : R.TREES.filter(t => t.building === this.scope).map(t => t.id);
     const sum = { done: 0, levels: 0, unread: 0, seconds: 0, cost: R.RESOURCES.map(() => 0) };
     ids.forEach(id => {
       const t = R.tree(id, this.mine.levels, this.mine.speed);

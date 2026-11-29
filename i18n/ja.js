@@ -1430,6 +1430,7 @@ window.__BH_I18N_DATA["ja"] = {
   "research.tree.growth": "成長",
   "research.tree.economy": "経済",
   "research.tree.battle": "戦闘",
+  "research.tree.branches": "兵種別",
   "research.tree.infantry": "歩兵",
   "research.tree.cavalry": "騎兵",
   "research.tree.archer": "弓兵",

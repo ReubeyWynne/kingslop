@@ -15,29 +15,31 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
 .rs-tree-count { font: 400 .72rem/1 var(--body); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .rs-tree-row [aria-selected="true"] .rs-tree-count { color: var(--amber-dim); }
 
-/* A research line is one row and one tap: icon, name and where you stand, its stat and what it gives
-   now, then the next step. A hairline under it fills with the line's levels done. */
-.rs-families { list-style: none; margin: 0; padding: 0; }
-.rs-family { position: relative; border-bottom: 1px solid var(--signal-line); }
-.rs-row { display: grid; grid-template-columns: var(--icon-tile) minmax(0, 1fr); gap: .7rem; align-items: center; width: 100%; padding: .45rem .2rem; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
-.rs-row:hover, .rs-row:focus-visible { background: var(--signal-tint); outline: none; }
-.rs-row:disabled { cursor: default; }
-.rs-icon { width: var(--icon-tile); height: var(--icon-tile); object-fit: contain; }
-.rs-row-main { display: grid; gap: .1rem; min-width: 0; }
-.rs-row-top, .rs-row-sub { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; min-width: 0; }
-.rs-row-top b { min-width: 0; font: 600 1rem/1.25 var(--display-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rs-row-sub { font-size: .82rem; color: var(--ink-muted); }
-.rs-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rs-pos { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
-.rs-gain { flex: none; color: var(--amber); font-size: .95rem; font-variant-numeric: tabular-nums; }
-.rs-row-next { flex: none; max-width: 55%; color: var(--ink-dim); font-variant-numeric: tabular-nums; text-align: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rs-row-next:empty { display: none; }
-.rs-rule { position: absolute; inset-inline: 0; bottom: -1px; height: 1px; pointer-events: none; }
+/* A tree as the game draws it, compressed: one cell per research line, in the game's columns (one
+   line in the middle, two at the sides, three across; the War Academy's troops side by side). A cell
+   is the game's icon with your place in the line as its badge, the name, and the next step. A
+   hairline under it fills with the line's levels done. */
+.rs-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin: 0 0 .3rem; text-align: center; }
+.rs-columns span { font: 700 .7rem/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
+.rs-grid-tree { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem .4rem; }
+.rs-cell { position: relative; min-width: 0; }
+.rs-node { display: grid; justify-items: center; align-content: start; gap: .15rem; width: 100%; height: 100%; padding: .4rem .2rem .45rem; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
+.rs-node:hover, .rs-node:focus-visible { border-color: var(--signal-line); background: var(--signal-tint); outline: none; }
+.rs-node:disabled { cursor: default; }
+.rs-node-art { position: relative; display: grid; place-items: center; width: 3.4rem; height: 3.4rem; }
+.rs-node-art img { width: 3.4rem; height: 3.4rem; object-fit: contain; }
+.rs-badge { position: absolute; inset-inline: -.5rem; bottom: -.35rem; margin: auto; width: max-content; max-width: calc(100% + 1rem); padding: .05rem .35rem; border: 1px solid var(--signal-line); border-radius: 2px; background: var(--void); color: var(--ink); font: 700 .72rem/1.25 var(--display-2); font-variant-numeric: tabular-nums; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+.rs-node-name { margin-top: .35rem; max-width: 100%; font: 600 .8rem/1.15 var(--display-2); overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rs-node-next { max-width: 100%; font-size: .72rem; line-height: 1.2; color: var(--ink-muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-node-next:empty { display: none; }
+.rs-rule { position: absolute; inset-inline: 20%; bottom: 0; height: 2px; background: var(--void-2); pointer-events: none; }
 .rs-rule span { display: block; height: 100%; background: var(--amber); }
-.rs-family[data-state="unread"] .rs-pos { color: var(--ink-muted); }
-.rs-family[data-state="unread"] .rs-row-next { font-style: italic; color: var(--ink-muted); }
-.rs-family[data-state="done"] .rs-pos { color: var(--amber); }
-.rs-family[data-state="blocked"] .rs-row-next { color: var(--amber-dim); }
+.rs-cell[data-state="unread"] .rs-node-art img { opacity: .55; filter: grayscale(.5); }
+.rs-cell[data-state="unread"] .rs-badge { color: var(--ink-muted); border-style: dashed; }
+.rs-hint { margin: 0 0 .4rem; text-align: center; }
+.rs-hint:empty { display: none; }
+.rs-cell[data-state="done"] .rs-badge { border-color: var(--amber); background: var(--amber); color: var(--void); }
+.rs-cell[data-state="blocked"] .rs-node-next { color: var(--amber-dim); }
 
 /* The answer. */
 .rs-speed { display: grid; gap: .15rem; max-width: 14rem; margin: 0 0 .7rem; }
@@ -103,7 +105,6 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
   .rs-console .sheet-workspace { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .rs-console .sheet-answer { position: sticky; top: 4.5rem; }
 }
-@media (min-width: 1100px) {
-  .rs-families { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
-  .rs-families > li:last-child:nth-child(odd) { grid-column: 1; }
+@media (min-width: 781px) {
+  .rs-grid-tree, .rs-columns { max-width: 34rem; margin-inline: auto; }
 }

@@ -1904,6 +1904,7 @@ window.__BH_I18N_DATA["en"] = {
   "research.tree.growth": "Growth",
   "research.tree.economy": "Economy",
   "research.tree.battle": "Battle",
+  "research.tree.branches": "Branches",
   "research.tree.infantry": "Infantry",
   "research.tree.cavalry": "Cavalry",
   "research.tree.archer": "Archers",

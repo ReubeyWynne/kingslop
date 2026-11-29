@@ -1429,6 +1429,7 @@ window.__BH_I18N_DATA["tr"] = {
   "research.tree.growth": "Gelişim",
   "research.tree.economy": "Ekonomi",
   "research.tree.battle": "Savaş",
+  "research.tree.branches": "Kollar",
   "research.tree.infantry": "Piyade",
   "research.tree.cavalry": "Süvari",
   "research.tree.archer": "Okçular",
