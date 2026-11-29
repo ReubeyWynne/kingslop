@@ -19,3 +19,5 @@ profile: infantry 1 is the armour and 2 the trousers, cavalry 1 the hat and 2
 the amulet, archery 1 the ring and 2 the staff. Assets are served from this
 repository, without runtime hotlinks. These files are game art, not the
 reference site's interface or code.
+
+`harvest-chest.webp` is cut out of the owner's Backpack screenshot (Other tab, 29 November 2026): the chest was separated from the orange bag tile, the printed count was removed, and the result was resized to 128 pixels. It is game art, not generated artwork.

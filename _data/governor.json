@@ -17,6 +17,7 @@
   {"id": "charm-guide", "label": "Charm Guide", "key": "gov.item.guide"},
   {"id": "charm-design", "label": "Charm Design", "key": "gov.item.design"}
  ],
+ "chest": {"id": "harvest-chest", "label": "Harvest Custom Chests", "key": "gov.item.harvestChest", "checkedAt": "2026-11-29", "note": "One reward of your choice per chest (owner's Backpack screenshots, 29 November 2026). The sixth choice, 3 × 1h General Speedup, is not a governor material, so the planner never picks it.", "rewards": {"satin": 2500, "gilded-threads": 25, "artisans-vision": 5, "charm-guide": 4, "charm-design": 4}},
  "troops": ["inf", "cav", "arc"],
  "profiles": {
   "bear": {"inf": [0.7, 1.5], "cav": [1.2, 0.4], "arc": [3, 1.2]},
