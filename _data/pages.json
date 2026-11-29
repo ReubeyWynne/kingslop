@@ -669,11 +669,11 @@
     "titleKey": "masters.metaTitle",
     "titleText": "Masters — dey.ci",
     "metaDescKey": "masters.metaDescription",
-    "metaDesc": "All eight masters: affinity classes and their emblem costs, talents and skills, and what your emblems and manuscripts can score in KvK.",
+    "metaDesc": "All ten masters: affinity classes and their emblem costs, talents, skills and Special Research, and what your emblems and manuscripts can score in KvK.",
     "ogTitleKey": "masters.title",
     "ogTitle": "Masters",
     "ogDescKey": "masters.metaDescription",
-    "ogDesc": "All eight masters: affinity classes and their emblem costs, talents and skills, and what your emblems and manuscripts can score in KvK.",
+    "ogDesc": "All ten masters: affinity classes and their emblem costs, talents, skills and Special Research, and what your emblems and manuscripts can score in KvK.",
     "skipHref": "#roster",
     "skipKey": "masters.browse",
     "skipText": "Browse masters",
@@ -730,7 +730,7 @@
     "footSubs": [
       {
         "key": "masters.foot",
-        "html": "affinity, talent and skill tables where Kingshot Optimizer and Kingshot Data agree · independently built for the [2129]MadNess alliance"
+        "html": "affinity, talent, skill and Special Research tables from the game files · independently built for the [2129]MadNess alliance"
       }
     ],
     "headScripts": []

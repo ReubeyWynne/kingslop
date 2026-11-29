@@ -11,7 +11,8 @@ import { number, refused, save, opened } from '../roster-form.mjs';
 const NONE = { roster: {}, emblems: {} };
 const EN = {
   count: '{n} masters', owned: '{n} yours', level: 'Lv {n}', next: 'Next class: {name} at affinity {level}, {cost} emblems.', waiting: 'Next class: {name} at affinity {level}, {cost} emblems. Relationship Advancement is waiting on emblems now.',
-  soul: 'Kindred Soul reached. Special Research takes emblems from here.', locked: 'Not unlocked yet.', talentNow: 'Yours now, level {n} of 11: {effects}', talentNone: 'Starts at affinity 1.'
+  soul: 'Kindred Soul reached. Special Research takes emblems from here.', researchNext: 'Special Research level {level} of 1,000. The next level costs {cost} emblems.',
+  researchDone: 'Special Research complete.', locked: 'Not unlocked yet.', talentNow: 'Yours now, level {n} of 11: {effects}', talentNone: 'Starts at affinity 1.'
 };
 function read(store) { try { return store ? store.masters() : NONE; } catch (cause) { return NONE; } }
 
@@ -76,7 +77,12 @@ Alpine.data('master', id => {
       const copy = this.copy, affinity = this.affinity;
       if (!copy) return this.say('locked');
       if (affinity === null) return '';
-      if (affinity >= 100 && !copy.ready) return this.say('soul');
+      if (affinity >= 100 && !copy.ready) {
+        const level = copy.research;
+        if (level === undefined || level === null) return this.say('soul');
+        if (level >= MasterSpend.RESEARCH_MAX) return this.say('researchDone');
+        return this.say('researchNext', { level: this.fmt(level), cost: this.fmt(MasterSpend.researchCost(spec, level + 1)) });
+      }
       const next = data.affinity.classes.find(entry => copy.ready ? entry.level >= affinity : entry.level > affinity);
       return this.say(copy.ready ? 'waiting' : 'next', { name: next.name, level: this.fmt(next.level), cost: this.fmt(next.emblems) });
     },
@@ -105,6 +111,7 @@ Alpine.data('master', id => {
           copy.skills = copy.skills.slice();
           if (field === 'skill') copy.skills[Number(input.dataset.skill)] = number(input);
           else if (field === 'ready') copy.ready = input.checked;
+          else if (field === 'research') copy.research = number(input);
           else copy.affinity = number(input);
           store.setMaster(id, copy);
         }

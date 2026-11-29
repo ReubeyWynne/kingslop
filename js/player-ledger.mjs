@@ -23,8 +23,10 @@ var HERO = { fields: ['level', 'stars', 'widget', 'skills'], level: 200, stars: 
 /* Masters you have unlocked: affinity level (0–100), whether the affinity bar is full and the
    next class waits on emblems (only at levels 9, 19 … 99), and the four skill levels (0 for not
    learned yet; null for unread). Per-master emblems are inventory balances keyed
-   master-emblems-{master}; general-master-emblem is the wildcard any master can use. */
-var MASTER = { fields: ['affinity', 'ready', 'skills'], affinity: 100, skill: 20, skills: 4 };
+   master-emblems-{master}; general-master-emblem is the wildcard any master can use. `research`
+   is the Special Research level (0–1000, open from Kindred Soul); it is optional, and a record
+   without it has not had it read. */
+var MASTER = { fields: ['affinity', 'ready', 'skills', 'research'], optional: ['research'], affinity: 100, skill: 20, skills: 4, research: 1000 };
 /* Pets you have tamed: level (1–100, null for unread) and whether the Advance at that level is done
    (only at levels 10, 20 … 100, where the level cap breaks). The skill level is the number of Advances. */
 var PET = { fields: ['level', 'advanced'], level: 100 };
@@ -88,7 +90,10 @@ function upgradeMasters(value) {
   return value;
 }
 function masterRecord(value) {
-  return object(value) && same(Object.keys(value).sort(), MASTER.fields.slice().sort()) && upTo(value.affinity, MASTER.affinity) && typeof value.ready === 'boolean' &&
+  var required = MASTER.fields.filter(function (field) { return !MASTER.optional.includes(field); });
+  return object(value) && same(Object.keys(value).filter(function (field) { return !MASTER.optional.includes(field); }).sort(), required.slice().sort()) &&
+    Object.keys(value).every(function (field) { return MASTER.fields.includes(field); }) &&
+    (value.research === undefined || upTo(value.research, MASTER.research)) && upTo(value.affinity, MASTER.affinity) && typeof value.ready === 'boolean' &&
     (!value.ready || value.affinity !== null && value.affinity >= 10 && value.affinity % 10 === 0) &&
     Array.isArray(value.skills) && value.skills.length === MASTER.skills && value.skills.every(function (level) { return upTo(level, MASTER.skill); });
 }

@@ -7,10 +7,10 @@ function storage(seed = {}) { const values = new Map(Object.entries(seed)); retu
 const sum = list => list.reduce((total, n) => total + n, 0);
 const confirmed = amount => ({ amount, status: 'confirmed', provenance: null });
 
-// Data: eight masters in unlock order, complete ladders and skills, totals that add up.
-const ids = ['valora', 'pan', 'roman', 'cassia', 'guinevere', 'wilson', 'aena', 'isnor'];
+// Data: ten masters in unlock order, complete ladders and skills, totals that add up.
+const ids = ['valora', 'pan', 'roman', 'cassia', 'guinevere', 'wilson', 'aena', 'isnor', 'olander', 'catherine'];
 assert.deepEqual(data.masters.map(m => m.id), ids);
-assert.deepEqual([...new Set(data.masters.map(m => m.unlockDay))], [113, 155, 197, 281]);
+assert.deepEqual([...new Set(data.masters.map(m => m.unlockDay))], [113, 155, 197, 281, 365]);
 for (const m of data.masters) {
   assert.equal(m.affinity.toNext.length, 101, m.id); assert.equal(m.affinity.percent.length, 101, m.id);
   assert.deepEqual(m.affinity.classes.map(c => c.level), [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100], m.id);
@@ -23,17 +23,21 @@ for (const m of data.masters) {
     assert.equal(skill.manuscripts, sum(skill.levels.map(l => l.manuscripts)), m.id + ' ' + skill.name);
     assert(skill.levels[0].requires && Number.isInteger(skill.levels[0].requires.affinity), m.id + ' ' + skill.name + ' unlock');
   }
-  assert.equal(m.verified, m.sources.length >= 2, m.id);
+  assert.equal(m.verified, m.sources.includes('game'), m.id);
+  // Special Research: five pages of 200 levels at 5, 10, 20, 30 and 60 emblems a level, 25,000 in all.
+  assert.deepEqual(m.research.map(p => [p.levels, p.emblems]), [[[1, 200], 5], [[201, 400], 10], [[401, 600], 20], [[601, 800], 30], [[801, 1000], 60]], m.id);
+  assert.equal(m.researchEmblems, 25000, m.id);
+  assert.equal(m.research.at(-1).percentAtEnd, 32, m.id);
   assert(['infantry', 'cavalry', 'archery', 'all'].includes(m.focus), m.id);
   for (const file of [m.id + '.webp', 'emblem-' + m.id + '.webp', 'talent-' + m.id + '.webp', ...[1, 2, 3, 4].map(n => 'skills/' + m.id + '-' + n + '.webp')]) assert(fs.existsSync(path.join(__dirname, '..', 'img/masters', file)), file);
 }
-assert.deepEqual(data.masters.filter(m => !m.verified).map(m => m.id), ['aena', 'isnor']);
+assert.deepEqual(data.masters.filter(m => !m.verified).map(m => m.id), []);
+assert.deepEqual(data.masters.find(m => m.id === 'wilson').skills[2].levels.at(-1).effects.map(e => e.value), [50, 20], 'Viking Bounty as the game pays it');
 // Every master says what it is for, and every talent and skill has a plain sentence with its values filled in.
 for (const m of data.masters) {
   for (const text of [m.scope, m.summary, m.who, m.talent.say, m.talent.ramp, ...m.skills.flatMap(s => [s.where, s.say, s.ramp])]) assert(typeof text === 'string' && text.length > 1 && !/[{}]/.test(text), m.id + ': ' + text);
   m.skills.forEach(s => s.levels.at(-1).effects.forEach(e => assert(s.say.includes(e.value.toLocaleString('en-US') + (e.percent ? '%' : '')), m.id + ' ' + s.name + ' names ' + e.stat)));
 }
-assert(!JSON.stringify(data).includes('specialResearch'), 'Special Research stays out until its emblem cost is confirmed');
 
 // Ledger: a typed masters section; ready only at a class gate.
 const store = Ledger.create(storage());
@@ -51,6 +55,16 @@ store.setBalance(Ledger.masterEmblemId('valora'), 12);
 assert.deepEqual(store.masters().emblems, { valora: 12 });
 store.setMaster('pan', null);
 assert.equal(store.masters().roster.pan, undefined);
+// Special Research is optional on a record: absent is unread, 0–1000 otherwise.
+store.setMaster('roman', { affinity: 100, research: 240 });
+assert.deepEqual(store.masters().roster.roman, { affinity: 100, ready: false, skills: [null, null, null, null], research: 240 });
+for (const bad of [{ research: 1001 }, { research: -1 }, { research: 1.5 }]) assert.throws(() => store.setMaster('roman', bad), JSON.stringify(bad));
+store.setMaster('roman', null);
+// Special Research is optional on a record: absent is unread, 0–1000 otherwise.
+store.setMaster('roman', { affinity: 100, research: 240 });
+assert.deepEqual(store.masters().roster.roman, { affinity: 100, ready: false, skills: [null, null, null, null], research: 240 });
+for (const bad of [{ research: 1001 }, { research: -1 }, { research: 1.5 }]) assert.throws(() => store.setMaster('roman', bad), JSON.stringify(bad));
+store.setMaster('roman', null);
 assert.throws(() => Ledger.create(storage()).importJSON(JSON.stringify(Object.assign(Ledger.empty(), { masters: { roster: { valora: { affinity: 9, ready: true, skills: [0, 0, 0, 0], extra: 1 } }, provenance: {} } }))));
 
 // Plan: nothing recorded is unknown, not zero.
@@ -76,6 +90,46 @@ assert.equal(plan.items[S.EMBLEM].amount, 160, 'cassia 160 fits, valora 50 alone
 // Unknown own emblems and general emblems are listed.
 plan = S.plan(snapshot({ valora: { affinity: 10, ready: true, skills: [0, 0, 0, 0] } }, { 'masters-manuscript': 0 }));
 assert.deepEqual(plan.unknown.sort(), ['general-master-emblem', 'master-emblems-valora']);
+
+// Special Research: Kindred Soul masters buy whole levels, own emblems first, then the cheapest next level for general ones.
+assert.equal(S.researchCost(S.find('valora'), 200), 5); assert.equal(S.researchCost(S.find('valora'), 201), 10); assert.equal(S.researchCost(S.find('valora'), 1000), 60);
+plan = S.plan(snapshot({ valora: { affinity: 100, ready: false, skills: [0, 0, 0, 0], research: 198 }, pan: { affinity: 100, ready: false, skills: [0, 0, 0, 0], research: 0 } }, { 'master-emblems-valora': 12, 'master-emblems-pan': 0, 'general-master-emblem': 23, 'masters-manuscript': 0 }));
+// Valora: 199 and 200 at 5 each from her own 12 (2 left over); general 23: Pan 1-4 at 5 (20), 3 left.
+assert.deepEqual(plan.masters.valora.research, { from: 198, to: 200, spend: 10, own: 10, general: 0 });
+assert.deepEqual(plan.masters.pan.research, { from: 0, to: 4, spend: 20, own: 0, general: 20 });
+assert.equal(plan.items[S.EMBLEM].amount, 30); assert.equal(plan.items[S.EMBLEM].left, 3); assert.deepEqual(plan.unknown, []);
+assert.equal(S.points(rules, 'prep', plan.masters.pan).emblems, 20 * 6000);
+// The class at 100 is paid first; research follows only if it is.
+plan = S.plan(snapshot({ cassia: { affinity: 100, ready: true, skills: [0, 0, 0, 0], research: 0 } }, { 'master-emblems-cassia': 360, 'general-master-emblem': 15, 'masters-manuscript': 0 }));
+assert.equal(plan.masters.cassia.emblems.spend, 360); assert.deepEqual(plan.masters.cassia.research, { from: 0, to: 3, spend: 15, own: 0, general: 15 });
+plan = S.plan(snapshot({ cassia: { affinity: 100, ready: true, skills: [0, 0, 0, 0], research: 0 } }, { 'master-emblems-cassia': 0, 'general-master-emblem': 300, 'masters-manuscript': 0 }));
+assert.equal(plan.masters.cassia.emblems.spend, 0); assert.equal(plan.masters.cassia.research, null); assert.equal(plan.items[S.EMBLEM].left, 300);
+// An unread research level at Kindred Soul is listed, not counted.
+plan = S.plan(snapshot({ valora: { affinity: 100, ready: false, skills: [0, 0, 0, 0] } }, { 'master-emblems-valora': 100, 'general-master-emblem': 0, 'masters-manuscript': 0 }));
+assert.equal(plan.masters.valora.research, null); assert.deepEqual(plan.unknown, ['master-research-valora']);
+assert.deepEqual(S.missing('master-research-valora'), { kind: 'research', master: S.find('valora') });
+plan = S.plan(snapshot({ valora: { affinity: 100, ready: false, skills: [0, 0, 0, 0], research: 1000 } }, { 'master-emblems-valora': 100, 'general-master-emblem': 0, 'masters-manuscript': 0 }));
+assert.equal(plan.masters.valora.research.spend, 0);
+
+// Special Research: Kindred Soul masters buy whole levels, own emblems first, then the cheapest next level for general ones.
+assert.equal(S.researchCost(S.find('valora'), 200), 5); assert.equal(S.researchCost(S.find('valora'), 201), 10); assert.equal(S.researchCost(S.find('valora'), 1000), 60);
+plan = S.plan(snapshot({ valora: { affinity: 100, ready: false, skills: [0, 0, 0, 0], research: 198 }, pan: { affinity: 100, ready: false, skills: [0, 0, 0, 0], research: 0 } }, { 'master-emblems-valora': 12, 'master-emblems-pan': 0, 'general-master-emblem': 23, 'masters-manuscript': 0 }));
+// Valora: levels 199 and 200 at 5 each from her own 12 (2 left over, and 201 costs 10); general 23: Pan levels 1-4 at 5, 3 left.
+assert.deepEqual(plan.masters.valora.research, { from: 198, to: 200, spend: 10, own: 10, general: 0 });
+assert.deepEqual(plan.masters.pan.research, { from: 0, to: 4, spend: 20, own: 0, general: 20 });
+assert.equal(plan.items[S.EMBLEM].amount, 30); assert.equal(plan.items[S.EMBLEM].left, 3); assert.deepEqual(plan.unknown, []);
+assert.equal(S.points(rules, 'prep', plan.masters.pan).emblems, 20 * 6000);
+// The class at 100 is paid first; research follows only if it is.
+plan = S.plan(snapshot({ cassia: { affinity: 100, ready: true, skills: [0, 0, 0, 0], research: 0 } }, { 'master-emblems-cassia': 360, 'general-master-emblem': 15, 'masters-manuscript': 0 }));
+assert.equal(plan.masters.cassia.emblems.spend, 360); assert.deepEqual(plan.masters.cassia.research, { from: 0, to: 3, spend: 15, own: 0, general: 15 });
+plan = S.plan(snapshot({ cassia: { affinity: 100, ready: true, skills: [0, 0, 0, 0], research: 0 } }, { 'master-emblems-cassia': 0, 'general-master-emblem': 300, 'masters-manuscript': 0 }));
+assert.equal(plan.masters.cassia.emblems.spend, 0); assert.equal(plan.masters.cassia.research, null); assert.equal(plan.items[S.EMBLEM].left, 300);
+// An unread research level at Kindred Soul is listed, not counted; a finished one takes nothing.
+plan = S.plan(snapshot({ valora: { affinity: 100, ready: false, skills: [0, 0, 0, 0] } }, { 'master-emblems-valora': 100, 'general-master-emblem': 0, 'masters-manuscript': 0 }));
+assert.equal(plan.masters.valora.research, null); assert.deepEqual(plan.unknown, ['master-research-valora']);
+assert.deepEqual(S.missing('master-research-valora'), { kind: 'research', master: S.find('valora') });
+plan = S.plan(snapshot({ valora: { affinity: 100, ready: false, skills: [0, 0, 0, 0], research: 1000 } }, { 'master-emblems-valora': 100, 'general-master-emblem': 0, 'masters-manuscript': 0 }));
+assert.equal(plan.masters.valora.research.spend, 0);
 
 // Manuscripts: whole steps, cheapest first, gated by affinity and skill totals.
 const valora = data.masters[0];
@@ -145,7 +199,7 @@ for (const file of fs.readdirSync(path.join(__dirname, '../i18n')).filter(f => f
   const text = read('i18n/' + file);
   for (const key of ['masters.nav', 'ev.deck.lede.masters', 'masters.title', 'masters.cardLede', 'masters.kicker', 'masters.metaTitle']) assert(text.includes('"' + key + '"'), file + ' lacks ' + key);
 }
-assert.match(read('masters/index.html'), /masterPoints.research/, 'the page says Special Research is not counted');
+assert.match(read('masters/index.html'), /masterPoints.research/, 'the page says how Special Research is counted');
 for (const m of data.masters) assert.match(read('_includes/masters/roster.html'), /data-deep-link="master-{{ master.id }}"/);
 
 console.log('Masters: data totals, art, ledger section, class gates, shared general emblems, whole-step manuscripts, unknowns, Town Centre totals, navigation and dictionaries pass.');

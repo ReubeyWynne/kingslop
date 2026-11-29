@@ -18,14 +18,18 @@ function present(snapshot) {
   const scored = Object.values(plan.masters).map(entry => ({ entry, points: MasterSpend.points(EventRules, 'prep', entry) }))
     .sort((a, b) => b.points.total - a.points.total || order(a.entry.id) - order(b.entry.id));
   const rows = scored.map(({ entry, points }) => {
-    const e = entry.emblems, m = entry.manuscripts;
+    const e = entry.emblems, r = entry.research, m = entry.manuscripts;
     const steps = m ? m.to.reduce((sum, level, at) => sum + level - m.from[at], 0) : 0;
+    const paid = e && e.spend ? e.spend : 0, studied = r && r.spend ? r.spend : 0;
+    const own = (paid ? e.ownUsed : 0) + (studied ? r.own : 0), general = (paid ? e.general : 0) + (studied ? r.general : 0);
     return {
       key: entry.id,
       name: entry.name,
       points: api.fmt(points.total),
-      emblems: e && e.spend
-        ? { b: api.fmt(e.spend), small: [fill('classStep', { name: e.className }), fill('emblemPieces', { own: api.fmt(e.ownUsed), general: api.fmt(e.general) })] }
+      emblems: paid || studied
+        ? { b: api.fmt(paid + studied), small: (paid ? [fill('classStep', { name: e.className })] : [])
+          .concat(studied ? [fill('researchSteps', { from: api.fmt(r.from), to: api.fmt(r.to) })] : [])
+          .concat([fill('emblemPieces', { own: api.fmt(own), general: api.fmt(general) })]) }
         : { plain: t('none'), small: [] },
       manuscripts: m
         ? { b: api.fmt(m.spend), small: [fill('skillSteps', { n: api.fmt(steps) })].concat(m.learningXp ? [fill('learning', { n: api.fmt(m.learningXp) })] : []) }
@@ -35,7 +39,7 @@ function present(snapshot) {
   const total = scored.reduce((sum, row) => sum + row.points.total, 0);
   // The same three-event table as every calculator: emblems and manuscripts each on their best days.
   let emblems = 0, books = 0;
-  scored.forEach(({ entry }) => { if (entry.emblems) emblems += entry.emblems.spend || 0; if (entry.manuscripts) books += entry.manuscripts.spend || 0; });
+  scored.forEach(({ entry }) => { if (entry.emblems) emblems += entry.emblems.spend || 0; if (entry.research) emblems += entry.research.spend || 0; if (entry.manuscripts) books += entry.manuscripts.spend || 0; });
   const events = [];
   if (emblems) events.push({ label: t('eventEmblems'), cells: globalThis.EventPoints.forItems({ 'master-emblem': emblems }) });
   if (books) events.push({ label: t('eventManuscripts'), cells: globalThis.EventPoints.forItems({ 'masters-manuscript': books }) });

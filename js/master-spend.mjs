@@ -16,15 +16,24 @@
      free once affinity allows it. Steps are paid whole, cheapest first across every
      master, which is the same rule as the building plan's points ceiling. A class the
      emblems pay for counts first, so the skills it opens can take manuscripts too.
-   Special Research, the large emblem sink from affinity 100, is left out until its emblem
-   cost per research is confirmed. Unknown levels or balances count as nothing and are
-   listed, so a total is never inflated. */
+   - Special Research: from Kindred Soul (affinity 100 with its class paid), each of its 1,000
+     levels costs that master's emblems at its page's price (5, 10, 20, 30, 60). After the
+     classes, each master's leftover own emblems buy whole levels in order, then general
+     emblems buy the cheapest next level across masters until none fits. A class pending at
+     100 is paid first; if it is not, no research is counted.
+   Unknown levels or balances count as nothing and are listed, so a total is never inflated. */
 import data from '../_data/masters.json' with { type: 'json' };
 import ledger from './player-ledger.mjs';
 import heroSpend from './hero-spend.mjs';
 
 var EMBLEM = 'master-emblem', GENERAL = 'general-master-emblem', MANUSCRIPT = 'masters-manuscript', ITEMS = [EMBLEM, MANUSCRIPT];
-var MASTERS = ((data && data.masters) || []).map(function (master) { return { id: master.id, name: master.name, unlockDay: master.unlockDay, verified: master.verified, classes: master.affinity.classes, skills: master.skills }; });
+var MASTERS = ((data && data.masters) || []).map(function (master) { return { id: master.id, name: master.name, unlockDay: master.unlockDay, verified: master.verified, classes: master.affinity.classes, skills: master.skills, research: master.research || [] }; });
+var RESEARCH_MAX = 1000;
+// Emblems for Special Research level `level` (1–1000), from the page it sits on.
+function researchCost(master, level) {
+  var page = master.research.find(function (entry) { return level >= entry.levels[0] && level <= entry.levels[1]; });
+  return page ? page.emblems : null;
+}
 var emblemId = ledger.masterEmblemId;
 var confirmed = ledger.confirmed;
 function find(id) { return MASTERS.find(function (master) { return master.id === id; }) || null; }
@@ -54,7 +63,7 @@ function plan(snapshot) {
   if (!owned.length) ITEMS.forEach(function (id) { note('masters', id); });
   owned.forEach(function (master) {
     var copy = roster[master.id];
-    masters[master.id] = { id: master.id, name: master.name, affinity: copy.affinity, talent: classAt(master, copy.affinity, copy.ready), emblems: null, manuscripts: null };
+    masters[master.id] = { id: master.id, name: master.name, affinity: copy.affinity, talent: classAt(master, copy.affinity, copy.ready), emblems: null, research: null, manuscripts: null };
     if (copy.affinity === null) { note('master-affinity-' + master.id, EMBLEM); note('master-affinity-' + master.id, MANUSCRIPT); }
   });
 
@@ -73,6 +82,36 @@ function plan(snapshot) {
     masters[master.id].emblems = { from: roster[master.id].affinity, to: roster[master.id].affinity, paid: Boolean(step), className: next.name, cost: cost, spend: step ? cost : 0, own: groups[at].own, ownUsed: step ? cost - picks[at].general : 0, general: picks[at].general };
     items[EMBLEM].amount += step ? cost : 0; used += picks[at].general;
   });
+  // Special Research: masters at Kindred Soul, or at 100 with the class just paid. Own leftovers first, in order.
+  var studying = [];
+  owned.forEach(function (master) {
+    var copy = roster[master.id], entry = masters[master.id];
+    if (copy.affinity !== 100 || !master.research.length) return;
+    if (copy.ready && !(entry.emblems && entry.emblems.paid)) return;
+    if (copy.research === undefined || copy.research === null) { note('master-research-' + master.id, EMBLEM); return; }
+    var own = confirmed(snapshot, emblemId(master.id));
+    if (own === null) { if (!copy.ready) note(emblemId(master.id), EMBLEM); own = 0; }
+    var spare = own - (entry.emblems ? entry.emblems.ownUsed : 0), state = { master: master, from: copy.research, to: copy.research, own: 0, general: 0 };
+    for (var cost = researchCost(master, state.to + 1); state.to < RESEARCH_MAX && cost !== null && cost <= spare; cost = researchCost(master, state.to + 1)) { spare -= cost; state.own += cost; state.to++; }
+    studying.push(state);
+  });
+  var free = general === null ? 0 : general - used;
+  for (;;) {
+    var pick = null;
+    studying.forEach(function (state) {
+      if (state.to >= RESEARCH_MAX) return;
+      var cost = researchCost(state.master, state.to + 1);
+      if (cost !== null && cost <= free && (!pick || cost < pick.cost)) pick = { state: state, cost: cost };
+    });
+    if (!pick) break;
+    free -= pick.cost; pick.state.general += pick.cost; pick.state.to++;
+  }
+  studying.forEach(function (state) {
+    var spend = state.own + state.general;
+    masters[state.master.id].research = { from: state.from, to: state.to, spend: spend, own: state.own, general: state.general };
+    items[EMBLEM].amount += spend; used += state.general;
+  });
+  if (studying.length && general === null) note(GENERAL, EMBLEM);
   items[EMBLEM].used = used;
   if (general === null) items[EMBLEM].pool = items[EMBLEM].left = null;
   else { items[EMBLEM].pool = general; items[EMBLEM].left = general - used; }
@@ -120,20 +159,21 @@ function budget(snapshot, known) {
 // Points one master's spendable pieces score in an event, each kind on its best day.
 function points(rules, event, entry) {
   var emblem = heroSpend.rate(rules, event, EMBLEM), manuscript = heroSpend.rate(rules, event, MANUSCRIPT);
-  var fromEmblems = entry.emblems && emblem ? entry.emblems.spend * emblem.rate : 0, fromManuscripts = entry.manuscripts && manuscript ? entry.manuscripts.spend * manuscript.rate : 0;
+  var emblems = (entry.emblems ? entry.emblems.spend : 0) + (entry.research ? entry.research.spend : 0);
+  var fromEmblems = emblem ? emblems * emblem.rate : 0, fromManuscripts = entry.manuscripts && manuscript ? entry.manuscripts.spend * manuscript.rate : 0;
   return { emblems: fromEmblems, manuscripts: fromManuscripts, total: fromEmblems + fromManuscripts, emblemDay: emblem && emblem.day, manuscriptDay: manuscript && manuscript.day };
 }
 // What an unknown id from the plan asks for, so pages can name it: { kind, master }.
 function missing(id) {
   if (id === 'masters') return { kind: 'masters', master: null };
-  var m = /^master-(affinity|skills|emblems)-([a-z][a-z0-9]*)$/.exec(id), master = m && find(m[2]);
+  var m = /^master-(affinity|skills|emblems|research)-([a-z][a-z0-9]*)$/.exec(id), master = m && find(m[2]);
   return master ? { kind: m[1], master: master } : null;
 }
 
 // The exports as one object: the default export, what the page's classic scripts read as
 // window.MasterSpend and what require() returns to the CommonJS checks.
-const api = { EMBLEM: EMBLEM, GENERAL: GENERAL, MANUSCRIPT: MANUSCRIPT, ITEMS: ITEMS.slice(), MASTERS: MASTERS, emblemId: emblemId, find: find, classAt: classAt, gate: gate, open: open, plan: plan, budget: budget, points: points, missing: missing };
+const api = { EMBLEM: EMBLEM, GENERAL: GENERAL, MANUSCRIPT: MANUSCRIPT, ITEMS: ITEMS.slice(), MASTERS: MASTERS, RESEARCH_MAX: RESEARCH_MAX, emblemId: emblemId, find: find, classAt: classAt, gate: gate, open: open, researchCost: researchCost, plan: plan, budget: budget, points: points, missing: missing };
 const exportedITEMS = api.ITEMS;
-export { EMBLEM, GENERAL, MANUSCRIPT, exportedITEMS as ITEMS, MASTERS, emblemId, find, classAt,
-  gate, open, plan, budget, points, missing };
+export { EMBLEM, GENERAL, MANUSCRIPT, exportedITEMS as ITEMS, MASTERS, RESEARCH_MAX, emblemId, find, classAt,
+  gate, open, researchCost, plan, budget, points, missing };
 export { api as default, api as 'module.exports' };
