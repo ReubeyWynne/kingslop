@@ -14,7 +14,7 @@ Opening Import from the header moves focus to the inbox heading as the inbox app
 
 | Screenshot | Destination | Rule |
 | --- | --- | --- |
-| Overview Resources | Inventory | The rightmost In Stock total already includes items. Do not add the columns. Rounded values keep the precision that the game shows. |
+| Overview Resources | Inventory | The rightmost In Stock total already includes items: it is the resource. Do not add the columns. The Items column, where it reads, is the packs' part (`pack-bread` …). Gold is read by its English name only for now. Rounded values keep the precision that the game shows. |
 | Overview Speedups | Inventory | Store minutes per kind. Read explicit duration units. |
 | Backpack | Inventory | Compare whole tiles against known tracked item signatures. Never add duplicate tiles or apply a newer screenshot's count twice. |
 | Pet List | Pet roster | Match the portrait and read its level badge. |
@@ -49,7 +49,7 @@ Choose or drop a `.pcap` or `.pcapng` of your own game session, up to 256 MiB. I
 | Heroes | Owned catalogue heroes, base level, star tier, widget level and observed Expedition skill levels. Training level does not replace base level. |
 | Masters | Affinity, Relationship Advancement, the four configured skill levels and the Special Research level where observed. The talent is not one of the four skills. |
 | Research | Completed Academy and War Academy levels. The capture does not set a queued research level or research speed. |
-| Resources | The city's bread, wood, stone, iron and gold from the login's resource snapshot, with the secured bread, wood, stone and iron added to each. Packs and resource chests in the backpack are proposed separately (`pack-bread`, `chest-custom-1` …). |
+| Resources | Bread, wood, stone and iron as the Overview's In Stock: the login's resource snapshot (the secured part included, as the town's Owns figure does) plus the backpack's packs, so they need a backpack snapshot too; gold from the snapshot alone. The packs' part (`pack-bread` …) and resource chests (`chest-custom-1` …) are proposed as well. |
 
 The lazily loaded `js/capture-import-worker.mjs` streams the file into the [portable reader](packages/kingshot/README.md). It returns only mapped account snapshots and warnings. Unrelated traffic and credentials never leave the reader. The inbox does not upload the file or put it in IndexedDB. Leaving the page clears unsaved capture reviews.
 

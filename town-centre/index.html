@@ -62,7 +62,7 @@ self: town
         </button>
       {% endfor %}
       </div>
-      <h3 class="town-subhead" data-i18n="town.packs">In packs</h3>
+      <h3 class="town-subhead" data-i18n="town.packs">Of that, in packs</h3>
       <div class="town-bag">
       {% for id in raw %}
         <button type="button" class="town-tile" data-count="pack-{{ id }}" :data-state="count('pack-{{ id }}').state" @click="edit('count', 'pack-{{ id }}', 'town.pack.{{ id }}'); $refs.edit.showModal()">
@@ -82,7 +82,7 @@ self: town
       {% endfor %}
       </div>
       <p class="town-gloss" data-i18n="town.resNote">Gathering earns event points. What you hold doesn't.</p>
-      <p class="town-gloss" data-i18n="town.chestNote">Supply chests give a random resource; custom chests give the one you choose (Lv.1: 10K bread or wood, 2K stone or 500 iron; ten times that a level). Secured packs and chests count with the rest.</p>
+      <p class="town-gloss" data-i18n="town.chestNote">Bread, wood, stone and iron are In Stock, as the game's Overview shows them: what your town owns, its secured part included, plus the packs in your backpack. Supply chests give a random resource; custom chests give the one you choose (Lv.1: 10K bread or wood, 2K stone or 500 iron; ten times that a level) and are not in In Stock.</p>
     </div>
 
     <div class="town-shelf" id="town-buildings" role="tabpanel" data-shelf="buildings" hidden :hidden="shelf !== 'buildings'">

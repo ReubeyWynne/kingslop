@@ -35,9 +35,9 @@ close(ga / gl, 250 / 400, 1e-9, 'planner: attack against lethality');
 assert.deepEqual(S.totals({ inf: { attack: 10, lethality: 0, defense: 0, health: 0 }, squads: { attack: 5 } }).inf.attack, 15);
 assert.equal(S.totals({}).arc.attack, null);
 
-// The purse: wallet and packs together, supply chests a quarter each, custom chests opened for what is short.
+// The purse: each resource as In Stock (packs already in it), supply chests a quarter each, custom chests opened for what is short.
 let p = S.purse({ bread: 100, 'pack-bread': 900, wood: 0, stone: 0, iron: 0, gold: 5, 'chest-supply-1k': 4, 'chest-custom-1': 3, 'truegold-dust': 2, 'tempered-truegold': 0 });
-assert.equal(p.pool.bread, 2000); assert.equal(p.pool.iron, 1000); assert.equal(p.pool.gold, 5);
+assert.equal(p.pool.bread, 1100, 'pack-bread is part of bread, not added to it'); assert.equal(p.pool.iron, 1000); assert.equal(p.pool.gold, 5);
 const cost = R.RESOURCES.map(() => 0); cost[R.RESOURCES.indexOf('iron')] = 1800;
 assert.equal(S.pay(p, cost), true); assert.equal(p.opened[1], 2); assert.equal(p.pool.iron, 200);
 cost[R.RESOURCES.indexOf('iron')] = 10000;
@@ -103,6 +103,7 @@ const proposed = projectCapture({ sections: {
   backpack: { at: 1, rows: [{ id: 100012, count: 3 }, { id: 100112, count: 2 }, { id: 100101, count: 4 }, { id: 100104, count: 1 }] }
 } }).rows;
 const value = id => proposed.find(r => r.id === id).value;
-assert.equal(value('bread'), 150); assert.equal(value('gold'), 7); assert.equal(value('pack-bread'), 5000); assert.equal(value('chest-custom-1'), 5);
+assert.equal(value('bread'), 5150, 'In Stock: the city with its secured part, and the packs');
+assert.equal(projectCapture({ sections: { resources: { at: 1, rows: [{ id: 102, count: 100 }, { id: 106, count: 7 }] } } }).rows.map(r => r.id).join(), 'gold', 'no In Stock without the backpack'); assert.equal(value('gold'), 7); assert.equal(value('pack-bread'), 5000); assert.equal(value('chest-custom-1'), 5);
 
 console.log('Research spend: simulator-checked stat values, the purse and chests, the plan\'s limits and order, KvK points against troops and the capture catalogue pass.');

@@ -77,9 +77,10 @@ function balance(have, id) { var v = have ? have[id] : undefined; return typeof 
 function purse(have) {
   var out = { pool: {}, chests: { 1: 0, 2: 0, 3: 0 }, unknown: [], opened: { 1: 0, 2: 0, 3: 0 } };
   RAW.concat(['gold']).forEach(function (r) {
-    var wallet = balance(have, r), pack = r === 'gold' ? 0 : balance(have, 'pack-' + r);
-    if (wallet === null && (r === 'gold' || pack === null)) { out.pool[r] = Infinity; out.unknown.push(r); return; }
-    out.pool[r] = (wallet || 0) + (pack || 0);
+    // A resource is the game's In Stock: the city's and the packs' together (pack-bread is only its packs' part).
+    var stock = balance(have, r);
+    if (stock === null) { out.pool[r] = Infinity; out.unknown.push(r); return; }
+    out.pool[r] = stock;
   });
   Object.keys(SUPPLY).forEach(function (size) {
     var n = balance(have, 'chest-supply-' + size);

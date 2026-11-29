@@ -27,7 +27,9 @@ function propose(rows, kind, id, value, at, label, labelKey, icon) {
   rows.push({ kind, id, value, at, label, ...(labelKey && { labelKey }), ...(icon && { icon }) });
 }
 
-// The city's resources: bread, wood, stone and iron with their secured parts added, and gold.
+/* The city's resources as the game's Overview shows In Stock: what the city owns (its secured part
+   included) plus what sits in packs in the backpack, so bread, wood, stone and iron need both
+   snapshots; pack-bread ... keeps the packs' part. Gold has no packs. */
 const WALLET = { bread: ['Bread', 'town.res.bread'], wood: ['Wood', 'town.res.wood'], stone: ['Stone', 'town.res.stone'], iron: ['Iron', 'town.res.iron'], gold: ['Gold', 'research.gold'] };
 
 function addInventory(rows, section, table = data.items, labels = data.inventory) {
@@ -210,7 +212,17 @@ export function projectCapture(account) {
   const academy = snapshot(account, 'academy');
   const warAcademy = snapshot(account, 'warAcademy');
   if (backpack) addInventory(rows, backpack);
-  if (resources) addInventory(rows, resources, data.wallet, WALLET);
+  if (resources) {
+    const city = [];
+    addInventory(city, resources, data.wallet, WALLET);
+    for (const row of city) {
+      if (row.id === 'gold') { rows.push(row); continue; }
+      if (!backpack) continue;
+      const pack = rows.find((r) => r.kind === 'inventory' && r.id === 'pack-' + row.id);
+      const total = row.value + (pack ? pack.value : 0);
+      if (integer(total, 0, MAX_BALANCE)) rows.push({ ...row, value: total, at: time(Math.max(resources.at ?? 0, backpack.at ?? 0)) ?? row.at });
+    }
+  }
   if (heroes) addRoster(rows, heroes, 'heroes', data.heroes, heroPatch);
   if (masters) addRoster(rows, masters, 'masters', data.masters, masterPatch);
   if (governor) addGovernor(rows, governor);
