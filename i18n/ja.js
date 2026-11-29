@@ -1401,6 +1401,8 @@ window.__BH_I18N_DATA["ja"] = {
   "masters.kicker": "マスターアカデミー",
   "masters.metaTitle": "マスター — dey.ci",
   "research.title": "研究",
+  "research.next": "次：{step}",
+  "research.setWhere": "現在の位置を設定",
   "research.filled": "必要な研究{n}件も、それぞれ必要な最低レベルで入力しました。",
   "research.takes": "必要なもの",
   "research.trees": "研究ツリー",

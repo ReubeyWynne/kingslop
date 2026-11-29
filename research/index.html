@@ -34,15 +34,16 @@ self: research
         {% for tree in data.trees %}{% assign families = data.families | where: "tree", tree.id %}
         <div class="rs-tree" id="research-{{ tree.id }}" role="tabpanel" aria-labelledby="rs-tab-{{ tree.id }}" data-tree="{{ tree.id }}"{% unless tree.id == 'battle' %} hidden{% endunless %} :hidden="tree !== '{{ tree.id }}'">
           <ol class="rs-families">{% for family in families %}
-            <li class="rs-family" data-family="{{ family.keys | first }}">
-              <img class="rs-icon" src="../img/research/{{ family.icon }}.webp" width="96" height="96" alt="" loading="lazy" decoding="async">
-              <div class="rs-family-body">
-                <p class="rs-family-head"><b lang="en">{{ family.family | escape }}</b> <span class="rs-family-now" x-text="familyNow('{{ family.keys | first }}')"></span></p>
-                <p class="rs-family-stat" lang="en">{{ family.stat | escape }}</p>
-                <ol class="rs-tiers">{% for key in family.keys %}{% assign tech = data.techs | where: "key", key | first %}{% assign tier = tech.name | remove_first: family.family | strip %}
-                  <li><button type="button" class="rs-tier" id="research-{{ key }}" data-tech="{{ key }}" :data-state="state('{{ key }}')" :aria-label="tierLabel('{{ key }}')" @click="open('{{ key }}')" disabled :disabled="!ready"><span class="rs-tier-n">{% if tier == '' %}Lv{% else %}{{ tier }}{% endif %}</span><span class="rs-tier-lv" x-text="tierLevel('{{ key }}')">? / {{ tech.max }}</span></button></li>{% endfor %}
-                </ol>
-              </div>
+            {% assign first = family.keys | first %}{% assign levels = 0 %}{% for key in family.keys %}{% assign tech = data.techs | where: "key", key | first %}{% assign levels = levels | plus: tech.max %}{% endfor %}
+            <li class="rs-family" id="research-{{ first }}" data-family="{{ first }}" :data-state="famState('{{ first }}')">
+              <button type="button" class="rs-row" @click="open('{{ first }}')" disabled :disabled="!ready" :aria-label="rowLabel('{{ first }}')">
+                <img class="rs-icon" src="../img/research/{{ family.icon }}.webp" width="96" height="96" alt="" loading="lazy" decoding="async">
+                <span class="rs-row-main">
+                  <span class="rs-row-top"><b lang="en">{{ family.family | escape }}</b><span class="rs-gain" x-text="familyNow('{{ first }}')"></span></span>
+                  <span class="rs-row-sub"><span class="rs-where"><span lang="en">{{ family.stat | escape }}</span> <span class="rs-pos" x-text="posText('{{ first }}')">{% if family.keys.size > 1 %}{{ family.keys.size }} tiers · {% endif %}{{ levels }} levels</span></span><span class="rs-row-next" x-text="nextText('{{ first }}')"></span></span>
+                </span>
+              </button>
+              <span class="rs-rule" aria-hidden="true"><span :style="'width:' + share('{{ first }}') + '%'"></span></span>
             </li>{% endfor %}
           </ol>
         </div>
@@ -84,6 +85,7 @@ self: research
         <div class="rs-sheet-head"><img :src="sheet.icon" alt="" width="96" height="96"><div><h2 id="rs-sheet-title" lang="en" x-text="sheet.name"></h2><p lang="en" x-text="sheet.stat"></p></div><button type="button" class="rs-close" @click="picking = null" aria-label="Close" data-i18n-key="research.close" data-i18n-attr="aria-label">×</button></div>
         <p class="rs-sheet-now" x-text="sheet.now"></p>
         <p class="sheet-label" data-i18n="research.yourLevel">Your level</p>
+        <div class="rs-tierpick" :hidden="sheet.tiers.length < 2"><template x-for="tab in sheet.tiers" :key="tab.i"><button type="button" :data-tier="tab.i" :aria-pressed="tab.pressed" :data-state="tab.state" x-text="tab.text" @click="sheetTier = tab.i"></button></template></div>
         <div class="rs-grid"><template x-for="option in sheet.grid" :key="option.value"><button type="button" :data-level="option.value" :aria-pressed="option.pressed" x-text="option.text" @click="choose(option.value)"></button></template></div>
         <p class="rs-filled" x-text="filledNote"></p>
         <template x-if="sheet.many"><label class="rs-many"><span class="sheet-label" data-i18n="research.level">Level</span><input type="number" min="0" :max="sheet.max" step="1" inputmode="numeric" :value="sheet.level" @change="choose($event.target.value)"></label></template>

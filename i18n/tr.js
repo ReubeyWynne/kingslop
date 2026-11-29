@@ -1400,6 +1400,8 @@ window.__BH_I18N_DATA["tr"] = {
   "masters.kicker": "Ustalar Akademisi",
   "masters.metaTitle": "Ustalar — dey.ci",
   "research.title": "Araştırma",
+  "research.next": "Sıradaki: {step}",
+  "research.setWhere": "Nerede olduğunu gir",
   "research.filled": "Gerektirdiği {n} araştırma da, her birinin gereken en düşük seviyesiyle dolduruldu.",
   "research.takes": "Gerekenler",
   "research.trees": "Araştırma ağaçları",

@@ -1401,6 +1401,8 @@ window.__BH_I18N_DATA["de"] = {
   "masters.kicker": "die Meisterakademie",
   "masters.metaTitle": "Meister — dey.ci",
   "research.title": "Forschung",
+  "research.next": "Als Nächstes: {step}",
+  "research.setWhere": "Trag ein, wo du stehst",
   "research.filled": "Außerdem {n} Forschungen eingetragen, die sie braucht, jeweils auf der geringsten nötigen Stufe.",
   "research.takes": "Was es braucht",
   "research.trees": "Forschungsbäume",

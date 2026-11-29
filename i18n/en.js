@@ -1875,6 +1875,8 @@ window.__BH_I18N_DATA["en"] = {
   "masters.title": "Masters",
   "masters.metaTitle": "Masters — dey.ci",
   "research.title": "Research",
+  "research.next": "Next: {step}",
+  "research.setWhere": "Set where you are",
   "research.filled": "Also filled in {n} researches it needs, at the least level each needs.",
   "research.takes": "What it takes",
   "research.trees": "Research trees",

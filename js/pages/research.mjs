@@ -15,7 +15,7 @@ const TREE_EN = { growth: 'Growth', economy: 'Economy', battle: 'Battle', infant
 const EMPTY = { levels: {}, speed: null, buildings: {} };
 // The tiers that make a family, by the key of its first tier.
 const FAMILY = {};
-R.TREES.forEach(tree => R.families(tree.id).forEach(family => { FAMILY[family.tiers[0].key] = family; }));
+R.TREES.forEach(tree => R.families(tree.id).forEach(family => { FAMILY[family.tiers[0].key] = R.familyOf(family.tiers[0].key); }));
 
 function read() {
   const snapshot = Alpine.store('ledger').snapshot;
@@ -72,15 +72,33 @@ Alpine.data('researchPage', () => ({
 
   // ── The trees ─────────────────────────────────────────────────────────
   treeCount(id) { const t = R.tree(id, this.mine.levels, null); return this.fmt(t.done) + '/' + this.fmt(t.levels); },
-  state(key) {
-    const tech = R.find(key), lv = R.level(this.mine.levels, key);
-    if (lv === null) return 'unread';
-    if (lv >= tech.max) return 'done';
-    if (R.blocker(tech, lv, this.mine.buildings, this.mine.levels)) return 'blocked';
-    return lv ? 'open' : 'none';
+  // A research line as one position: its tier numeral (I…VII) when it has tiers, and where you stand.
+  numeral(tech) { const family = R.familyOf(tech.key); return family.tiers.length > 1 ? tech.name.slice(family.family.length).trim() : ''; },
+  famState(first) {
+    const family = FAMILY[first], at = R.position(family, this.mine.levels);
+    if (!at.known) return 'unread';
+    if (at.complete) return 'done';
+    return R.blocker(at.tech, at.level, this.mine.buildings, this.mine.levels) ? 'blocked' : at.done ? 'open' : 'none';
   },
-  tierLevel(key) { const tech = R.find(key), lv = R.level(this.mine.levels, key); return lv === null ? '?' : lv >= tech.max ? '✓' : this.fmt(lv) + ' / ' + this.fmt(tech.max); },
-  tierLabel(key) { const tech = R.find(key), lv = R.level(this.mine.levels, key); return tech.name + ': ' + (lv === null ? '?' : this.fmt(lv)) + ' / ' + this.fmt(tech.max); },
+  posText(first) {
+    const family = FAMILY[first], at = R.position(family, this.mine.levels);
+    if (!at.known) return '· ?';
+    if (at.complete) return '· ✓';
+    const tier = this.numeral(at.tech), lv = this.fmt(at.level) + '/' + this.fmt(at.tech.max);
+    return '· ' + (tier ? tier + ' ' + lv : lv);
+  },
+  share(first) { const at = R.position(FAMILY[first], this.mine.levels); return at.known ? Math.round(at.done / at.total * 1000) / 10 : 0; },
+  rowLabel(first) { const family = FAMILY[first]; return family.family + ': ' + this.posText(first); },
+  // The row's right-hand note: the next level's time at your speed, what holds it back, or a prompt.
+  nextText(first) {
+    const family = FAMILY[first], at = R.position(family, this.mine.levels);
+    if (!at.known) return this.say('setWhere', 'Set where you are');
+    if (at.complete) return '';
+    const tech = at.tech, block = R.blocker(tech, at.level, this.mine.buildings, this.mine.levels);
+    if (block && block.kind === 'building') return this.say('needsBuilding', 'needs {building} {level}', { building: this.t('town.building.' + block.building, block.building), level: block.level });
+    if (block) return this.say('needsTech', 'needs {name} level {level}', { name: R.find(block.key).name, level: this.fmt(block.level) });
+    return this.say('next', 'Next: {step}', { step: this.duration(R.seconds(tech.levels[at.level].seconds, this.mine.speed)) });
+  },
   // What a family gives now, all its tiers together.
   familyNow(first) {
     const family = FAMILY[first];
@@ -121,38 +139,53 @@ Alpine.data('researchPage', () => ({
   get bonusesEmpty() { return this.bonuses.length ? '' : this.say('bonusesEmpty', 'Enter your research levels to see what they give.'); },
 
   // ── The level sheet ───────────────────────────────────────────────────
-  open(key) { this.picking = key; this.filled = 0; },
+  // Opens on a family at its position; the tier row picks which tier the level grid sets.
+  open(first) { this.picking = first; this.filled = 0; this.sheetTier = R.position(FAMILY[first], this.mine.levels).tier; },
+  sheetTier: 0,
   get filledNote() { return this.filled ? this.say('filled', 'Also filled in {n} researches it needs, at the least level each needs.', { n: this.fmt(this.filled) }) : ''; },
   get sheet() {
-    const key = this.picking;
-    if (!key) return null;
-    const tech = R.find(key), lv = R.level(this.mine.levels, key), at = lv || 0, many = tech.max > 20;
+    const first = this.picking;
+    if (!first) return null;
+    const family = FAMILY[first], at = R.position(family, this.mine.levels), tier = Math.min(this.sheetTier, family.tiers.length - 1), tech = family.tiers[tier];
+    // Your level in the chosen tier, read from your position: earlier tiers done, later ones 0.
+    const lv = !at.known ? null : tier < at.tier ? tech.max : tier > at.tier ? 0 : at.level, many = tech.max > 20;
     const grid = (many ? [0, tech.max] : Array.from({ length: tech.max + 1 }, (_, n) => n)).map(n => ({ value: n, text: n === tech.max && many ? this.say('max', 'Max') : this.fmt(n), pressed: String(lv === n) }));
+    const tiers = family.tiers.map((t, i) => ({ i, text: this.numeral(t), pressed: String(i === tier), state: !at.known ? 'unread' : i < at.tier || (i === at.tier && at.complete) ? 'done' : i === at.tier ? 'here' : 'ahead' }));
+    let total = 0;
+    family.tiers.forEach(t => { const v = R.level(this.mine.levels, t.key); if (v) total += R.valueAt(t, v); });
+    const top = family.tiers.reduce((n, t) => n + R.valueAt(t, t.max), 0);
     const out = {
-      key, name: tech.name, stat: tech.stat, icon: '../img/research/' + tech.icon + '.webp', max: tech.max, level: lv === null ? '' : lv, many, grid,
-      now: tech.unlock ? '' : (lv ? this.value(tech, R.valueAt(tech, lv)) + ' · ' : '') + this.say('top', 'top {n}', { n: this.value(tech, R.valueAt(tech, tech.max)) }),
-      next: at < tech.max, blocked: false, nextTitle: '', nextLine: '', costs: []
+      name: family.family, stat: family.stat, icon: '../img/research/' + family.icon + '.webp', tiers, max: tech.max, level: lv === null ? '' : lv, many, grid,
+      now: family.unlock ? '' : (total ? this.value(tech, total) + ' · ' : '') + this.say('top', 'top {n}', { n: this.value(tech, top) }),
+      next: at.known && !at.complete, blocked: false, nextTitle: '', nextLine: '', costs: []
     };
     if (out.next) {
-      const step = tech.levels[at], block = R.blocker(tech, at, this.mine.buildings, this.mine.levels), parts = [this.duration(R.seconds(step.seconds, this.mine.speed))];
-      if (!tech.unlock) parts.unshift(this.value(tech, step.value));
+      const t = at.tech, step = t.levels[at.level], block = R.blocker(t, at.level, this.mine.buildings, this.mine.levels), parts = [this.duration(R.seconds(step.seconds, this.mine.speed))];
+      if (!t.unlock) parts.unshift(this.value(t, step.value - (at.level ? t.levels[at.level - 1].value : 0)));
       if (block && block.kind === 'building') parts.push(this.say('needsBuilding', 'needs {building} {level}', { building: this.t('town.building.' + block.building, block.building), level: block.level }));
       else if (block) parts.push(this.say('needsTech', 'needs {name} level {level}', { name: R.find(block.key).name, level: this.fmt(block.level) }));
-      Object.assign(out, { blocked: Boolean(block), nextTitle: this.say('nextLevel', 'Level {n}', { n: this.fmt(at + 1) }), nextLine: parts.join(' · '), costs: this.costs(R.climb(tech, at, at + 1), false) });
+      const name = this.numeral(t), step1 = this.say('nextLevel', 'Level {n}', { n: this.fmt(at.level + 1) });
+      Object.assign(out, { blocked: Boolean(block), nextTitle: this.say('next', 'Next: {step}', { step: name ? name + ' ' + step1 : step1 }), nextLine: parts.join(' · '), costs: this.costs(R.climb(t, at.level, at.level + 1), false) });
     }
     return out;
   },
 
   // ── Writes ────────────────────────────────────────────────────────────
+  // A level in the chosen tier places the whole line (earlier tiers done, later ones 0) and the
+  // other lines the game needed first, at the least each needed. Not sure forgets this line.
   choose(value) {
-    const store = Alpine.store('ledger').store, key = this.picking;
-    if (!store || !key) return;
-    const raw = String(value).trim(), tech = R.find(key);
-    const n = raw === '' ? null : Math.max(0, Math.min(tech.max, Math.round(Number(raw))));
-    if (n !== null && !Number.isFinite(n)) return;
-    // The game only starts a level once its prerequisites are met, so those are filled in too, at the least they need.
-    const extra = n ? R.implied(key, n, this.mine.levels) : {};
-    try { store.setResearch(Object.assign(extra, { [key]: n })); this.filled = Object.keys(extra).length - (Object.hasOwn(extra, key) ? 1 : 0); this.seal = 'saved'; } catch (cause) { this.seal = 'failed'; }
+    const store = Alpine.store('ledger').store, first = this.picking;
+    if (!store || !first) return;
+    const family = FAMILY[first], tier = Math.min(this.sheetTier, family.tiers.length - 1), raw = String(value).trim();
+    let write;
+    if (raw === '') { write = {}; family.tiers.forEach(t => { write[t.key] = null; }); this.filled = 0; }
+    else {
+      const n = Math.max(0, Math.min(family.tiers[tier].max, Math.round(Number(raw))));
+      if (!Number.isFinite(n)) return;
+      write = R.placeWith(family, tier, n, this.mine.levels);
+      this.filled = new Set(Object.keys(write).map(k => R.familyOf(k)).filter(f => f !== family)).size;
+    }
+    try { store.setResearch(write); this.seal = 'saved'; } catch (cause) { this.seal = 'failed'; }
   },
   setSpeed(input) {
     const store = Alpine.store('ledger').store;

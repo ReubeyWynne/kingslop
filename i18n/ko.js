@@ -1401,6 +1401,8 @@ window.__BH_I18N_DATA["ko"] = {
   "masters.kicker": "마스터 아카데미",
   "masters.metaTitle": "마스터 — dey.ci",
   "research.title": "연구",
+  "research.next": "다음: {step}",
+  "research.setWhere": "현재 위치를 설정하세요",
   "research.filled": "필요한 연구 {n}개도 각각 필요한 최소 레벨로 채웠습니다.",
   "research.takes": "필요한 것",
   "research.trees": "연구 트리",

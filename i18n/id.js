@@ -1412,6 +1412,8 @@ window.__BH_I18N_DATA["id"] = {
   "masters.kicker": "Akademi Master",
   "masters.metaTitle": "Master — dey.ci",
   "research.title": "Riset",
+  "research.next": "Berikutnya: {step}",
+  "research.setWhere": "Atur posisimu",
   "research.filled": "Juga mengisi {n} riset yang dibutuhkannya, di level terendah yang dibutuhkan masing-masing.",
   "research.takes": "Yang dibutuhkan",
   "research.trees": "Pohon riset",

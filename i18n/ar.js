@@ -1398,6 +1398,8 @@ window.__BH_I18N_DATA["ar"] = {
   "masters.kicker": "أكاديمية الأساتذة",
   "masters.metaTitle": "الأساتذة — dey.ci",
   "research.title": "البحث",
+  "research.next": "التالي: {step}",
+  "research.setWhere": "حدّد أين وصلت",
   "research.filled": "مُلئت أيضًا {n} من الأبحاث التي يحتاجها، كلٌّ بأدنى مستوى يحتاجه.",
   "research.takes": "ما يتطلّبه",
   "research.trees": "أشجار البحث",

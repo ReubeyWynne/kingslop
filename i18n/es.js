@@ -1402,6 +1402,8 @@ window.__BH_I18N_DATA["es"] = {
   "masters.kicker": "la Academia de Maestros",
   "masters.metaTitle": "Maestros — dey.ci",
   "research.title": "Investigación",
+  "research.next": "Siguiente: {step}",
+  "research.setWhere": "Indica dónde estás",
   "research.filled": "También se anotaron {n} investigaciones que necesita, al nivel mínimo que necesita cada una.",
   "research.takes": "Lo que falta",
   "research.trees": "Árboles de investigación",

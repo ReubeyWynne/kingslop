@@ -76,6 +76,26 @@ assert(Object.keys(implied).length > 0);
 for (const [key, lv] of pt.levels[0].after) assert(implied[key] >= lv, key);
 assert.deepEqual(R.implied('a3092', 1, Object.fromEntries(Object.entries(implied).map(([k, v]) => [k, v + 0]))), {});
 assert.deepEqual(R.implied('a1001', 1, {}), {}, 'the first research needs nothing');
+// A line as one position: tier and level, earlier tiers done, later ones untouched.
+const line = R.familyOf('a3092');
+assert.equal(line.family, 'Precision Targeting'); assert.equal(R.familyOf(line.tiers[0].key), line);
+assert.deepEqual(R.position(line, {}), Object.assign(R.position(line, {}), { tier: 0, level: 0, known: false, done: 0, total: 27 }));
+const placed = R.place(line, 4, 5);
+assert.deepEqual(line.tiers.map(t => placed[t.key]), [3, 3, 4, 5, 5, 0]);
+const at = R.position(line, placed);
+assert.deepEqual([at.tier, at.level, at.known, at.done, at.complete], [4, 5, true, 20, false]);
+// A tier at its top stands at the start of the next; the last tier at its top completes the line.
+assert.deepEqual([R.position(line, R.place(line, 3, 5)).tier, R.position(line, R.place(line, 3, 5)).level], [4, 0]);
+assert.equal(R.position(line, R.place(line, 5, 6)).complete, true);
+// Placing a line places what it needed first, never lowering a line already further on.
+const withNeeds = R.placeWith(line, 4, 5, {});
+for (const t of line.tiers.slice(0, 5)) for (let l = 0; l < (t === line.tiers[4] ? 5 : t.max); l++) for (const [key, lv] of t.levels[l].after) {
+  const owner = R.familyOf(key), pos = R.position(owner, withNeeds), i = owner.tiers.findIndex(x => x.key === key);
+  if (owner !== line) assert(pos.tier > i || pos.tier === i && pos.level >= lv, key + ' placed for ' + t.name);
+}
+const ahead = Object.fromEntries(R.familyOf('a3001').tiers.map(t => [t.key, t.max]));
+const kept = R.placeWith(line, 4, 5, ahead);
+assert(R.familyOf('a3001').tiers.every(t => !(t.key in kept)), 'a line already done is left alone');
 
 // The save: research levels by key and the research speed, both optional.
 const store = Ledger.create(storage());

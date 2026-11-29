@@ -1401,6 +1401,8 @@ window.__BH_I18N_DATA["zh-Hans"] = {
   "masters.kicker": "导师学院",
   "masters.metaTitle": "导师 — dey.ci",
   "research.title": "研究",
+  "research.next": "下一步：{step}",
+  "research.setWhere": "设置你当前的进度",
   "research.filled": "也已填入它所需的 {n} 项研究，各按所需的最低等级。",
   "research.takes": "所需",
   "research.trees": "研究树",

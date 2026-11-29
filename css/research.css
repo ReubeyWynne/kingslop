@@ -15,31 +15,29 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
 .rs-tree-count { font: 400 .72rem/1 var(--body); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .rs-tree-row [aria-selected="true"] .rs-tree-count { color: var(--amber-dim); }
 
-/* A family: icon, name with what it gives now, its stat, then its tiers. */
+/* A research line is one row and one tap: icon, name and where you stand, its stat and what it gives
+   now, then the next step. A hairline under it fills with the line's levels done. */
 .rs-families { list-style: none; margin: 0; padding: 0; }
-.rs-family { display: grid; grid-template-columns: var(--icon-tile) minmax(0, 1fr); gap: .3rem .7rem; align-items: start; padding: .55rem 0; border-bottom: 1px solid var(--signal-line); }
-.rs-icon { width: var(--icon-tile); height: var(--icon-tile); object-fit: contain; margin-top: .1rem; }
-.rs-family-body { min-width: 0; }
-.rs-family-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 .6rem; margin: 0; }
-.rs-family-head b { font: 600 1rem/1.25 var(--display-2); color: var(--ink); overflow-wrap: anywhere; }
-.rs-family-now { color: var(--amber); font-variant-numeric: tabular-nums; font-size: .95rem; }
-.rs-family-stat { margin: 0 0 .3rem; font-size: .8rem; color: var(--ink-muted); overflow-wrap: anywhere; }
-
-/* Tier cells: the tier's numeral over your level; done in the signal, unread dashed, waiting dimmed. */
-.rs-tiers { list-style: none; margin: 0; padding: 0; display: flex; gap: .25rem; }
-.rs-tiers li { flex: 1 1 0; min-width: 0; max-width: 3.6rem; }
-.rs-tier { display: grid; justify-items: center; align-content: center; gap: .1rem; width: 100%; min-height: 44px; padding: .2rem .1rem; border: 1px solid var(--signal-line); border-radius: 2px; background: var(--void-2); color: var(--ink); cursor: pointer; font: inherit; }
-.rs-tier:hover, .rs-tier:focus-visible { border-color: var(--amber); outline: none; background: var(--signal-tint); }
-.rs-tier:disabled { cursor: default; }
-.rs-tier-n { font: 700 .68rem/1 var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); }
-.rs-tier-lv { font: 600 .9rem/1.1 var(--display-2); font-variant-numeric: tabular-nums; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
-.rs-tier[data-state="unread"] { border-style: dashed; border-color: rgba(157, 149, 127, .35); background: transparent; }
-.rs-tier[data-state="unread"] .rs-tier-lv { color: var(--ink-muted); font-weight: 400; }
-.rs-tier[data-state="none"] .rs-tier-lv { color: var(--ink-dim); }
-.rs-tier[data-state="open"] { border-color: var(--amber-dim); }
-.rs-tier[data-state="done"] { border-color: var(--amber); background: var(--signal-tint); }
-.rs-tier[data-state="done"] .rs-tier-lv, .rs-tier[data-state="done"] .rs-tier-n { color: var(--amber); }
-.rs-tier[data-state="blocked"] { opacity: .6; }
+.rs-family { position: relative; border-bottom: 1px solid var(--signal-line); }
+.rs-row { display: grid; grid-template-columns: var(--icon-tile) minmax(0, 1fr); gap: .7rem; align-items: center; width: 100%; padding: .45rem .2rem; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.rs-row:hover, .rs-row:focus-visible { background: var(--signal-tint); outline: none; }
+.rs-row:disabled { cursor: default; }
+.rs-icon { width: var(--icon-tile); height: var(--icon-tile); object-fit: contain; }
+.rs-row-main { display: grid; gap: .1rem; min-width: 0; }
+.rs-row-top, .rs-row-sub { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; min-width: 0; }
+.rs-row-top b { min-width: 0; font: 600 1rem/1.25 var(--display-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-row-sub { font-size: .82rem; color: var(--ink-muted); }
+.rs-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-pos { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.rs-gain { flex: none; color: var(--amber); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.rs-row-next { flex: none; max-width: 55%; color: var(--ink-dim); font-variant-numeric: tabular-nums; text-align: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-row-next:empty { display: none; }
+.rs-rule { position: absolute; inset-inline: 0; bottom: -1px; height: 1px; pointer-events: none; }
+.rs-rule span { display: block; height: 100%; background: var(--amber); }
+.rs-family[data-state="unread"] .rs-pos { color: var(--ink-muted); }
+.rs-family[data-state="unread"] .rs-row-next { font-style: italic; color: var(--ink-muted); }
+.rs-family[data-state="done"] .rs-pos { color: var(--amber); }
+.rs-family[data-state="blocked"] .rs-row-next { color: var(--amber-dim); }
 
 /* The answer. */
 .rs-speed { display: grid; gap: .15rem; max-width: 14rem; margin: 0 0 .7rem; }
@@ -79,6 +77,12 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
 .rs-close { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--ink-muted); font-size: 1.6rem; line-height: 1; cursor: pointer; }
 .rs-close:hover, .rs-close:focus-visible { color: var(--amber); outline: none; }
 .rs-sheet-now { margin: 0 0 .7rem; color: var(--amber); font-variant-numeric: tabular-nums; }
+.rs-tierpick { display: flex; flex-wrap: wrap; gap: .3rem; margin: .25rem 0 .5rem; }
+.rs-tierpick button { min-width: 2.75rem; min-height: 44px; padding: 0 .4rem; border: 1px solid var(--signal-line); border-radius: 2px; background: transparent; color: var(--ink-muted); font: 700 .85rem/1 var(--body); letter-spacing: .08em; cursor: pointer; }
+.rs-tierpick button[data-state="done"] { color: var(--amber); }
+.rs-tierpick button[data-state="here"] { color: var(--ink); border-color: var(--amber-dim); }
+.rs-tierpick button[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: var(--void); }
+.rs-tierpick button:hover, .rs-tierpick button:focus-visible { border-color: var(--amber); outline: none; }
 .rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.9rem, 1fr)); gap: .3rem; margin: .25rem 0 .6rem; }
 .rs-grid button, .rs-unsure { min-height: 44px; border: 1px solid var(--signal-line); border-radius: 2px; background: var(--void); color: var(--ink); font: .95rem/1.1 var(--display-2); font-variant-numeric: tabular-nums; cursor: pointer; }
 .rs-grid button:hover, .rs-grid button:focus-visible, .rs-unsure:hover, .rs-unsure:focus-visible { border-color: var(--amber); outline: none; }
@@ -101,4 +105,5 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
 }
 @media (min-width: 1100px) {
   .rs-families { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
+  .rs-families > li:last-child:nth-child(odd) { grid-column: 1; }
 }
