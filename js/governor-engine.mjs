@@ -96,104 +96,65 @@ function plan(kind, state, bag, options) {
     left[id] = have; start[id] = Math.max(1, have);
   });
   items(kind).forEach(function (item) { levels[item.id] = current(kind, state, item.id); });
+  // What the step from `from` to the next level is worth for its share of the starting bag.
+  function worth(item, from) {
+    var next = row(kind, from + 1), price = next.cost;
+    var gain = goal === 'score' ? (next.score === null || (from && row(kind, from).score === null) ? null : next.score - score(kind, from)) : (next.stat - stat(kind, from)) * weights[item.troop];
+    if (gain === null) return null;
+    var share = Object.keys(price).reduce(function (sum, id) { return sum + price[id] / start[id]; }, 0);
+    return { gain: gain, price: price, value: gain / Math.max(share, 1e-9) };
+  }
   while (steps.length < limit) {
     var best = null;
     items(kind).forEach(function (item, order) {
       var from = levels[item.id];
       if (from === null || from >= max(kind) || focus !== 'all' && item.troop !== focus) return;
-      var next = row(kind, from + 1), price = next.cost;
+      var price = row(kind, from + 1).cost;
       if (!affordable(price, left)) return;
-      var gain = goal === 'score' ? (next.score === null || (from && row(kind, from).score === null) ? null : next.score - score(kind, from)) : (next.stat - stat(kind, from)) * weights[item.troop];
-      if (gain === null || gain <= 0) return;
-      var share = Object.keys(price).reduce(function (sum, id) { return sum + price[id] / start[id]; }, 0);
-      var value = gain / Math.max(share, 1e-9), weight = weights[item.troop];
+      var w = worth(item, from);
+      if (!w || w.gain <= 0) return;
+      var gain = w.gain, value = w.value, weight = weights[item.troop];
       if (!best || value > best.value + 1e-12 || Math.abs(value - best.value) <= 1e-12 && (weight > best.weight || weight === best.weight && (from < best.from || from === best.from && order < best.order))) best = { item: item, from: from, value: value, gain: gain, price: price, order: order, weight: weight };
     });
     if (!best) break;
     Object.keys(best.price).forEach(function (id) { left[id] -= best.price[id]; });
     levels[best.item.id] = best.from + 1;
     var scoreGain = row(kind, best.from + 1).score === null || (best.from && row(kind, best.from).score === null) ? null : score(kind, best.from + 1) - score(kind, best.from);
-    steps.push({ id: best.item.id, troop: best.item.troop, from: best.from, to: best.from + 1, cost: best.price, stat: stat(kind, best.from + 1) - stat(kind, best.from), score: scoreGain, verified: verified(kind, best.from + 1) });
+    steps.push({ id: best.item.id, troop: best.item.troop, from: best.from, to: best.from + 1, cost: best.price, stat: stat(kind, best.from + 1) - stat(kind, best.from), score: scoreGain, value: best.value, before: best.from ? (worth(best.item, best.from - 1) || { value: null }).value : null, verified: verified(kind, best.from + 1) });
   }
   var scoreTotal = steps.every(function (step) { return step.score !== null; }) ? steps.reduce(function (sum, step) { return sum + step.score; }, 0) : null;
   var spent = zero(kind); steps.forEach(function (step) { add(spent, step.cost); });
   return { kind: kind, goal: goal, profile: profile, focus: focus, steps: steps, levels: levels, spent: spent, left: left, score: scoreTotal, truncated: steps.length >= limit };
 }
-/* Cost to reach, in order: the greedy planner run on past the bag, up to `target`. Each
-   step is the run of levels on one item with the most value for its share of the whole
-   route's materials, so a cheap level that opens a big one is bought with it. Value is
-   the profile's, as in `plan`. Steps the profile gives nothing for (a troop at 0, a level
-   with no published score) come last. Walking the bag along the route says, after each
-   step, what is still short. */
-function ahead(kind, state, target, bag, options) {
+/* Cost to reach: each item with a goal goes to it, and the planner spends up to `scale`
+   times the bag (twice by default) on the rest, less what the goals cost. A power spike
+   is a planned step worth at least a tenth more for its materials than the level before
+   it on the same item, by the value the planner ranks with; `spikes` lists the items that
+   take one. */
+function reach(kind, state, bag, goals, options) {
   options = options || {};
-  level(kind, target);
-  var profile = profileOf(options), goal = profile === 'score' ? 'score' : 'stats', weights = weightsOf(options) || { inf: 1, cav: 1, arc: 1 };
-  var troop = options.troop && options.troop !== 'all' ? options.troop : null;
-  var levels = {}, total = zero(kind), live = [];
-  items(kind).forEach(function (item, order) {
-    var from = current(kind, state, item.id);
+  var scale = options.scale || 2, levels = {}, free = {}, pinned = zero(kind), pinSteps = 0, pinScore = 0, pinUnverified = false;
+  items(kind).forEach(function (item) {
+    var from = current(kind, state, item.id), goal = goals && Object.hasOwn(goals, item.id) && goals[item.id] !== null ? level(kind, goals[item.id]) : null;
     levels[item.id] = from;
-    if (from === null || from >= target || troop && item.troop !== troop) return;
-    add(total, cost(kind, from, target));
-    live.push({ item: item, order: order });
+    free[item.id] = goal === null ? from : null;
+    if (from === null || goal === null || goal <= from) return;
+    levels[item.id] = goal;
+    add(pinned, cost(kind, from, goal)); pinSteps += goal - from;
+    for (var i = from + 1; i <= goal; i++) if (!verified(kind, i)) pinUnverified = true;
+    pinScore = pinScore === null || score(kind, goal) === null || (from && score(kind, from) === null) ? null : pinScore + score(kind, goal) - score(kind, from);
   });
-  var scale = {};
-  Object.keys(total).forEach(function (id) { scale[id] = Math.max(1, total[id]); });
-  function gainOf(item, from, to) {
-    if (goal === 'score') return row(kind, to).score === null || (from && row(kind, from).score === null) ? null : score(kind, to) - score(kind, from);
-    return (stat(kind, to) - stat(kind, from)) * weights[item.troop];
-  }
-  function scoreOf(from, to) { return row(kind, to).score === null || (from && row(kind, from).score === null) ? null : score(kind, to) - score(kind, from); }
-  var steps = [];
-  function push(item, from, to, valued) {
-    levels[item.id] = to;
-    var verifiedRun = true;
-    for (var i = from + 1; i <= to; i++) if (!verified(kind, i)) verifiedRun = false;
-    steps.push({ id: item.id, troop: item.troop, from: from, to: to, cost: cost(kind, from, to), stat: stat(kind, to) - stat(kind, from), score: scoreOf(from, to), valued: valued, verified: verifiedRun });
-  }
-  for (;;) {
-    var best = null;
-    live.forEach(function (entry) {
-      var item = entry.item, from = levels[item.id], share = 0, weight = weights[item.troop];
-      for (var to = from + 1; to <= target; to++) {
-        var price = row(kind, to).cost;
-        Object.keys(price).forEach(function (id) { share += price[id] / scale[id]; });
-        var gain = gainOf(item, from, to);
-        if (gain === null || gain <= 0) continue;
-        var value = gain / Math.max(share, 1e-12);
-        if (!best || value > best.value + 1e-12 || Math.abs(value - best.value) <= 1e-12 && (weight > best.weight || weight === best.weight && (from < best.from || from === best.from && entry.order < best.order))) best = { item: item, from: from, to: to, value: value, weight: weight, order: entry.order };
-      }
-    });
-    if (!best) break;
-    push(best.item, best.from, best.to, true);
-  }
-  live.forEach(function (entry) { var from = levels[entry.item.id]; if (from < target) push(entry.item, from, target, false); });
-  var spent = zero(kind), have = {};
-  Object.keys(spent).forEach(function (id) { have[id] = bag && Number.isSafeInteger(bag[id]) && bag[id] >= 0 ? bag[id] : null; });
-  steps.forEach(function (step) {
-    add(spent, step.cost);
-    step.short = {};
-    Object.keys(spent).forEach(function (id) { step.short[id] = Math.max(0, spent[id] - (have[id] || 0)); });
-    step.covered = Object.keys(step.short).every(function (id) { return step.short[id] === 0; });
-  });
-  return { kind: kind, target: target, troop: troop || 'all', profile: profile, steps: steps, groups: group(kind, steps), cost: total };
-}
-/* The route's stops: steps that take several items through the same levels one after
-   another become one group. A group never spans the point where the bag runs out. */
-function group(kind, steps) {
-  var out = [];
-  steps.forEach(function (step) {
-    var last = out[out.length - 1];
-    if (last && last.covered === step.covered && last.valued === step.valued && last.from === step.from && last.to === step.to && last.ids.indexOf(step.id) < 0) {
-      last.ids.push(step.id); last.troops.push(step.troop); add(last.cost, step.cost); last.score = last.score === null || step.score === null ? null : last.score + step.score;
-    } else out.push({ ids: [step.id], troops: [step.troop], from: step.from, to: step.to, cost: Object.assign({}, step.cost), score: step.score, valued: step.valued, covered: step.covered, verified: step.verified });
-    var now = out[out.length - 1];
-    now.short = Object.assign({}, step.short);
-    if (!step.verified) now.verified = false;
-  });
-  out.forEach(function (g) { g.stat = stat(kind, g.to) - stat(kind, g.from); });
-  return out;
+  var budget = {};
+  Object.keys(pinned).forEach(function (id) { var have = bag && Number.isSafeInteger(bag[id]) && bag[id] >= 0 ? bag[id] : 0; budget[id] = Math.max(0, have * scale - pinned[id]); });
+  var planned = plan(kind, free, budget, { profile: options.profile, weights: options.weights, limit: 5000 });
+  Object.keys(planned.levels).forEach(function (id) { if (free[id] !== null) levels[id] = planned.levels[id]; });
+  var spikes = [];
+  planned.steps.forEach(function (step) { if (step.before !== null && step.before > 0 && step.value >= 1.1 * step.before && spikes.indexOf(step.id) < 0) spikes.push(step.id); });
+  return {
+    kind: kind, levels: levels, cost: add(Object.assign({}, pinned), planned.spent), steps: pinSteps + planned.steps.length, spikes: spikes,
+    score: pinScore === null || planned.score === null ? null : pinScore + planned.score,
+    unverified: pinUnverified || planned.steps.some(function (step) { return !step.verified; })
+  };
 }
 // Event days that score governor score gains, with the points a score gain would be worth.
 function events(kind, gain) {
@@ -219,10 +180,29 @@ function describe(kind, index) {
 /* A sheet in the address. gov= holds one character per gear piece, then one per charm
    (0-9, a-z, A-Z for the level, "." for not set); bag= the materials in table order joined
    by "." (blank is not counted); p, gt and ct the troop profile and targets when they differ
-   from the defaults, and w the custom weights as 1_1_3. A sheet is { gear, charms, bag, prefs }, each keyed by id. */
+   from the defaults, w the custom weights as 1_1_3, and g the goals for Cost to reach. A sheet is { gear, charms, bag, prefs }, each keyed by id. */
 var DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', BAG_MAX = 1e9;
 var NAMES = ORDER.concat('score', 'custom');
-var PREFS = { profile: ['p', NAMES.concat(Object.keys(RETIRED))], weights: ['w', 'weights'], gearTarget: ['gt', 'gear'], charmTarget: ['ct', 'charms'] };
+var PREFS = { profile: ['p', NAMES.concat(Object.keys(RETIRED))], weights: ['w', 'weights'], gearTarget: ['gt', 'gear'], charmTarget: ['ct', 'charms'], goals: ['g', 'goals'] };
+/* Goals for Cost to reach, as one string in gov='s form: a level per gear piece then per
+   charm, "." where the planner chooses. */
+var GOALS = /^[0-9a-zA-Z.]{24}$/;
+function readGoals(text) {
+  var out = { gear: {}, charms: {} };
+  if (typeof text !== 'string' || !GOALS.test(text)) return out;
+  var gearCount = items('gear').length;
+  for (var i = 0; i < text.length; i++) {
+    var kind = i < gearCount ? 'gear' : 'charms', item = items(kind)[i < gearCount ? i : i - gearCount], value = DIGITS.indexOf(text.charAt(i));
+    if (text.charAt(i) !== '.' && value >= 0 && value <= max(kind)) out[kind][item.id] = value;
+  }
+  return out;
+}
+function writeGoals(goals) {
+  var text = ['gear', 'charms'].map(function (kind) {
+    return items(kind).map(function (item) { var value = goals && goals[kind] && goals[kind][item.id]; return Number.isInteger(value) ? DIGITS[level(kind, value)] : '.'; }).join('');
+  }).join('');
+  return /^\.+$/.test(text) ? '' : text;
+}
 function prefDefaults() { return { profile: 'bear', gearTarget: max('gear'), charmTarget: max('charms') }; }
 function encodeLink(sheet) {
   var out = { gov: ['gear', 'charms'].map(function (kind) {
@@ -259,6 +239,7 @@ function readLink(search) {
     var key = keys[k], rule = PREFS[key], raw = params.get(rule[0]);
     if (raw === null) continue;
     if (Array.isArray(rule[1])) { if (!rule[1].includes(raw)) return invalid; sheet.prefs[key] = raw; }
+    else if (rule[1] === 'goals') { if (!GOALS.test(raw)) return invalid; sheet.prefs[key] = raw; }
     else if (rule[1] === 'weights') { if (!parseWeights(raw.replace(/_/g, ':'))) return invalid; sheet.prefs[key] = raw.replace(/_/g, ':'); }
     else { var n = Number(raw); if (!/^\d+$/.test(raw) || n < 1 || n > max(rule[1])) return invalid; sheet.prefs[key] = n; }
   }
@@ -268,9 +249,9 @@ function readLink(search) {
 
 // The exports as one object: the default export, what the page's classic scripts read as
 // window.Governor and what require() returns to the CommonJS checks.
-const api = { data: data, max: max, items: items, stat: stat, score: score, verified: verified, cost: cost, toTarget: toTarget, plan: plan, ahead: ahead, profiles: function () { return NAMES.slice(); }, weights: weightsOf, parseWeights: parseWeights, WEIGHTS: WEIGHTS, events: events, describe: describe, prefDefaults: prefDefaults, encodeLink: encodeLink, readLink: readLink };
+const api = { data: data, max: max, items: items, stat: stat, score: score, verified: verified, cost: cost, toTarget: toTarget, plan: plan, reach: reach, readGoals: readGoals, writeGoals: writeGoals, profiles: function () { return NAMES.slice(); }, weights: weightsOf, parseWeights: parseWeights, WEIGHTS: WEIGHTS, events: events, describe: describe, prefDefaults: prefDefaults, encodeLink: encodeLink, readLink: readLink };
 const exportedProfiles = api.profiles;
-export { data, max, items, stat, score, verified, cost, toTarget, plan, ahead,
+export { data, max, items, stat, score, verified, cost, toTarget, plan, reach, readGoals, writeGoals,
   exportedProfiles as profiles, weightsOf as weights, parseWeights, WEIGHTS, events, describe,
   prefDefaults, encodeLink, readLink };
 export { api as default, api as 'module.exports' };
