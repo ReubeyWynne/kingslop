@@ -36,7 +36,7 @@ self: governor
           <button type="button" role="tab" aria-selected="false" tabindex="-1" data-value="reach" @click="tabsSelect($el)" data-i18n="gov.costToReach">Cost to reach</button>
         </div>
 
-        <div class="gov-mode" data-planner="spendPanel" :hidden="mode !== 'spend'">
+        <div class="gov-mode" data-planner="spendPanel">
           <label class="gov-priority"><span class="sheet-label" data-i18n="gov.priority">Priority</span><select data-planner="profile" :value="plan.options.profile" @change="setProfile($event.target, $refs.weights)">{% include priority-options.html score=true %}</select></label>
           <p class="gov-gloss" data-planner="profileNote" x-text="profileNote" :hidden="!profileNote"></p>
         </div>
@@ -56,8 +56,34 @@ self: governor
           <div class="gov-events" data-planner="events" x-effect="placeEvents($el)"></div>
           <p class="gov-applied" data-planner="applied" hidden :hidden="!anyApply"><button type="button" data-planner="apply" data-kind="gear" :hidden="!applyState('gear').show" :data-state="applyState('gear').back ? 'applied' : 'planned'" x-text="applyLabel('gear')" @click="apply('gear')"></button><button type="button" data-planner="apply" data-kind="charms" :hidden="!applyState('charms').show" :data-state="applyState('charms').back ? 'applied' : 'planned'" x-text="applyLabel('charms')" @click="apply('charms')"></button></p>
         </div>
+        {% assign routeKinds = "gear,charms" | split: "," %}<div class="gov-route" data-planner="route" hidden :hidden="!plan.route">{% for kind in routeKinds %}
+          <template x-if="plan.route && plan.route.{{ kind }}.head.length"><section class="gov-route-kind" data-kind="{{ kind }}">
+          <h3 x-text="plan.route.{{ kind }}.title"></h3>
+          <ol class="gov-route-list"><template x-for="g in plan.route.{{ kind }}.head" :key="g.key"><li class="gov-route-step" :data-covered="g.covered" :data-mark="g.mark ? say('routePast') : null">
+            <span class="gov-route-art" :data-gem="String(g.art.gem)"><span :class="g.art.gem ? 'gov-gem' : 'gov-card'" :data-state="g.art.state" :data-tier="g.art.tier"><img :src="g.art.src" alt="" width="72" height="72"></span></span>
+            <span class="gov-route-text">
+              <span class="gov-route-name" x-text="g.name"></span>
+              <span class="gov-route-levels"><span x-text="g.levels"></span><span x-show="!g.verified"> ◇</span></span>
+              <span class="gov-route-gain" x-text="g.gain"></span>
+              <span class="gov-route-cost"><template x-for="c in g.cost" :key="c.id"><span :title="c.title"><img class="gov-icon" :src="c.src" alt="" width="40" height="40"><span x-text="c.text"></span></span></template></span>
+              <span class="gov-route-short" x-show="g.short.length"><span x-text="say('routeShort')"></span><template x-for="c in g.short" :key="c.id"><span :title="c.title"><img class="gov-icon" :src="c.src" alt="" width="40" height="40"><span x-text="c.text"></span></span></template></span>
+            </span>
+          </li></template></ol>
+          <details class="fold gov-route-more" id="governor-route-{{ kind }}" :hidden="!plan.route.{{ kind }}.rest.length"><summary x-text="plan.route.{{ kind }}.more"></summary>
+          <ol class="gov-route-list" :style="'--route-start: ' + plan.route.{{ kind }}.head.length"><template x-for="g in plan.route.{{ kind }}.rest" :key="g.key"><li class="gov-route-step" :data-covered="g.covered" :data-mark="g.mark ? say('routePast') : null">
+            <span class="gov-route-art" :data-gem="String(g.art.gem)"><span :class="g.art.gem ? 'gov-gem' : 'gov-card'" :data-state="g.art.state" :data-tier="g.art.tier"><img :src="g.art.src" alt="" width="72" height="72"></span></span>
+            <span class="gov-route-text">
+              <span class="gov-route-name" x-text="g.name"></span>
+              <span class="gov-route-levels"><span x-text="g.levels"></span><span x-show="!g.verified"> ◇</span></span>
+              <span class="gov-route-gain" x-text="g.gain"></span>
+              <span class="gov-route-cost"><template x-for="c in g.cost" :key="c.id"><span :title="c.title"><img class="gov-icon" :src="c.src" alt="" width="40" height="40"><span x-text="c.text"></span></span></template></span>
+              <span class="gov-route-short" x-show="g.short.length"><span x-text="say('routeShort')"></span><template x-for="c in g.short" :key="c.id"><span :title="c.title"><img class="gov-icon" :src="c.src" alt="" width="40" height="40"><span x-text="c.text"></span></span></template></span>
+            </span>
+          </li></template></ol>
+          </details>
+        </section></template>{% endfor %}</div>
         <p class="gov-note" data-planner="notes" hidden :hidden="!plan.notes" x-text="plan.notes"></p>
-        <details id="weights" class="fold" data-planner="weightsFold" x-ref="weights" :hidden="!weights || mode !== 'spend'">
+        <details id="weights" class="fold" data-planner="weightsFold" x-ref="weights" :hidden="!weights">
           <summary data-i18n="gear.advancedWeights">Advanced: custom weights</summary>
           <div class="gov-weights" role="group" aria-labelledby="gov-weights-label" data-planner="weights"><span id="gov-weights-label" class="sheet-label" data-i18n="gov.weights">Weights</span>
             {% assign weighted = "inf,cav,arc" | split: "," %}{% for troop in weighted %}<label><span data-i18n="gear.{{ troop }}">{% case troop %}{% when "inf" %}Infantry{% when "cav" %}Cavalry{% else %}Archer{% endcase %}</span><input type="number" min="0" max="10" step="0.1" inputmode="decimal" data-troop="{{ troop }}" data-planner="weight" :value="weights ? String(weights['{{ troop }}']) : ''" @change="setWeight($event.target)"></label>{% endfor %}

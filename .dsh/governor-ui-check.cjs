@@ -87,6 +87,9 @@ withBrowser({ root }, async ({ browser, origin }) => {
     assert.match(await row('arc-1').locator('.gov-row-gear').textContent(), /→ Blue 0★ 1★|→ Blue 1★/);
     assert.equal(await row('inf-1').getAttribute('data-moved'), 'false');
     assert.equal(await page.locator('.gov-row-gear[data-tally="unknown"]').count(), 1);
+    // The way there, best value first: archer gear only, and short from the first step with no vision.
+    assert.ok(await page.locator('.gov-route-kind[data-kind="gear"] .gov-route-step').count() > 0);
+    assert.match(await page.locator('.gov-route-kind[data-kind="gear"] .gov-route-name').first().textContent(), /Ring|Staff/);
     await page.click('[role="tab"][data-value="spend"]');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, 'no sideways scroll at ' + width);
     await page.screenshot({ path: path.join(output, width + '.png'), fullPage: true });

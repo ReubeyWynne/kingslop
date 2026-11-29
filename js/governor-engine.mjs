@@ -119,6 +119,92 @@ function plan(kind, state, bag, options) {
   var spent = zero(kind); steps.forEach(function (step) { add(spent, step.cost); });
   return { kind: kind, goal: goal, profile: profile, focus: focus, steps: steps, levels: levels, spent: spent, left: left, score: scoreTotal, truncated: steps.length >= limit };
 }
+/* Cost to reach, in order: the greedy planner run on past the bag, up to `target`. Each
+   step is the run of levels on one item with the most value for its share of the whole
+   route's materials, so a cheap level that opens a big one is bought with it. Value is
+   the profile's, as in `plan`. Steps the profile gives nothing for (a troop at 0, a level
+   with no published score) come last. Walking the bag along the route says, after each
+   step, what is still short. */
+function ahead(kind, state, target, bag, options) {
+  options = options || {};
+  level(kind, target);
+  var profile = profileOf(options), goal = profile === 'score' ? 'score' : 'stats', weights = weightsOf(options) || { inf: 1, cav: 1, arc: 1 };
+  var troop = options.troop && options.troop !== 'all' ? options.troop : null;
+  var levels = {}, total = zero(kind), live = [];
+  items(kind).forEach(function (item, order) {
+    var from = current(kind, state, item.id);
+    levels[item.id] = from;
+    if (from === null || from >= target || troop && item.troop !== troop) return;
+    add(total, cost(kind, from, target));
+    live.push({ item: item, order: order });
+  });
+  var scale = {};
+  Object.keys(total).forEach(function (id) { scale[id] = Math.max(1, total[id]); });
+  function gainOf(item, from, to) {
+    if (goal === 'score') return row(kind, to).score === null || (from && row(kind, from).score === null) ? null : score(kind, to) - score(kind, from);
+    return (stat(kind, to) - stat(kind, from)) * weights[item.troop];
+  }
+  function scoreOf(from, to) { return row(kind, to).score === null || (from && row(kind, from).score === null) ? null : score(kind, to) - score(kind, from); }
+  var steps = [];
+  function push(item, from, to, valued) {
+    levels[item.id] = to;
+    var verifiedRun = true;
+    for (var i = from + 1; i <= to; i++) if (!verified(kind, i)) verifiedRun = false;
+    steps.push({ id: item.id, troop: item.troop, from: from, to: to, cost: cost(kind, from, to), stat: stat(kind, to) - stat(kind, from), score: scoreOf(from, to), valued: valued, verified: verifiedRun });
+  }
+  for (;;) {
+    var best = null;
+    live.forEach(function (entry) {
+      var item = entry.item, from = levels[item.id], share = 0, weight = weights[item.troop];
+      for (var to = from + 1; to <= target; to++) {
+        var price = row(kind, to).cost;
+        Object.keys(price).forEach(function (id) { share += price[id] / scale[id]; });
+        var gain = gainOf(item, from, to);
+        if (gain === null || gain <= 0) continue;
+        var value = gain / Math.max(share, 1e-12);
+        if (!best || value > best.value + 1e-12 || Math.abs(value - best.value) <= 1e-12 && (weight > best.weight || weight === best.weight && (from < best.from || from === best.from && entry.order < best.order))) best = { item: item, from: from, to: to, value: value, weight: weight, order: entry.order };
+      }
+    });
+    if (!best) break;
+    push(best.item, best.from, best.to, true);
+  }
+  live.forEach(function (entry) { var from = levels[entry.item.id]; if (from < target) push(entry.item, from, target, false); });
+  var spent = zero(kind), have = {};
+  Object.keys(spent).forEach(function (id) { have[id] = bag && Number.isSafeInteger(bag[id]) && bag[id] >= 0 ? bag[id] : null; });
+  steps.forEach(function (step) {
+    add(spent, step.cost);
+    step.short = {};
+    Object.keys(spent).forEach(function (id) { step.short[id] = Math.max(0, spent[id] - (have[id] || 0)); });
+    step.covered = Object.keys(step.short).every(function (id) { return step.short[id] === 0; });
+  });
+  return { kind: kind, target: target, troop: troop || 'all', profile: profile, steps: steps, groups: group(kind, steps), cost: total };
+}
+/* The route as the page lists it: steps that take several items through the same levels
+   one after another become one group, and so do a group's next levels on the same items.
+   A group never spans the point where the bag runs out. */
+function group(kind, steps) {
+  var out = [];
+  function same(a, b) { return a.length === b.length && a.every(function (id, i) { return id === b[i]; }); }
+  steps.forEach(function (step) {
+    var last = out[out.length - 1];
+    if (last && last.covered === step.covered && last.valued === step.valued && last.from === step.from && last.to === step.to && last.ids.indexOf(step.id) < 0) {
+      last.ids.push(step.id); last.troops.push(step.troop); add(last.cost, step.cost); last.score = last.score === null || step.score === null ? null : last.score + step.score;
+    } else out.push({ ids: [step.id], troops: [step.troop], from: step.from, to: step.to, cost: Object.assign({}, step.cost), score: step.score, valued: step.valued, covered: step.covered, verified: step.verified });
+    var now = out[out.length - 1];
+    now.short = Object.assign({}, step.short);
+    if (!step.verified) now.verified = false;
+  });
+  // A finished group followed by the same items' next levels is one longer group.
+  var merged = [];
+  out.forEach(function (g) {
+    var last = merged[merged.length - 1];
+    if (last && same(last.ids, g.ids) && last.to === g.from && last.covered === g.covered && last.valued === g.valued) {
+      last.to = g.to; add(last.cost, g.cost); last.score = last.score === null || g.score === null ? null : last.score + g.score; last.short = g.short; last.verified = last.verified && g.verified;
+    } else merged.push(g);
+  });
+  merged.forEach(function (g) { g.stat = stat(kind, g.to) - stat(kind, g.from); });
+  return merged;
+}
 // Event days that score governor score gains, with the points a score gain would be worth.
 function events(kind, gain) {
   spec(kind);
@@ -192,9 +278,9 @@ function readLink(search) {
 
 // The exports as one object: the default export, what the page's classic scripts read as
 // window.Governor and what require() returns to the CommonJS checks.
-const api = { data: data, max: max, items: items, stat: stat, score: score, verified: verified, cost: cost, toTarget: toTarget, plan: plan, profiles: function () { return NAMES.slice(); }, weights: weightsOf, parseWeights: parseWeights, WEIGHTS: WEIGHTS, events: events, describe: describe, prefDefaults: prefDefaults, encodeLink: encodeLink, readLink: readLink };
+const api = { data: data, max: max, items: items, stat: stat, score: score, verified: verified, cost: cost, toTarget: toTarget, plan: plan, ahead: ahead, profiles: function () { return NAMES.slice(); }, weights: weightsOf, parseWeights: parseWeights, WEIGHTS: WEIGHTS, events: events, describe: describe, prefDefaults: prefDefaults, encodeLink: encodeLink, readLink: readLink };
 const exportedProfiles = api.profiles;
-export { data, max, items, stat, score, verified, cost, toTarget, plan,
+export { data, max, items, stat, score, verified, cost, toTarget, plan, ahead,
   exportedProfiles as profiles, weightsOf as weights, parseWeights, WEIGHTS, events, describe,
   prefDefaults, encodeLink, readLink };
 export { api as default, api as 'module.exports' };

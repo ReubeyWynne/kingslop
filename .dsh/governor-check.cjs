@@ -95,6 +95,24 @@ assert.equal(G.toTarget('gear', { 'inf-1': 57 }, 58, {}).unverified, true);
 const archers = G.toTarget('gear', gear, 4, {}, { troop: 'arc' });
 assert.deepEqual(archers.unknown, ['arc-2']); assert.equal(archers.steps, 4); assert.equal(archers.levels['arc-1'], 4); assert.equal(archers.levels['inf-1'], 0);
 
+// Cost to reach, in order: the same total as the target, best value first, and short only once the bag runs out.
+const route = G.ahead('gear', gear, 4, { satin: 20000, 'gilded-threads': 200, 'artisans-vision': 0 });
+assert.deepEqual(route.cost, target.cost);
+const routed = G.cost('gear', 0, 0); route.steps.forEach(step => Object.keys(step.cost).forEach(id => { routed[id] += step.cost[id]; }));
+assert.deepEqual(routed, target.cost, 'the route adds up to the cost to reach');
+assert.equal(route.steps[0].id, 'arc-1', 'Bear first starts with archers');
+assert.ok(route.steps[0].covered && !route.steps[route.steps.length - 1].covered);
+const firstShort = route.steps.findIndex(step => !step.covered);
+assert.ok(route.steps.slice(firstShort).every(step => !step.covered), 'once short, always short');
+assert.equal(route.steps[route.steps.length - 1].short.satin, target.cost.satin - 20000);
+assert.ok(route.groups.length < route.steps.length && route.groups.every(g => g.ids.length && g.to > g.from));
+assert.ok(G.ahead('gear', gear, 4, {}, { troop: 'arc' }).steps.every(step => step.troop === 'arc'));
+const zeroCav = G.ahead('gear', gear, 4, {}, { profile: 'custom', weights: '1:0:1' });
+assert.ok(zeroCav.steps.filter(step => step.troop === 'cav').every(step => !step.valued), 'a troop at 0 comes last, with no gain');
+assert.equal(zeroCav.steps[zeroCav.steps.length - 1].troop, 'cav');
+// One charm's levels one after another are one group.
+assert.ok(G.ahead('charms', { 'arc-1-1': 4 }, 6, {}).groups.length === 1);
+
 // Events: score rows from the shared rules; Brawl gear 22 per score, charm 70 in prep.
 assert.deepEqual(G.events('gear', 100).map(e => [e.event, e.day, e.rate]), [['prep', 5, 36], ['brawl', 5, 22], ['brawl', 6, 22]]);
 assert.equal(G.events('charms', 1).length, 11);

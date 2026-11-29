@@ -72,6 +72,28 @@
 .gov-main .gov-bag label[data-kind="charms"] { padding-inline-start: .4rem; }
 .gov-main .gov-bag input[type="number"] { text-align: center; border-bottom-color: var(--signal-line); }
 
+/* Cost to reach, best value first: groups of steps the bag covers, then a rule where it runs out, then what is short. */
+.gov-route-kind h3 { font-size: 1.05rem; margin: 1rem 0 .3rem; }
+.gov-route-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--signal-line); counter-reset: route; }
+.gov-route-more .gov-route-list { counter-reset: route var(--route-start, 0); }
+.gov-route-step { counter-increment: route; display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: .6rem; align-items: start; padding-block: .4rem; border-bottom: 1px solid var(--signal-tint); }
+.gov-route-step[data-mark] { border-top: 1px dashed var(--amber); margin-top: 1.6rem; padding-top: .5rem; position: relative; }
+.gov-route-step[data-mark]::before { content: attr(data-mark); position: absolute; inset-inline-start: 0; top: -1.35rem; font: 700 .7rem var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
+.gov-route-art { position: relative; display: grid; place-items: center; }
+.gov-route-art .gov-card { --equipment-card-size: 2.6rem; position: relative; }
+.gov-route-art .gov-gem { --equipment-gem-size: 2rem; width: 2rem; height: 2rem; }
+.gov-route-art img { width: 100%; height: auto; }
+.gov-route-text { display: grid; gap: .1rem; min-width: 0; }
+.gov-route-name { font-size: .8rem; color: var(--ink-muted); }
+.gov-route-name::before { content: counter(route) ". "; }
+.gov-route-levels { font: 1rem/1.2 var(--display-2); color: var(--ink); font-variant-numeric: tabular-nums; }
+.gov-route-step[data-covered="true"] .gov-route-levels { color: var(--amber); }
+.gov-route-gain { font-size: .8rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.gov-route-cost, .gov-route-short { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .7rem; font-size: .85rem; font-variant-numeric: tabular-nums; color: var(--ink-dim); }
+.gov-route-cost > span, .gov-route-short > span { display: inline-flex; align-items: center; gap: .2rem; }
+.gov-route-short { color: var(--amber); font-weight: 700; }
+.gov-route-short > span:first-child { font: 700 .7rem var(--body); letter-spacing: .1em; text-transform: uppercase; }
+
 /* Notes, save and reference tables. */
 .gov-status { display: block; color: var(--amber); font-size: .9rem; margin-top: .5rem; }
 .gov-sources { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .85rem; }
