@@ -1,9 +1,6 @@
-/* ocr-worker.js — the Battle Simulator's OCR engine, off the main thread.
-   PaddleOCR.js/ONNX Runtime/OpenCV are megabytes of JavaScript plus a wasm
-   session compile; running them on the page thread froze the tab for seconds
-   on a phone (and the whole image decode + inference with it). This worker owns
-   all of it: js/sim.js only posts the picked File and waits for recognised
-   words, so the page stays interactive and the model warm-up never blocks.
+/* PaddleOCR.js/ONNX Runtime/OpenCV and image inference run off the page
+   thread. The importer can send an already decoded bitmap or an enlarged
+   strip directly without encoding and decoding it again.
 
    The engine module comes from jsdelivr (ESM, no bundler needed); the ~6 MB
    model pair is self-hosted at /models/ because the upstream Baidu bucket sends
@@ -13,7 +10,7 @@
 
    Protocol — one request, one reply, matched by id:
      in : { id, type: 'warm' }                  → { id, ok: true }
-     in : { id, type: 'predict', blob: File }   → { id, ok: true, items, metrics }
+     in : { id, type: 'predict', blob | bitmap, preview?: boolean } → { id, ok, items, width, height }
      any failure                                → { id, ok: false, error }
    'predict' implies 'warm'; both share one engine promise. While the models
    download, unsolicited { progress: { loaded, total } } messages (no id) say
@@ -148,12 +145,12 @@ function viaCanvas(bitmap, w, h) {
 // One decode, then a native resample of the decoded bitmap — no full-size
 // canvas, no getImageData, and none of it on the page thread. Images already
 // within the detector's budget are passed through untouched.
-function fitForDetector(blob) {
-  return createImageBitmap(blob).then(function (full) {
+function fitForDetector(msg) {
+  return (msg.bitmap ? Promise.resolve(msg.bitmap) : createImageBitmap(msg.blob)).then(function (full) {
     var side = Math.max(full.width, full.height);
     if (side <= DET_SIDE) return full;
     var scale = DET_SIDE / side;
-    return shrink(full, Math.round(full.width * scale), Math.round(full.height * scale))
+    return shrink(full, Math.max(1, Math.round(full.width * scale)), Math.max(1, Math.round(full.height * scale)))
       .then(function (small) {
         if (!small) return full;
         full.close();
@@ -227,29 +224,56 @@ function fallBackToWasm() {
   return freed.then(loadEngine);
 }
 
-// The bitmap handed to the detector is the library's to dispose of, so the
-// preview is a separate clone of it — cheap (one native copy of the downscaled
-// bitmap) and safe to transfer to the page afterwards.
-function runPredict(ocr, blob) {
-  return fitForDetector(blob).then(function (bitmap) {
-    return createImageBitmap(bitmap).then(function (preview) {
-      return ocr.predict(bitmap).then(
-        function (res) {
-          var first = res && res[0];
-          return {
-            ok: true,
-            preview: preview,
-            items: (first && first.items) || [],
-            metrics: (first && first.metrics) || null
-          };
-        },
-        function (err) {
-          // A shot we couldn't read still tells the user which one they gave us.
-          return { ok: false, preview: preview, error: String((err && err.message) || err) };
-        }
-      );
-    });
-  });
+// Retry from the same fitted bitmap on a GPU error. The engine can dispose of
+// its input, so give it a copy only while we still need the fitted bitmap.
+async function runPredict(ocr, fitted, keepForRetry, wantsPreview) {
+  var width = fitted.width, height = fitted.height;
+  var preview = wantsPreview ? await createImageBitmap(fitted) : null;
+  var bitmap = fitted;
+  try {
+    if (keepForRetry) bitmap = await createImageBitmap(fitted);
+    try {
+      var res = await ocr.predict(bitmap), first = res && res[0];
+      return { ok: true, preview: preview, width: width, height: height,
+        items: (first && first.items) || [], metrics: (first && first.metrics) || null };
+    } catch (err) {
+      return { ok: false, preview: preview, width: width, height: height, error: String((err && err.message) || err) };
+    }
+  } catch (err) {
+    if (preview) preview.close();
+    throw err;
+  } finally {
+    if (!keepForRetry || bitmap !== fitted) bitmap.close();
+  }
+}
+
+async function predict(msg) {
+  var fitted;
+  try {
+    var ocr = await loadEngine();
+    fitted = await fitForDetector(msg);
+    var canRetry = engineKind !== 'wasm', wantsPreview = msg.preview !== false;
+    var out = await runPredict(ocr, fitted, canRetry, wantsPreview), attempts = 1;
+    if (!out.ok && canRetry) {
+      if (out.preview) out.preview.close();
+      out = await runPredict(await fallBackToWasm(), fitted, false, wantsPreview);
+      attempts++;
+    }
+    out.backend = engineKind;
+    out.attempts = attempts;
+    return out;
+  } finally {
+    if (fitted) fitted.close();
+    else if (msg.bitmap) msg.bitmap.close();
+  }
+}
+
+// Predict and backend changes share a worker and must not overlap.
+var pending = Promise.resolve();
+function serial(action) {
+  var job = pending.then(action);
+  pending = job.then(function () {}, function () {});
+  return job;
 }
 
 self.onmessage = function (e) {
@@ -264,6 +288,7 @@ self.onmessage = function (e) {
     try {
       self.postMessage(out, out.preview ? [out.preview] : []);
     } catch (err) {
+      if (out.preview) out.preview.close();
       out.preview = null;
       self.postMessage(out);
     }
@@ -271,24 +296,15 @@ self.onmessage = function (e) {
   var fail = function (err) { reply({ ok: false, error: String((err && err.message) || err) }); };
 
   if (msg.type === 'warm') {
-    loadEngine().then(warmPipelines).then(function () { reply({ ok: true }); }, fail);
+    serial(function () { return loadEngine().then(warmPipelines); }).then(function () { reply({ ok: true }); }, fail);
   } else if (msg.type === 'useWasm') {
     // The page found a read useless even though nothing threw — the one failure
     // the worker cannot see for itself, because it doesn't know which words
     // matter. Drop the GPU for the rest of the session.
-    if (engineKind === 'wasm' && enginePromise) { reply({ ok: true }); return; }
-    fallBackToWasm().then(function () { reply({ ok: true }); }, fail);
+    serial(function () {
+      return engineKind === 'wasm' && enginePromise ? null : fallBackToWasm();
+    }).then(function () { reply({ ok: true }); }, fail);
   } else if (msg.type === 'predict') {
-    loadEngine()
-      .then(function (ocr) { return runPredict(ocr, msg.blob); })
-      .then(function (out) {
-        // `ok: false` here means the engine itself threw — a shot we can't
-        // decode never gets this far. On a phone that is usually the GPU, so
-        // retry once on wasm rather than hand the user a failure they can't act
-        // on. If wasm fails too, that answer stands.
-        if (out.ok || engineKind === 'wasm') return out;
-        return fallBackToWasm().then(function (wasmOcr) { return runPredict(wasmOcr, msg.blob); });
-      })
-      .then(reply, fail);
+    serial(function () { return predict(msg); }).then(reply, fail);
   }
 };

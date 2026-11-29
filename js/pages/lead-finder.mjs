@@ -110,12 +110,14 @@ Alpine.data('leadFinder', (self, here) => ({
     // Kept out of Alpine's reactivity: the engine's data and the store are large and never bound.
     this.engine = () => ({ data, store });
     this.prefs = A.prefs();
+    this.overviewEdits = {};
     this.tierPicked = false;
     this.ticket = 0;
     this.ready = true;
     // On a save (here or in another tab) or a language switch, the fields catch up and the ranking runs again.
     Alpine.effect(() => { Alpine.store('ledger').v; Alpine.store('i18n').v; queueMicrotask(() => { this.load(); this.run(); }); });
   },
+  destroy() { clearTimeout(this.saveTimer); this.ticket++; },
 
   // Joiners, city buffs and the pets switch: choices, not game facts, so they stay in this browser.
   extras() {
@@ -131,7 +133,15 @@ Alpine.data('leadFinder', (self, here) => ({
   },
   resetJoiners() { delete this.prefs.joiners[this.job]; writePrefs(this.prefs); this.run(); },
   pickTier() { this.tierPicked = true; this.run(); },
-  edit() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.save(), 400); this.run(); },
+  edit(row, stat) {
+    const { store } = this.engine();
+    const edit = this.overviewEdits[row] ||= { cells: {} };
+    edit.cells[stat] = true;
+    edit.prior = JSON.stringify(A.combat(store).overviewProvenance?.[row] || null);
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.save(), 400);
+    this.run();
+  },
 
   // The typed rows; a type with any blank uses the generation's typical stats.
   typed() {
@@ -139,35 +149,35 @@ Alpine.data('leadFinder', (self, here) => ({
     ROWS.forEach(row => { rows[row] = {}; STATS.forEach(stat => { rows[row][stat] = statValue(this.stats[row + '.' + stat]); }); });
     return rows;
   },
-  // The saved Bonus Overview fills its boxes; a row not saved yet keeps what is typed so far.
+  // Refresh untouched cells from the ledger, including rows removed by undo.
   load() {
     const { store } = this.engine(), saved = A.combat(store).overview || {};
     ROWS.forEach(row => STATS.forEach(stat => {
-      const value = saved[row] && saved[row][stat];
-      if (value !== undefined && statValue(this.stats[row + '.' + stat]) !== value) this.stats[row + '.' + stat] = String(value);
+      if (this.overviewEdits[row]?.cells[stat]) return;
+      const value = saved[row]?.[stat], key = row + '.' + stat;
+      this.stats[key] = value === undefined ? '' : String(value);
     }));
   },
   save() {
     const { store } = this.engine();
     if (!store) return;
-    const rows = this.typed(), whole = {};
-    ROWS.forEach(type => { const row = rows[type]; if (STATS.every(k => row[k] !== null)) whole[type] = row; });
-    if (!Object.keys(whole).length) return;
-    try { store.setCombat({ overview: whole }, 'manual'); this.saved = t('saved'); this.savedState = 'saved'; }
-    catch (cause) { this.saved = t('saveFailed'); this.savedState = 'failed'; }
-  },
-  // Bonus Overview screenshots read by the import dock arrive as 'ov-{row}-{stat}'; `before`
-  // gets what each box held, so the dock can undo.
-  importSheet(detail) {
-    Object.keys(detail.values).forEach(key => {
-      const at = key.replace(/^ov-/, '').replace('-', '.');
-      if (!Object.hasOwn(this.stats, at)) return;
-      detail.before[key] = this.stats[at] === '' ? null : Number(this.stats[at]);
-      const value = detail.values[key];
-      this.stats[at] = value === null || value === undefined ? '' : String(value);
-    });
-    this.overviewOpen = true;
-    this.save(); this.run();
+    try {
+      const snapshot = store.snapshot(), rows = this.typed(), whole = {};
+      for (const [type, edit] of Object.entries(this.overviewEdits)) {
+        const row = rows[type];
+        if (!STATS.every(key => row[key] !== null)) continue;
+        // A screenshot or another tab may have written this row while typing.
+        // Keep the local edit without automatically overwriting the newer row.
+        const saved = snapshot.combat?.overviewProvenance?.[type] || null;
+        if (JSON.stringify(saved) !== edit.prior) continue;
+        whole[type] = row;
+      }
+      const written = Object.keys(whole);
+      if (!written.length) return;
+      store.setCombat({ overview: whole }, 'manual', snapshot.revision);
+      written.forEach(type => { delete this.overviewEdits[type]; });
+      this.saved = t('saved'); this.savedState = 'saved';
+    } catch (cause) { this.saved = t('saveFailed'); this.savedState = 'failed'; }
   },
 
   // The Bonus Overview table shows what the ranking assumes: a troop type it fills with the

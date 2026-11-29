@@ -1,154 +1,36 @@
-/* The site-wide screenshot import dock (SCREENSHOT-IMPORT.md), an Alpine controller:
-   x-data="screenImport" on #screen-import in _includes/screen-import.html, which is on every page.
-   The dock stays hidden until there is something to read: a pick, a paste anywhere on the page,
-   or a [data-screen-import] button a page offers. Each screenshot is read once, claimed by a
-   screen adapter (js/screen-import-core.js) and reviewed as a grid of cut-outs with one input each.
-   Nothing reaches the player ledger until "apply", and the work in progress survives moving
-   between pages (js/import-queue.js). The OCR engine and the adapters load on first use.
-
-   The queue's entries hold blobs and bitmaps, so they live outside Alpine's reactive data; `rev`
-   moves whenever they change and the getters that lay out the dock read it. */
+/* One inbox for the site. The queue is durable, the review cursor is per tab,
+   and reading never changes which file or input the player is working on. */
 import { Alpine, words } from '../alpine.mjs';
+import { destinationOf, applyDestination, undoDestination } from '../import-destinations.mjs';
 
-  // Files load in order; each is skipped when what it provides is already on
-  // the page.
-  var LAZY = [
-    ['ocr-text.js', function () { return window.OcrText; }],
-    ['ocr-client.js', function () { return window.OcrClient; }],
-    ['screen-import-core.js', function () { return window.ScreenImport; }],
-    ['import-adapters/overview.js', function () { return window.ScreenImport.get('overview-resources'); }],
-    ['import-adapters/backpack.js', function () { return window.ScreenImport.get('backpack-items'); }],
-    ['import-adapters/pets.js', function () { return window.ScreenImport.get('pet-list'); }],
-    ['hero-gear-ocr.js', function () { return window.HeroGearOCR; }],
-    ['import-adapters/hero-gear.js', function () { return window.ScreenImport.get('hero-gear'); }],
-    ['import-adapters/battle-report.js', function () { return window.ScreenImport.get('battle-report'); }],
-    ['import-adapters/bonus-overview.js', function () { return window.ScreenImport.get('bonus-overview'); }],
-    ['governor-data.js', function () { return window.GovernorData; }],
-    ['governor-ocr.js', function () { return window.GovernorOCR; }],
-    ['import-adapters/governor.js', function () { return window.ScreenImport.get('governor-profile'); }]
-  ];
-  var here = document.currentScript && document.currentScript.src;
+const script = new URL(document.currentScript.src);
+const site = new URL('../', script);
+const readerUrl = new URL('screen-import-reader.mjs', script);
+readerUrl.search = script.search;
+const VIEW_KEY = 'bh:import:view';
 
-  // The reading side loads only when a screenshot arrives, so pages that never
-  // import pay one small script.
-  var loading = null;
-  function engine() {
-    if (loading) return loading;
-    loading = LAZY.reduce(function (chain, entry) {
-      return chain.then(function () {
-        if (entry[1]()) return null;
-        return new Promise(function (resolve, reject) {
-          var s = document.createElement('script'), url = new URL(entry[0], here || location.href);
-          if (here) url.search = new URL(here).search;
-          s.src = url.href; s.onload = resolve; s.onerror = function () { reject(new Error('Could not load ' + entry[0])); };
-          document.head.appendChild(s);
-        });
-      });
-    }, Promise.resolve()).catch(function (e) { loading = null; throw e; });
-    return loading;
-  }
+async function sha256(blob) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+  return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
+}
 
-  function sha256(blob) {
-    return blob.arrayBuffer().then(function (buf) { return crypto.subtle.digest('SHA-256', buf); }).then(function (hash) {
-      return Array.from(new Uint8Array(hash)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-    });
-  }
+function restoreView() {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(VIEW_KEY));
+    if (value && value.views && value.edits) return value;
+  } catch (_) { /* Storage is optional. */ }
+  return { id: null, views: {}, edits: {}, undo: null };
+}
+const imageFile = file => file && (/^image\//.test(file.type) ||
+  (!file.type && /\.(avif|bmp|gif|heic|heif|jpe?g|png|tiff?|webp)$/i.test(file.name)));
+const isEditor = target => target?.closest?.('input, textarea, [contenteditable]:not([contenteditable="false"])');
+const waiting = entry => entry.status === 'queued' || entry.status === 'reading';
+const byTime = (a, b) => a.lastModified - b.lastModified || a.added - b.added;
+const uncertain = p => p.value == null || !(p.confidence >= 0.75);
+const ledger = () => Alpine.store('ledger').store;
+const guest = () => Alpine.store('ledger').guest;
 
-  // A cut-out of the read's preview at twice its size, as a PNG blob, so it
-  // survives the page and is sharp enough to check digits against. Adapters
-  // give crops in preview pixels, as fractions of the image, or as a ready
-  // image blob.
-  function cut(bitmap, crop) {
-    if (typeof Blob !== 'undefined' && crop instanceof Blob) return Promise.resolve(crop);
-    if (!bitmap || !crop) return Promise.resolve(null);
-    if (crop.unit === 'fraction') crop = { x: crop.x * bitmap.width, y: crop.y * bitmap.height, w: crop.w * bitmap.width, h: crop.h * bitmap.height };
-    var scale = 2, w = Math.max(1, Math.round(crop.w * scale)), h = Math.max(1, Math.round(crop.h * scale));
-    var canvas = document.createElement('canvas');
-    canvas.width = w; canvas.height = h;
-    canvas.getContext('2d').drawImage(bitmap, crop.x, crop.y, crop.w, crop.h, 0, 0, w, h);
-    return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
-  }
-
-  function blobOf(canvas) {
-    return new Promise(function (resolve, reject) { canvas.toBlob(function (b) { if (b) resolve(b); else reject(new Error('Image unavailable')); }, 'image/png'); });
-  }
-
-  // What pixel-reading adapters get besides the words: the shot at 360px wide,
-  // and a way to read small regions of the original enlarged. Regions are
-  // stacked into strips, a band each, so a whole screen costs one or two reads.
-  // Adapters that crop for themselves get the file and readWasm(blob), a read
-  // on the WASM engine for tiny labels.
-  var BAND = 96, GAP = 32, PER_STRIP = 6;
-
-  // Game counts are white glyphs with a dark rim over a coloured tile. Keeping
-  // only the near-white, unsaturated pixels leaves clean digits on black.
-  function keepWhite(ctx, x, y, w, h) {
-    var img = ctx.getImageData(x, y, w, h), d = img.data;
-    for (var i = 0; i < d.length; i += 4) {
-      var lo = Math.min(d[i], d[i + 1], d[i + 2]), hi = Math.max(d[i], d[i + 1], d[i + 2]);
-      var v = lo > 185 && hi - lo < 60 ? 255 : 0;
-      d[i] = d[i + 1] = d[i + 2] = v;
-    }
-    ctx.putImageData(img, x, y);
-  }
-  function tools(blob, reader, wasm, selected) {
-    var full = null;
-    function bitmap() { return full || (full = createImageBitmap(blob)); }
-    return {
-      pixels: null,
-      blob: blob,
-      selected: selected,
-      readWasm: function (png) {
-        return wasm().read(png).then(function (res) { if (res.preview) res.preview.close(); return res; }, function (err) { if (err && err.preview) err.preview.close(); throw err; });
-      },
-      load: function () {
-        var self = this;
-        return bitmap().then(function (bm) {
-          var w = 360, h = Math.round(bm.height * w / bm.width), c = document.createElement('canvas');
-          c.width = w; c.height = h;
-          var ctx = c.getContext('2d', { willReadFrequently: true });
-          ctx.drawImage(bm, 0, 0, w, h);
-          self.pixels = ctx.getImageData(0, 0, w, h);
-          return self;
-        });
-      },
-      readRegions: function (boxes) {
-        return bitmap().then(function (bm) {
-          var strips = [];
-          for (var i = 0; i < boxes.length; i += PER_STRIP) strips.push(boxes.slice(i, i + PER_STRIP));
-          return strips.reduce(function (chain, strip) {
-            return chain.then(function (all) {
-              var sizes = strip.map(function (b) { var sh = b.h * bm.height; return { sx: b.x * bm.width, sy: b.y * bm.height, sw: b.w * bm.width, sh: sh, w: Math.round(b.w * bm.width * BAND / sh) }; });
-              var c = document.createElement('canvas');
-              c.width = Math.max.apply(null, sizes.map(function (s) { return s.w; })) + GAP * 2;
-              c.height = strip.length * (BAND + GAP) + GAP;
-              var ctx = c.getContext('2d');
-              ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
-              sizes.forEach(function (s, k) {
-                var top = GAP + k * (BAND + GAP);
-                ctx.drawImage(bm, s.sx, s.sy, s.sw, s.sh, GAP, top, s.w, BAND);
-                if (strip[k].ink === 'white') keepWhite(ctx, GAP, top, s.w, BAND);
-              });
-              return blobOf(c).then(function (png) { return reader().read(png); }).then(function (res) {
-                var scale = res.preview && res.preview.height ? c.height / res.preview.height : 1, bands = strip.map(function () { return []; });
-                if (res.preview) res.preview.close();
-                // Words come back in the detector's (possibly smaller) frame.
-                (res.items || []).forEach(function (it) {
-                  var ys = (it.poly || []).map(function (p) { return p[1] * scale; });
-                  if (!ys.length) return;
-                  var cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2, k = Math.floor((cy - GAP / 2) / (BAND + GAP));
-                  if (k >= 0 && k < bands.length) bands[k].push(it);
-                });
-                bands.forEach(function (b) { b.sort(function (x, y) { return x.poly[0][0] - y.poly[0][0]; }); });
-                return all.concat(bands);
-              });
-            });
-          }, Promise.resolve([]));
-        });
-      },
-      close: function () { if (full) full.then(function (bm) { bm.close(); }, function () {}); }
-    };
-  }
+Alpine.store('importInbox', { expanded: false, count: '', reading: false });
 
   // Every number in the dock is written the way the page's language writes
   // it: 805,510,000 · 805.510.000 · 805 510 000.
@@ -173,7 +55,7 @@ import { Alpine, words } from '../alpine.mjs';
     var parts = new Intl.NumberFormat(locale()).formatToParts(1234567.5), sign = function (type) { var hit = parts.filter(function (x) { return x.type === type; })[0]; return hit ? hit.value : null; };
     var group = sign('group'), decimal = sign('decimal') || '.', digits = {};
     for (var i = 0; i < 10; i++) digits[number(i)] = String(i);
-    var plain = Array.from(text.trim()).map(function (c) { return digits[c] || c; }).join('').replace(/[\s\u00a0\u202f]/g, '');
+    var plain = Array.from(text.trim()).map(function (c) { return digits[c] || c; }).join('').replace(/[\s\u061c\u200e\u200f\u00a0\u202f]/g, '');
     if (group) plain = plain.split(group).join('');
     plain = plain.split(decimal).join('.').replace(/^[\u2212\u2013]/, '-');
     return /^-?\d+(\.\d+)?$/.test(plain) ? Number(plain) : NaN;
@@ -189,459 +71,516 @@ import { Alpine, words } from '../alpine.mjs';
 
 const tr = (key, fallback, vars) => words.t(key, fallback, vars);
 const fmt = n => words.fmt(n);
-const SCREENS = { 'overview-resources': ['import.screen.resources', 'Overview · Resources'], 'overview-speedups': ['import.screen.speedups', 'Overview · Speedups'], 'backpack-items': ['import.screen.backpack', 'Backpack items'], 'pet-list': ['import.screen.pets', 'Pet List'], 'hero-gear': ['import.screen.gear', 'Hero gear'], 'battle-report': ['import.screen.battle', 'Battle report'], 'governor-profile': ['import.screen.governor', 'Governor Profile'] };
-const QUALITY = { epic: ['import.quality.epic', 'epic'], mythic: ['import.quality.mythic', 'mythic'], red: ['import.quality.red', 'red'] };
-const OPEN = {
-  'battle-report': ['import.openSheet', 'Apply this on the battle simulator.'],
-  governor: ['import.openGovernor', 'Apply this on the governor gear page.'],
-  'bonus-overview': ['import.openOverview', 'Apply this on the Heroes page.']
+const SCREENS = {
+  'overview-resources': ['import.screen.resources', 'Overview · Resources'],
+  'overview-speedups': ['import.screen.speedups', 'Overview · Speedups'],
+  'backpack-items': ['import.screen.backpack', 'Backpack items'],
+  'pet-list': ['import.screen.pets', 'Pet List'],
+  'hero-gear': ['import.screen.gear', 'Hero gear'],
+  'battle-report': ['import.screen.battle', 'Battle Details'],
+  'governor-profile': ['import.screen.governor', 'Governor Profile'],
+  'bonus-overview': ['import.screen.overview', 'Bonus Overview']
 };
-// Five screens that fill most of the save, ticked off from its import history: an undone apply
-// leaves no record, so its row unticks too. The Overview shots are told apart by what they saved,
-// since both are 'backpack' records.
-const BASICS = ['bread', 'wood', 'stone', 'iron'], BAG = ['resources', 'speedups', 'backpack'], RECIPES = ['resources', 'speedups', 'backpack', 'gear', 'pets'];
-function covered(record) {
-  const stock = Object.keys(record.inventoryDelta || {}), out = [];
-  if (stock.some(id => BASICS.indexOf(id) !== -1)) out.push('resources');
-  if (stock.some(id => /^speedup-/.test(id))) out.push('speedups');
-  if (record.sourceType === 'backpack' && stock.some(id => BASICS.indexOf(id) === -1 && !/^speedup-/.test(id))) out.push('backpack');
-  if (record.sourceType === 'hero-gear') out.push('gear');
-  if (record.sourceType === 'pets') out.push('pets');
-  return out;
+const QUALITY = { epic: ['import.quality.epic', 'epic'], mythic: ['import.quality.mythic', 'mythic'], red: ['import.quality.red', 'red'] };
+const STATES = {
+  queued: ['import.queued', 'Queued'],
+  reading: ['import.reading', 'Reading'],
+  review: ['import.ready', 'Ready'],
+  unknown: ['import.unsupported', 'Unsupported'],
+  empty: ['import.unread', 'Not read'],
+  failed: ['import.readFailed', 'Failed'],
+  already: ['import.duplicate', 'Duplicate'],
+  superseded: ['import.superseded', 'Replaced']
+};
+const OUTCOMES = {
+  unknown: ['import.unknown', 'Screen not recognised.'],
+  empty: ['import.empty', 'No values found.'],
+  failed: ['import.failed', 'Could not read this image.'],
+  already: ['import.already', '{name} was already applied.'],
+  superseded: ['import.superseded', 'Replaced']
+};
+const ERRORS = {
+  nothing: ['import.nothing', 'Select a value to save.'],
+  invalid: ['import.invalid', 'Check the marked value.'],
+  changed: ['import.changed', 'Saved data changed. Check again.'],
+  incomplete: ['import.incomplete', 'More values needed.'],
+  replace: ['import.replaceReport', 'Replace the current report?'],
+  storage: ['gear.saveFailed', 'Could not save.']
+};
+const screenName = entry => entry && SCREENS[entry.adapter] ? tr(...SCREENS[entry.adapter]) : '';
+const waitingName = entry => STATES[entry.status] ? tr(...STATES[entry.status]) : '';
+
+function proposalNote(p, value, entry) {
+  const adapter = window.ScreenImport && window.ScreenImport.get(entry.adapter);
+  const own = adapter?.note?.(p, value, tr);
+  if (own != null) return own;
+  if (p.unit === 'minutes') return tr('import.minutesNote', 'minutes{d}', { d: value == null ? '' : ' · ' + duration(value) });
+  if (p.unit === 'level') return tr('import.levelNote', 'level');
+  if (p.side) return (p.side === 'you' ? tr('import.side.you', 'you') : tr('import.side.foe', 'opponent')) + (p.unit === 'percent' ? ' · %' : '');
+  if (p.unit === 'gear-level' || p.unit === 'gear-mastery') {
+    const field = p.unit === 'gear-level' ? tr('import.gearLevel', 'enhancement') : tr('import.gearMastery', 'forge mastery');
+    const q = QUALITY[p.quality];
+    return q && !p.group ? field + ' · ' + tr(...q) : field;
+  }
+  if (p.unit === 'count' && value >= 1e6) return compact(value);
+  return p.note || '';
 }
-// A hero gear piece's ticked fields; the fields left out keep their saved value. A red piece's
-// level is reviewed as its +N.
-function gearDelta(before, fields) {
-  const out = {};
-  Object.keys(fields).forEach(id => {
-    const old = before.heroGear.pieces[id] || null, base = old || { quality: null, level: null, mastery: null }, f = fields[id];
-    const quality = f.quality || base.quality;
-    out[id] = { before: old, after: { quality, level: f.level !== undefined ? f.level + (quality === 'red' ? 100 : 0) : base.level, mastery: f.mastery !== undefined ? f.mastery : base.mastery } };
-  });
-  return out;
+
+function valueOf(entry, p) {
+  const edit = entry.edits[p.id];
+  return edit && Object.hasOwn(edit, 'value') ? edit.value : p.value;
 }
-const sheetHost = name => document.querySelector('[data-screen-import-sheet~="' + name + '"]');
-const stamp = e => [e.lastModified || 0, e.added || 0];
+function included(entry, p, conflicts) {
+  const edit = entry.edits[p.id];
+  return edit?.include ?? (!uncertain(p) && !conflicts.has(p.id));
+}
+function needsCheck(entry, p, conflicts) {
+  return uncertain(p) || conflicts.has(p.id) || entry.edits[p.id]?.invalid === true;
+}
 
 Alpine.data('screenImport', () => {
-  let self = null, root = null;
-  let queue = null, entries = [], current = 0, ocr = null, small = null, busy = false, lastApply = null, download = null, done = 0;
-  const urls = new Map();
-  const ledger = () => Alpine.store('ledger').store;
-  const raw = Alpine.raw;
+  const view = restoreView(), urls = new Map();
+  let self, queue, queueReady, reader, reading = false, opener = null, done = 0, download = null;
+  let focusOnOpen = false;
+  let entries = [], activeId = view.id, conflicts = new Map(), added = 0, guestUndo = null;
+  const active = () => entries.find(entry => entry.id === activeId);
+  const inbox = () => Alpine.store('importInbox');
+  const persistView = () => { try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (_) { /* Per-page UI still works. */ } };
+  const viewOf = id => view.views[id] || (view.views[id] = {});
+  const say = (key, fallback, vars) => { self.msg = { key, fallback, vars }; };
+  const announce = (read, count) => {
+    inbox().reading = read;
+    inbox().count = count ? fmt(count) : '';
+  };
 
-  function status(key, fallback, vars) { self.msg = key ? { key, fallback, vars } : null; }
-  function emit(name, detail) { root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail })); }
-  function open(expanded) { self.visible = true; self.expanded = expanded; }
+  function refresh(reviewChanged = true) {
+    const count = entries.filter(waiting).length;
+    if (!count) { done = 0; download = null; }
+    announce(count > 0, entries.length);
+    self.queueRev++;
+    if (reviewChanged) self.rev++;
+  }
+
   function urlOf(blob) {
     if (!blob) return null;
     if (!urls.has(blob)) urls.set(blob, URL.createObjectURL(blob));
     return urls.get(blob);
   }
-  function reviewable() { return entries.filter(e => e.status === 'review'); }
-  function waiting() { return entries.filter(e => e.status === 'queued' || e.status === 'reading'); }
-  function doubtful(entry) {
-    const S = window.ScreenImport, doubt = S ? S.DOUBT : 0.75;
-    return entry.proposals.filter(p => { const edit = entry.edits[p.id]; return !(edit && edit.touched) && (p.value === null || p.confidence < doubt); });
+  function release(blob) {
+    const url = urls.get(blob);
+    if (url) { URL.revokeObjectURL(url); urls.delete(blob); }
   }
-  function valueOf(entry, p) { const e = entry.edits[p.id] || {}; return e.value !== undefined ? e.value : p.value; }
-  // Shots taken at different moments disagree (keys 200, then 140 after opening some). The newest
-  // file wins: an item a newer shot waiting in the dock also shows starts unticked here, and says
-  // what the newer one read.
-  function newer(entry, p) {
-    const mine = stamp(entry);
-    return reviewable().filter(e => {
-      if (e === entry) return false;
-      const theirs = stamp(e);
-      return (theirs[0] > mine[0] || (theirs[0] === mine[0] && theirs[1] > mine[1])) && e.proposals.some(q => q.id === p.id && valueOf(e, q) !== null);
-    })[0] || null;
-  }
-  function included(entry, p) {
-    const e = entry.edits[p.id] || {};
-    if (e.include !== undefined) return e.include;
-    return valueOf(entry, p) !== null && !newer(entry, p);
+  function save(entry) {
+    return queueReady.then(() => queue.put(entry)).then(() => { self.storageLimited = !queue.durable; });
   }
 
-  function downloading(p) { download = p.total && p.loaded >= p.total ? null : p; progress(); }
-  function reader() { return ocr || (ocr = window.OcrClient.create({ onProgress: downloading })); }
-  function wasm() { return small || (small = window.OcrClient.create({ backend: 'wasm', onProgress: downloading })); }
-  // The piece last chosen on the hero gear page, for a gear shot whose troop badge didn't read.
-  function selectedGear() {
-    try { const s = ledger(); return s ? s.snapshot().preferences.heroGear.selected || null : null; } catch (e) { return null; }
+  // Only inventories can supersede one another. A second report or guest sheet
+  // is not evidence that the first one's fields are obsolete.
+  function laterValues(entry) {
+    const latest = new Map();
+    if (entry?.status !== 'review' || destinationOf(entry) !== 'inventory') return latest;
+    const later = entries.filter(e => e.status === 'review' && destinationOf(e) === 'inventory' && byTime(e, entry) > 0).sort(byTime);
+    for (const e of later) {
+      for (const p of e.proposals) {
+        const v = valueOf(e, p);
+        if (v != null && !e.edits[p.id]?.invalid && (e.edits[p.id]?.touched || !uncertain(p))) latest.set(p.id, v);
+      }
+    }
+    return latest;
   }
-  function save(entry) { return queue ? queue.put(raw(entry)).catch(() => {}) : Promise.resolve(); }
-  function forget(entry) {
-    entries = entries.filter(e => e !== entry);
-    entry.proposals.forEach(p => { if (p.crop && urls.has(p.crop)) { URL.revokeObjectURL(urls.get(p.crop)); urls.delete(p.crop); } });
-    return queue ? queue.remove(entry.id).catch(() => {}) : Promise.resolve();
+  function scrollToSelection() {
+    const id = activeId;
+    self.$nextTick(() => {
+      if (id === activeId && self.expanded) self.$refs.body.scrollTop = view.views[id]?.top || 0;
+    });
+  }
+  function select(id, keepScroll = false) {
+    const entry = entries.find(e => e.id === id);
+    if (!keepScroll) self.rememberScroll();
+    activeId = view.id = entry?.id || null;
+    self.replacing = false;
+    self.msg = null;
+    conflicts = laterValues(entry);
+    persistView();
+    refresh();
+    scrollToSelection();
+  }
+  function open(trigger, focus = true) {
+    if (self.expanded) return;
+    opener = trigger || document.getElementById('import-launch');
+    focusOnOpen = focus;
+    inbox().expanded = true;
+    scrollToSelection();
+  }
+  async function forget(entry) {
+    const index = entries.indexOf(entry);
+    if (index === -1) return;
+    entries.splice(index, 1);
+    release(entry.thumbnail);
+    entry.proposals.forEach(p => release(p.crop));
+    delete view.views[entry.id];
+    delete view.edits[entry.id];
+    if (activeId === entry.id) {
+      activeId = null;
+      select(entries[Math.min(index, entries.length - 1)]?.id);
+    } else { persistView(); refresh(false); }
+    await queueReady;
+    await queue.remove(entry.id);
   }
 
-  // ── reading ────────────────────────────────────────
   function add(files) {
-    files = Array.from(files || []).filter(f => f && /^image\//.test(f.type));
-    if (!files.length) return Promise.resolve();
-    open(true);
-    return Promise.all(files.map(file => sha256(file).then(hash => {
-      if (entries.some(e => e.hash === hash)) return null;
-      const s = ledger();
-      if (s && s.snapshot().imports.some(r => r.contentHash === hash)) { status('import.already', '{name} was already applied.', { name: file.name || '' }); return null; }
-      const entry = { id: hash.slice(0, 16), hash, name: file.name || tr('import.pasted', 'Pasted screenshot'), added: Date.now(), lastModified: file.lastModified || Date.now(), blob: file, status: 'queued', proposals: [], edits: {} };
-      entries.push(entry);
-      return save(entry);
-    }))).then(() => { render(); return work(); });
+    const images = Array.from(files || []).filter(imageFile);
+    if (!images.length) return;
+    open(null, false);
+    self.msg = null;
+    const now = Date.now();
+    const batch = images.map(file => ({
+      id: crypto.randomUUID(), hash: null, name: file.name || tr('import.pasted', 'Pasted screenshot'),
+      added: added = Math.max(now, added + 1), lastModified: file.lastModified || now,
+      blob: file, status: 'queued', proposals: [], edits: {}
+    }));
+    entries.push(...batch);
+    if (!active()) select(batch[0].id); else refresh(false);
+    Promise.all(batch.map(save)).then(work);
   }
 
-  function work() {
-    if (busy) return Promise.resolve();
-    const next = entries.filter(e => e.status === 'queued' || e.status === 'reading')[0];
-    if (!next) { render(); return Promise.resolve(); }
-    busy = true;
-    next.status = 'reading';
-    render();
-    let kit = null, bitmap = null;
-    return engine().then(() => {
-      const S = window.ScreenImport;
-      kit = tools(next.blob, reader, wasm, selectedGear());
-      // A screen known by its pixels skips the whole-screen read. An image the page can't decode
-      // still goes to the reader.
-      return kit.load().catch(() => null).then(() => Promise.resolve(kit.pixels ? S.probe(kit.pixels) : null)).then(known => {
-        if (known) return { claim: known, page: S.page({ items: [] }) };
-        return reader().read(next.blob, { useful: res => !!S.route(S.page({ items: res.items })) }).then(res => {
-          bitmap = res.preview;
-          const page = S.page({ items: res.items, width: bitmap ? bitmap.width : 0, height: bitmap ? bitmap.height : 0 });
-          const claim = S.route(page);
-          return claim ? { claim, page } : null;
-        });
-      }).then(found => {
-        if (!found) { next.status = 'unknown'; return null; }
-        const claim = found.claim;
-        return Promise.resolve(claim.adapter.read(found.page, kit)).then(proposals => {
-          proposals = proposals || [];
-          if (!proposals.length) { next.status = 'empty'; return null; }
-          return Promise.all(proposals.map(p => cut(bitmap, p.crop))).then(crops => {
-            next.adapter = claim.adapter.id;
-            next.sourceType = claim.adapter.sourceType;
-            // Review follows the screen top to bottom; values never found go last.
-            next.proposals = proposals.map((p, i) => {
-              const item = { target: p.target || 'inventory', id: p.id, label: p.label, value: p.value, confidence: p.confidence, note: p.note || '', unit: p.unit || (/^speedup-/.test(p.id) ? 'minutes' : 'count'), crop: crops[i], y: typeof p.y === 'number' ? p.y : p.crop && typeof p.crop.y === 'number' ? p.crop.y : Infinity };
-              ['max', 'min', 'step', 'side', 'sheet', 'group', 'groupLabel', 'cols', 'named'].forEach(k => { if (p[k] !== undefined) item[k] = p[k]; });
-              if (p.target === 'gear') { item.piece = p.piece; item.field = p.field; item.quality = p.quality; }
-              return item;
-            }).sort((a, b) => a.y - b.y);
-            next.layout = claim.adapter.layout || 'list';
-            next.status = 'review';
-          });
-        });
-      });
-    }).then(() => {
-      if (kit) kit.close();
-      if (bitmap) bitmap.close();
-    }).catch(err => {
-      if (kit) kit.close();
-      if (bitmap) bitmap.close();
-      if (err && err.preview) err.preview.close();
-      next.status = 'failed';
-      if (window.console && console.error) console.error('[screen-import]', (err && err.message) || err);
-    }).then(() => {
-      busy = false;
-      done++;
-      if (next.status === 'review') current = reviewable().indexOf(next);
-      return save(next);
-    }).then(work);
-  }
-
-  // ── review ─────────────────────────────────────────
-  function note(p, value, entry) {
-    const S = window.ScreenImport, own = S && entry && S.get(entry.adapter);
-    const said = own && own.note ? own.note(p, value, (key, fallback) => tr(key, fallback)) : null;
-    if (said !== null && said !== undefined) return said;
-    if (p.unit === 'minutes') return tr('import.minutesNote', 'minutes{d}', { d: value === null || value === undefined ? '' : ' · ' + duration(value) });
-    if (p.unit === 'level') return tr('import.levelNote', 'level');
-    if (p.side) return (p.side === 'you' ? tr('import.side.you', 'you') : tr('import.side.foe', 'opponent')) + (p.unit === 'percent' ? ' · %' : '');
-    if (p.unit === 'gear-level' || p.unit === 'gear-mastery') {
-      const q = QUALITY[p.quality], field = p.unit === 'gear-level' ? tr('import.gearLevel', 'enhancement') : tr('import.gearMastery', 'forge mastery');
-      return q && !p.group ? field + ' · ' + tr(q[0], q[1]) : field;
-    }
-    if (p.unit === 'count' && typeof value === 'number' && value >= 1e6) return compact(value) + (p.note ? ' · ' + p.note : '');
-    return p.note;
-  }
-
-  // While shots wait: the model download on a device that doesn't have the models yet, then
-  // which shot is being read.
-  function progress() {
-    const count = waiting().length;
-    self.bar = { hidden: !count, max: 1, value: null };
-    if (!count) return;
-    const total = done + count, mb = bytes => number(bytes / 1e6, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
-    if (download) {
-      if (download.total) status('import.downloadingOf', 'Downloading the reading models: {loaded} of {total}.', { loaded: mb(download.loaded), total: mb(download.total) });
-      else status('import.downloading', 'Downloading the reading models: {loaded}.', { loaded: mb(download.loaded) });
-      self.bar = { hidden: false, max: download.total || 1, value: download.total ? download.loaded : null };
-    } else {
-      status('import.readingOf', 'Reading screenshot {i} of {n}…', { i: done + 1, n: total });
-      // One shot has no steps to show, so its bar just says it is working.
-      self.bar = { hidden: false, max: total, value: total > 1 ? done : null };
-    }
-    self.rev++;
-  }
-
-  function render() {
-    const list = reviewable(), wait = waiting();
-    if (current >= list.length) current = Math.max(0, list.length - 1);
-    const entry = list[current] || null, checks = list.reduce((n, e) => n + doubtful(e).length, 0);
-    if (!entries.length && !lastApply && !self.expanded) self.visible = false;
-    if (wait.length) progress();
-    else if (entries.some(e => e.status === 'unknown')) status('import.unknown', 'I can’t read that screen yet. Email it to screenshots@dey.ci and I’ll add it.');
-    else if (entries.some(e => e.status === 'empty')) status('import.empty', 'No items I track were found. If they should count, email the screenshot to screenshots@dey.ci.');
-    else if (entries.some(e => e.status === 'failed')) status('import.failed', 'I couldn’t read a screenshot. Try it again, or try a clearer one.');
-    else if (entry) status(checks ? 'import.check' : 'import.allSure', checks ? '{n} values need a look.' : 'Everything was read. Check the numbers, then apply.', checks ? { n: checks } : undefined);
-    if (!wait.length) { done = 0; self.bar = { hidden: true, max: 1, value: null }; }
-    // Unknown and failed shots are reported once, then dropped from the queue.
-    entries.filter(e => e.status === 'unknown' || e.status === 'failed' || e.status === 'empty').forEach(forget);
-    self.rev++;
-  }
-
-  function openSheet(name) { const say = OPEN[name] || OPEN['battle-report']; status(say[0], say[1]); self.rev++; }
-  function applySheet(entry) {
-    const name = entry.proposals[0].sheet, host = sheetHost(name), values = {};
-    let n = 0;
-    if (!host) { openSheet(name); return; }
-    entry.proposals.forEach(p => {
-      const value = valueOf(entry, p);
-      if (!included(entry, p) || value === null || !isFinite(value)) return;
-      values[p.id] = value; n++;
-    });
-    if (!n) { status('import.nothing', 'Nothing is ticked to apply.'); self.rev++; return; }
-    const detail = { values, before: {} };
-    host.dispatchEvent(new CustomEvent('screen-import:sheet', { bubbles: true, detail }));
-    lastApply = { sheet: name, before: detail.before, name: entry.name };
-    forget(entry).then(() => {
-      render();
-      status('import.applied', 'Saved {n} values from {name}.', { n, name: entry.name });
-      emit('screen-import:applied', { sheet: name, values });
-    });
-  }
-
-  function apply() {
-    const entry = reviewable()[current], s = ledger();
-    if (!entry || !s) return;
-    // A number the box refuses is never applied as the value read before it.
-    const bad = Array.from(root.querySelectorAll('[data-field="value"]')).filter(input => {
-      const li = input.closest('[data-key]'), box = li && li.querySelector('[data-field="include"]');
-      return box && box.checked && input.value !== '' && !input.validity.valid;
-    })[0] || null;
-    if (bad) { status('import.invalid', 'One value can’t be saved. Fix the marked number, or untick it.'); self.rev++; if (bad.reportValidity) bad.reportValidity(); return; }
-    if (entry.proposals.some(p => p.target === 'sheet')) return applySheet(entry);
-    // Inventory counts, pet levels and gear pieces go to their own parts of the record.
-    const before = s.snapshot(), applied = {}, stock = {}, pets = {}, gear = {};
-    entry.proposals.forEach(p => {
-      const value = valueOf(entry, p), include = included(entry, p);
-      if (!include || value === null || !Number.isSafeInteger(value) || value < 0) return;
-      if (p.target === 'gear') {
-        const f = gear[p.piece] || (gear[p.piece] = { quality: p.quality });
-        f[p.field] = value;
-        applied[p.id] = true;
-        return;
+  function loadReader() {
+    if (!reader) reader = import(readerUrl.href).then(({ createImportReader }) => createImportReader({
+      onProgress(progress) {
+        download = progress.total && progress.loaded >= progress.total ? null : progress;
+        self.progressRev++;
       }
-      if (p.target === 'pet') {
-        if (value < 1) return;
-        const pet = (before.pets && before.pets.roster || {})[p.id];
-        pets[p.id] = { before: pet ? pet.level : null, after: value };
-        applied[p.id] = true;
-        return;
-      }
-      const held = before.inventory[p.id];
-      stock[p.id] = { before: held && held.status === 'confirmed' ? held.amount : null, after: value };
-      applied[p.id] = true;
-    });
-    const n = Object.keys(applied).length;
-    if (!n) { status('import.nothing', 'Nothing is ticked to apply.'); self.rev++; return; }
-    const record = { id: 'shot-' + entry.hash, sourceType: entry.sourceType, at: new Date().toISOString(), contentHash: entry.hash, confirmation: 'confirmed' };
-    if (Object.keys(stock).length) record.inventoryDelta = stock;
-    if (Object.keys(pets).length) record.petDelta = pets;
-    if (Object.keys(gear).length || entry.sourceType === 'hero-gear') record.itemDelta = gearDelta(before, gear);
-    // Undo restores the save and its history, so an undone shot leaves no history behind.
-    const backup = s.backup ? s.backup() : before;
+    })).catch(error => { reader = null; throw error; });
+    return reader;
+  }
+  async function work() {
+    if (reading) return;
+    reading = true;
     try {
-      s.applyImport(record, before.revision);
-    } catch (err) {
-      const already = /already/.test(err.message), moved = /changed/.test(err.message);
-      if (already) status('import.already', '{name} was already applied.', { name: entry.name });
-      else if (moved) status('import.changed', 'Your saved data changed in another tab. Check the numbers and apply again.');
-      else status('import.invalid', 'One value can’t be saved. Fix the marked number, or untick it.');
-      self.rev++;
-      if (already) forget(entry).then(render);
-      return;
+      let entry;
+      while ((entry = entries.find(waiting))) {
+        entry.status = 'reading';
+        refresh(entry.id === activeId);
+        try {
+          await save(entry);
+          entry.hash ||= await sha256(entry.blob);
+          const saved = ledger()?.snapshot();
+          const record = saved?.imports.find(r => r.contentHash === entry.hash);
+          const duplicate = entries.some(e => e !== entry && e.status === 'review' && e.hash === entry.hash);
+          if (duplicate || (record && record.sourceType !== 'bonus-overview')) entry.status = 'already';
+          else {
+            const selected = saved?.preferences.heroGear.selected;
+            const result = await (await loadReader()).read(entry.blob, { selected });
+            release(entry.thumbnail);
+            Object.assign(entry, result);
+          }
+        } catch (err) {
+          entry.status = 'failed';
+          if (err?.thumbnail) { release(entry.thumbnail); entry.thumbnail = err.thumbnail; }
+          console.warn('[screen-import]', err?.message || err);
+        }
+        done++;
+        if (entry.id === activeId) conflicts = laterValues(entry);
+        refresh(entry.id === activeId);
+        await save(entry);
+      }
+    } finally {
+      reading = false;
+      refresh(false);
     }
-    lastApply = { before: backup, name: entry.name };
-    // Older shots in the dock lose the items this one just saved; their values are stale now. A
-    // shot left with nothing goes too.
-    const mine = stamp(entry);
-    const stale = reviewable().filter(e => { const theirs = stamp(e); return e !== entry && (theirs[0] < mine[0] || (theirs[0] === mine[0] && theirs[1] < mine[1])); });
-    Promise.all(stale.map(e => {
-      e.proposals = e.proposals.filter(p => !applied[p.id]);
-      return e.proposals.length ? save(e) : forget(e);
-    })).then(() => forget(entry)).then(() => {
-      render();
-      status('import.applied', 'Saved {n} values from {name}.', { n, name: entry.name });
-      emit('screen-import:applied', { record });
+  }
+
+  function removeSuperseded(entry, savedIds) {
+    if (destinationOf(entry) !== 'inventory') return;
+    const saved = new Set(savedIds);
+    for (const earlier of entries) {
+      if (earlier.status !== 'review' || earlier === entry || byTime(earlier, entry) >= 0 || destinationOf(earlier) !== 'inventory') continue;
+      const remaining = earlier.proposals.filter(p => !saved.has(p.id));
+      if (remaining.length === earlier.proposals.length) continue;
+      earlier.proposals.forEach(p => { if (saved.has(p.id)) { release(p.crop); delete earlier.edits[p.id]; if (view.edits[earlier.id]) delete view.edits[earlier.id][p.id]; } });
+      earlier.proposals = remaining;
+      if (!remaining.length) earlier.status = 'superseded';
+      void save(earlier);
+    }
+  }
+
+  function clearSaved(entry, pendingIds) {
+    const pending = new Set(pendingIds);
+    entry.proposals = entry.proposals.filter(p => {
+      if (pending.has(p.id)) return true;
+      release(p.crop);
+      delete entry.edits[p.id];
+      if (view.edits[entry.id]) delete view.edits[entry.id][p.id];
+      return false;
     });
+    return save(entry);
   }
 
   return {
     ...words,
-    // The dock as it shows: hidden until there is something to read; `msg` is the status line.
-    rev: 0, visible: false, expanded: false, filter: 'all', msg: null, bar: { hidden: true, max: 1, value: null },
+    rev: 0, queueRev: 0, progressRev: 0, msg: null, replacing: false, applying: false, storageLimited: false,
 
     init() {
-      self = this; root = this.$root;
-      // A page's own [data-screen-import] button opens the dock.
+      self = this;
       document.addEventListener('click', event => {
-        const opener = event.target.closest && event.target.closest('[data-screen-import]');
-        if (!opener) return;
+        const trigger = event.target.closest?.('[data-screen-import]');
+        if (!trigger) return;
         event.preventDefault();
-        open(true); render();
-        if (opener.dataset.screenImport === 'pick') this.$refs.files.click();
+        if (trigger.dataset.screenImport === 'toggle' && this.expanded) { this.close(); return; }
+        open(trigger, trigger.dataset.screenImport !== 'pick');
+        if (trigger.dataset.screenImport === 'pick') this.pick();
       });
-      // A page's own upload area ([data-screen-import-drop]) takes dropped screenshots straight to the dock.
-      const dropZone = event => event.target && event.target.closest && event.target.closest('[data-screen-import-drop]');
-      const hasFiles = event => event.dataTransfer && Array.from(event.dataTransfer.types || []).indexOf('Files') >= 0;
+      let dragZone = null;
+      const endDrag = () => {
+        delete document.documentElement.dataset.screenImportDrag;
+        if (dragZone) { delete dragZone.dataset.dragging; dragZone = null; }
+      };
       document.addEventListener('dragover', event => {
-        const zone = dropZone(event);
-        if (!zone || !hasFiles(event)) return;
+        const transfer = event.dataTransfer;
+        if (event.defaultPrevented || isEditor(event.target) || !transfer?.types.includes('Files')) return;
+        if (transfer.items.length && !Array.from(transfer.items).some(item => item.kind === 'file' && (!item.type || item.type.startsWith('image/')))) return;
         event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-        zone.dataset.dragging = 'true';
+        transfer.dropEffect = 'copy';
+        const zone = event.target.closest?.('[data-screen-import-drop]');
+        if (zone !== dragZone) { endDrag(); dragZone = zone; }
+        document.documentElement.dataset.screenImportDrag = '';
+        if (dragZone) dragZone.dataset.dragging = 'true';
       });
-      document.addEventListener('dragleave', event => {
-        const zone = dropZone(event);
-        if (zone && !zone.contains(event.relatedTarget)) delete zone.dataset.dragging;
-      });
+      document.addEventListener('dragleave', event => { if (!event.relatedTarget) endDrag(); });
+      document.addEventListener('dragend', endDrag);
       document.addEventListener('drop', event => {
-        const zone = dropZone(event);
-        if (!zone) return;
-        event.preventDefault();
-        delete zone.dataset.dragging;
-        add(event.dataTransfer && event.dataTransfer.files);
-      });
-      // A screenshot pasted anywhere on the site goes to the dock, unless the reader is pasting into a text field.
-      document.addEventListener('paste', event => {
-        if (event.target && event.target.closest && event.target.closest('input, textarea, [contenteditable]')) return;
-        const files = Array.from((event.clipboardData && event.clipboardData.files) || []).filter(f => /^image\//.test(f.type));
+        endDrag();
+        if (event.defaultPrevented || isEditor(event.target)) return;
+        const files = Array.from(event.dataTransfer?.files || []).filter(imageFile);
         if (!files.length) return;
         event.preventDefault();
         add(files);
       });
-      window.ImportQueue.open().then(q => { queue = q; return q.all(); }).then(saved => {
-        entries = saved.filter(e => e.status !== 'applied').concat(entries.filter(e => !saved.some(s => s.id === e.id)));
-        if (entries.length && !this.expanded) { this.visible = true; open(false); }
-        render();
-        work();
+      document.addEventListener('paste', event => {
+        if (event.defaultPrevented || isEditor(event.target)) return;
+        const files = Array.from(event.clipboardData?.files || []).filter(imageFile);
+        if (!files.length) return;
+        event.preventDefault();
+        add(files);
       });
-    },
-
-    // ── what the dock shows ──
-    get entry() { this.rev; return reviewable()[current] || null; },
-    get reading() { this.rev; return waiting().length > 0; },
-    get statusText() { this.rev; const m = this.msg; return m ? tr(m.key, m.fallback, m.vars && Object.fromEntries(Object.entries(m.vars).map(([k, v]) => [k, typeof v === 'number' ? fmt(v) : v]))) : ''; },
-    get countText() {
-      this.rev;
-      const list = reviewable();
-      return waiting().length ? tr('import.reading', 'reading…') : list.length ? tr('import.toReview', '{n} to review', { n: fmt(list.length) }) : '';
-    },
-    get screenText() { const e = this.entry; if (!e) return ''; const s = SCREENS[e.adapter] || [null, e.adapter]; return s[0] ? tr(s[0], s[1]) : s[1]; },
-    get positionText() { this.rev; const n = reviewable().length; return this.entry ? tr('import.position', '{i} of {n}', { i: fmt(current + 1), n: fmt(n) }) : ''; },
-    get doubts() { const e = this.entry; return e ? doubtful(e).length : 0; },
-    get needsLookText() { return tr('import.needsLook', 'needs a look ({n})', { n: fmt(this.doubts) }); },
-    get needsLookHidden() { return !this.doubts && this.filter !== 'doubt'; },
-    get undoHidden() { this.rev; return !lastApply; },
-    get layout() { const e = this.entry; return e ? e.layout || 'list' : 'list'; },
-
-    // The recipe: which of the five screens the save's import history already covers.
-    get recipe() {
-      this.$store.ledger.v; this.rev;
-      const have = {};
-      try { const s = ledger(); (s ? s.snapshot().imports : []).forEach(r => covered(r).forEach(k => { have[k] = true; })); } catch (e) { /* none yet */ }
-      const n = RECIPES.filter(k => have[k]).length;
-      return { have, hidden: !!this.entry || this.reading, listHidden: n === RECIPES.length, count: tr('import.recipe.count', '{i} of {n}', { i: fmt(n), n: fmt(RECIPES.length) }), nextHidden: !BAG.every(k => have[k]) };
-    },
-
-    // The review grid: a row for each cut-out and each value, in screen order.
-    get tiles() {
-      this.rev;
-      const entry = this.entry;
-      if (!entry) return [];
-      const doubts = doubtful(entry), rows = [];
-      entry.proposals.forEach((p, i) => {
-        // Values read from one row (a stat's two sides, the troop counts) sit side by side under
-        // its cut-out, shown once as a row of its own.
-        const prev = entry.proposals[i - 1], follows = !!(p.group && prev && prev.group === p.group);
-        if (p.group && !follows) {
-          rows.push({ key: 'crop:' + p.group, crop: true, src: urlOf(p.crop), label: p.groupLabel || '', hidden: !p.crop && !p.groupLabel, state: entry.proposals.some(q => q.group === p.group && doubts.indexOf(q) !== -1) ? 'doubt' : 'sure' });
+      window.addEventListener('pagehide', () => { this.rememberScroll(); persistView(); });
+      queueReady = window.ImportQueue.open().then(async opened => {
+        queue = opened;
+        const saved = await queue.all();
+        const addedSinceOpen = entries;
+        entries = saved.filter(e => e.status !== 'applied').concat(addedSinceOpen.filter(e => !saved.some(s => s.id === e.id)));
+        for (const entry of entries) {
+          added = Math.max(added, entry.added || 0);
+          if (view.edits[entry.id]) Object.assign(entry.edits, view.edits[entry.id]);
         }
-        const edit = entry.edits[p.id] || {}, value = edit.value !== undefined ? edit.value : p.value, later = newer(entry, p);
-        const laterProposal = later && later.proposals.filter(q => q.id === p.id)[0];
-        rows.push({
-          key: p.id, crop: false, group: p.group ? 'cell' : 'own', cols: p.cols ? String(p.cols) : null,
-          src: p.group ? null : urlOf(p.crop),
-          // A cut-out that names the value leaves its label to screen readers.
-          label: tr('import.item.' + p.id, p.label), hideLabel: !!p.named,
-          note: later ? tr('import.newer', 'a newer shot reads {v}', { v: shown(valueOf(later, laterProposal), p.step) }) : note(p, value, entry),
-          placeholder: tr('import.unread', 'not read'), max: p.max, min: p.min !== undefined ? p.min : 0, step: p.step !== undefined ? p.step : 1,
-          inputMode: places(p.step) || p.min < 0 ? 'decimal' : 'numeric',
-          value: shown(value, p.step), include: included(entry, p), state: doubts.indexOf(p) !== -1 ? 'doubt' : 'sure'
-        });
+        entries.sort((a, b) => a.added - b.added || a.id.localeCompare(b.id));
+        this.storageLimited = !queue.durable;
+        select(active()?.id || entries[0]?.id, true);
       });
+      queueReady.then(work);
+    },
+
+    get expanded() { return inbox().expanded; },
+    syncDock(dock) {
+      dock.hidden = !this.expanded;
+      if (!dock.hidden && focusOnOpen) {
+        focusOnOpen = false;
+        this.$refs.heading.focus({ preventScroll: true });
+      }
+    },
+    get hasFiles() { this.queueRev; return entries.length > 0; },
+    get reading() { this.queueRev; return entries.some(waiting); },
+    get entry() { this.rev; return active(); },
+    get reviewing() { return this.entry?.status === 'review'; },
+    get screenText() { return screenName(this.entry); },
+    get destinationText() {
+      if (!this.reviewing) return '';
+      if (destinationOf(this.entry) === 'battle-report') return tr('import.simDraft', 'Simulator draft');
+      return guest() ? tr('import.guestSheet', 'Guest sheet') : tr('gov.sheet.sourceSame', 'Your save.');
+    },
+    get files() {
+      this.queueRev;
+      return entries.map(e => ({ id: e.id, name: e.name, active: e.id === activeId, label: screenName(e) || e.name, state: waitingName(e), status: e.status, src: urlOf(e.thumbnail) }));
+    },
+    get outcome() {
+      const e = this.entry, text = e && OUTCOMES[e.status];
+      return text ? tr(...text, { name: e.name }) : '';
+    },
+    get canRetry() { return this.entry?.status === 'failed'; },
+    get canRemove() { return Boolean(this.entry && this.entry.status !== 'reading'); },
+    get canUndo() { this.rev; return Boolean(guestUndo || view.undo && (!guest() || view.undo.report)); },
+    get layout() { return this.entry?.layout || 'list'; },
+    get filter() {
+      const entry = this.entry;
+      if (entry?.status !== 'review') return 'all';
+      return view.views[entry.id]?.filter || (entry.proposals.some(p => needsCheck(entry, p, conflicts)) ? 'doubt' : 'all');
+    },
+    get canFilter() { return this.reviewing && this.entry.proposals.some(p => needsCheck(this.entry, p, conflicts)); },
+    get filterText() {
+      if (this.filter === 'doubt') return tr('import.allValues', 'All values');
+      const count = this.entry?.proposals.filter(p => needsCheck(this.entry, p, conflicts)).length || 0;
+      return tr('import.check', '{n} to check', { n: fmt(count) });
+    },
+    get bar() {
+      this.queueRev; this.progressRev;
+      const total = done + entries.filter(waiting).length;
+      if (download) return { max: download.total || 1, value: download.total ? download.loaded : null };
+      return { max: total || 1, value: total > 1 ? done : null };
+    },
+    get statusText() {
+      this.progressRev;
+      if (this.msg) return tr(this.msg.key, this.msg.fallback, this.msg.vars);
+      if (this.reading) {
+        if (download) {
+          const mb = n => number(n / 1e6, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
+          const vars = { loaded: mb(download.loaded), total: download.total ? mb(download.total) : '' };
+          return download.total ? tr('import.downloadingOf', 'Downloading OCR · {loaded} of {total}', vars) : tr('import.downloading', 'Downloading OCR · {loaded}', vars);
+        }
+        return tr('import.readingOf', 'Reading {i} of {n}', { i: fmt(done + 1), n: fmt(done + entries.filter(waiting).length) });
+      }
+      if (this.storageLimited) return tr('import.pageOnly', 'Queue lasts on this page only.');
+      return '';
+    },
+    get tiles() {
+      const entry = this.entry;
+      if (!this.reviewing) return [];
+      const rows = [], filtered = this.filter === 'doubt';
+      const shownGroups = filtered ? new Set(entry.proposals.filter(p => p.group && needsCheck(entry, p, conflicts)).map(p => p.group)) : null;
+      const key = id => entry.id + ':' + id;
+      for (let i = 0; i < entry.proposals.length; i++) {
+        const p = entry.proposals[i], originalDoubt = needsCheck(entry, p, conflicts), edit = entry.edits[p.id];
+        const value = valueOf(entry, p), later = conflicts.get(p.id);
+        const state = (edit?.invalid || originalDoubt && !edit?.touched) ? 'doubt' : 'sure';
+        if (p.group && entry.proposals[i - 1]?.group !== p.group) {
+          const id = 'crop:' + p.group;
+          rows.push({ key: key(id), id, groupCrop: true, src: urlOf(p.crop), label: p.groupLabel, state, needsCheck: originalDoubt, hidden: (!p.crop && !p.groupLabel) || (filtered && !shownGroups.has(p.group)) });
+        }
+        const label = tr('import.item.' + p.id, p.label);
+        rows.push({
+          key: key(p.id), id: p.id, entryId: entry.id, state, needsCheck: originalDoubt,
+          hidden: filtered && !originalDoubt, group: p.group ? 'cell' : null, cols: p.cols,
+          src: p.group ? null : urlOf(p.crop), icon: p.icon ? new URL(p.icon, site).href : null,
+          label, hideLabel: p.named && Boolean(p.crop), includeLabel: tr('import.include', 'Include') + ': ' + label,
+          note: later === undefined ? proposalNote(p, value, entry) : tr('import.newer', 'Newer: {v}', { v: shown(later, p.step) }),
+          placeholder: tr('import.unread', 'Not read'), max: p.max, min: p.min ?? 0, step: p.step ?? 1,
+          inputMode: places(p.step) || p.min < 0 ? 'decimal' : 'numeric',
+          value: edit?.draft ?? shown(value, p.step), include: included(entry, p, conflicts)
+        });
+      }
       return rows;
     },
-    // A review box shows its value in the page's format; one being typed in keeps what is typed.
-    syncBox(input, row) {
-      if (row.max !== undefined) input.setAttribute('max', String(row.max)); else input.removeAttribute('max');
-      input.setAttribute('min', String(row.min)); input.setAttribute('step', String(row.step));
-      if (document.activeElement !== input) input.value = row.value;
-      boxValue(input, tr('import.badNumber', 'Enter a number this box can take.'));
-    },
 
-    // ── actions ──
-    toggle() { open(!this.expanded); render(); },
-    pick() { this.$refs.files.click(); },
-    add(input) { const files = Array.from(input.files || []); input.value = ''; return add(files); },
-    editBox(node, row) {
-      const entry = reviewable()[current];
-      if (!entry) return;
-      const e = entry.edits[row.key] || (entry.edits[row.key] = {});
-      if (node.dataset.field === 'value') {
-        const p = entry.proposals.filter(q => q.id === row.key)[0], n = boxValue(node, tr('import.badNumber', 'Enter a number this box can take.'));
-        if (n === undefined) return;
-        e.value = n;
-        node.value = shown(n, p && p.step);
-        if (e.include === undefined) e.include = e.value !== null;
-      } else e.include = node.checked;
-      e.touched = true;
-      save(entry);
-      render();
+    close() {
+      if (!this.expanded) return;
+      this.rememberScroll();
+      persistView();
+      inbox().expanded = false;
+      this.replacing = false;
+      opener?.focus({ preventScroll: true });
     },
-    needsLook() { this.filter = this.filter !== 'doubt' ? 'doubt' : 'all'; render(); },
-    prev() { const n = reviewable().length; if (n) { current = (current - 1 + n) % n; render(); } },
-    next() { const n = reviewable().length; if (n) { current = (current + 1) % n; render(); } },
-    discard() { const entry = reviewable()[current]; if (entry) forget(entry).then(render); },
-    apply,
-    undo() {
-      if (lastApply && lastApply.sheet) {
-        const host = sheetHost(lastApply.sheet);
-        if (!host) { openSheet(lastApply.sheet); return; }
-        host.dispatchEvent(new CustomEvent('screen-import:sheet', { bubbles: true, detail: { values: lastApply.before, before: {} } }));
-        status('import.undone', 'Undone.');
-        lastApply = null;
-        render();
+    rememberScroll() {
+      if (this.expanded && activeId && this.$refs.body) viewOf(activeId).top = this.$refs.body.scrollTop;
+    },
+    pick() { this.$refs.files.click(); },
+    add(input) { const files = Array.from(input.files || []); input.value = ''; add(files); },
+    select,
+    toggleFilter() {
+      if (!activeId) return;
+      const state = viewOf(activeId);
+      state.filter = this.filter === 'doubt' ? 'all' : 'doubt';
+      state.top = 0;
+      refresh();
+      scrollToSelection();
+      persistView();
+    },
+    syncBox(input, row) {
+      if (row.max == null) input.removeAttribute('max'); else input.setAttribute('max', row.max);
+      input.setAttribute('min', row.min);
+      input.setAttribute('step', row.step);
+      if (document.activeElement !== input && input.value !== row.value) input.value = row.value;
+      boxValue(input, tr('import.badNumber', 'Check this number.'));
+    },
+    editBox(node, row, final) {
+      const entry = entries.find(e => e.id === row.entryId);
+      if (!entry || entry.id !== activeId) return;
+      const edit = entry.edits[row.id] || (entry.edits[row.id] = {});
+      if (node.dataset.field === 'value') {
+        const value = boxValue(node, tr('import.badNumber', 'Check this number.'));
+        edit.invalid = value === undefined;
+        edit.draft = node.value;
+        if (!edit.invalid) {
+          edit.value = value;
+          if (!edit.picked) edit.include = value !== null;
+          if (final) { delete edit.draft; node.value = shown(value, row.step); }
+        }
+      } else { edit.include = node.checked; edit.picked = true; }
+      edit.touched = true;
+      const cached = view.edits[entry.id] || (view.edits[entry.id] = {});
+      cached[row.id] = edit;
+      persistView();
+      this.replacing = false;
+      this.msg = null;
+      refresh();
+      if (final) void save(entry);
+    },
+    retry() {
+      const e = active();
+      if (e?.status !== 'failed') return;
+      this.msg = null;
+      e.status = 'queued';
+      refresh();
+      save(e).then(work);
+    },
+    discard() { if (this.canRemove && !this.applying) void forget(active()); },
+    cancelReplace() { this.replacing = false; this.msg = null; },
+    async apply(replace) {
+      const entry = active();
+      if (!this.reviewing || this.applying || (replace && !this.replacing)) return;
+      this.replacing = false;
+      const later = laterValues(entry);
+      if (entry.proposals.some(p => included(entry, p, conflicts) && later.has(p.id) && later.get(p.id) !== conflicts.get(p.id))) {
+        for (const p of entry.proposals) if (later.has(p.id) && later.get(p.id) !== conflicts.get(p.id) && entry.edits[p.id]) entry.edits[p.id].include = false;
+        conflicts = later;
+        refresh();
+        say(...ERRORS.changed);
         return;
       }
-      const s = ledger();
-      if (!lastApply || !s) return;
-      try { s.importJSON(lastApply.before, null, s.snapshot().revision); } catch (err) { status('import.changed', 'Your saved data changed in another tab. Check the numbers and apply again.'); this.rev++; return; }
-      status('import.undone', 'Undone.');
-      lastApply = null;
-      render();
+      const bad = entry.proposals.find(p => included(entry, p, conflicts) && entry.edits[p.id]?.invalid);
+      if (bad) {
+        say(...ERRORS.invalid);
+        viewOf(entry.id).filter = 'all';
+        refresh();
+        this.$nextTick(() => this.$root.querySelector(`[data-key="${CSS.escape(bad.id)}"] [data-field="value"]`)?.reportValidity());
+        return;
+      }
+      const selected = entry.proposals.filter(p => included(entry, p, conflicts) && valueOf(entry, p) != null).map(p => ({ ...p, value: valueOf(entry, p) }));
+      this.applying = true;
+      try {
+        const { count, savedIds, pendingIds, undo } = applyDestination(entry, selected, { store: ledger(), replace });
+        const report = destinationOf(entry) === 'battle-report';
+        if (!report && guest()) guestUndo = undo;
+        else { guestUndo = null; view.undo = { value: undo, report }; }
+        removeSuperseded(entry, savedIds);
+        if (pendingIds?.length) {
+          await clearSaved(entry, pendingIds);
+          refresh();
+          persistView();
+        } else await forget(entry);
+        say('import.applied', 'Saved {n} values.', { n: fmt(count) });
+      } catch (err) {
+        if (err?.code === 'replace') this.replacing = true;
+        say(...(ERRORS[err?.code] || (err?.code === 'already' ? OUTCOMES.already : ERRORS.invalid)), { name: entry.name });
+      } finally { this.applying = false; }
+    },
+    undo() {
+      if (!this.canUndo || this.applying) return;
+      try {
+        const result = undoDestination(guestUndo || view.undo.value, { store: ledger() });
+        if (guestUndo) guestUndo = null; else view.undo = null;
+        say(...(result?.skipped ? ERRORS.changed : ['import.undone', 'Undone.']));
+        persistView();
+        refresh();
+      } catch (err) { say(...(ERRORS[err?.code] || ERRORS.changed)); }
     }
   };
 });

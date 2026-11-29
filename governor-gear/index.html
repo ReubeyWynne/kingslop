@@ -14,7 +14,7 @@ self: governor
     {% include ascii/motif.html kind="seal" %}
   </section>
 
-  <section class="section gov-console" id="governor-planner" x-data="govSheet" @screen-import:sheet="importSheet($event.detail)" data-sheet-root data-screen-import-sheet="governor" aria-label="Governor planner" data-i18n-key="gov.planner" data-i18n-attr="aria-label">
+  <section class="section gov-console" id="governor-planner" x-data="govSheet" data-sheet-root aria-label="Governor planner" data-i18n-key="gov.planner" data-i18n-attr="aria-label">
     {% include page-sheet.html part="notice" %}
     <div class="sheet-workspace" :class="{ 'loose-leaf': $store.ledger.guest }">
       <div class="gov-left sheet-side">
@@ -23,9 +23,9 @@ self: governor
         {% include governor/profile.html %}
         <div class="gov-bag" id="governor-bag" x-data="ledgerForm" x-effect="$store.ledger.v; inkBag($el)" :data-saved-key="$store.ledger.guest ? 'gov.sheet.bagSaved' : 'gear.saved'" data-saved-key="gov.sheet.bagSaved" data-save-failed-key="gear.saveFailed">
           {% for item in gov.materials %}{% if gov.gear.materials contains item.id %}{% assign group = "gear" %}{% else %}{% assign group = "charms" %}{% endif %}
-          <label data-kind="{{ group }}"><img src="../img/governor/{{ item.id }}.webp" width="40" height="40" alt=""><span data-i18n="{{ item.key }}">{{ item.label | escape }}</span><input type="number" min="0" max="1000000000" step="1" inputmode="numeric" data-tally="blank" data-bind="inventory.{{ item.id }}" :value="formValue('inventory.{{ item.id }}')" :data-state="formState('inventory.{{ item.id }}')" @input="formSet($el)" @change="formNormalize()" aria-label="{{ item.label | escape }}" data-i18n-key="{{ item.key }}" data-i18n-attr="aria-label"></label>
+          <label data-kind="{{ group }}"><img src="../img/governor/{{ item.id }}.webp" width="40" height="40" alt=""><span data-i18n="{{ item.key }}">{{ item.label | escape }}</span><input type="number" min="0" max="1000000000" step="1" inputmode="numeric" data-tally="blank" data-bind="inventory.{{ item.id }}" :value="bagValue($el, formValue('inventory.{{ item.id }}'))" :data-state="formState('inventory.{{ item.id }}')" @input="formSet($el)" @change="formNormalize()" aria-label="{{ item.label | escape }}" data-i18n-key="{{ item.key }}" data-i18n-attr="aria-label"></label>
           {% endfor %}
-          <label data-kind="chest"><img src="../img/governor/{{ gov.chest.id }}.webp" width="40" height="40" alt=""><span data-i18n="{{ gov.chest.key }}">{{ gov.chest.label | escape }}</span><input type="number" min="0" max="100000" step="1" inputmode="numeric" data-tally="blank" data-bind="inventory.{{ gov.chest.id }}" :value="formValue('inventory.{{ gov.chest.id }}')" :data-state="formState('inventory.{{ gov.chest.id }}')" @input="formSet($el)" @change="formNormalize()" aria-label="{{ gov.chest.label | escape }}" data-i18n-key="{{ gov.chest.key }}" data-i18n-attr="aria-label"></label>
+          <label data-kind="chest"><img src="../img/governor/{{ gov.chest.id }}.webp" width="40" height="40" alt=""><span data-i18n="{{ gov.chest.key }}">{{ gov.chest.label | escape }}</span><input type="number" min="0" max="100000" step="1" inputmode="numeric" data-tally="blank" data-bind="inventory.{{ gov.chest.id }}" :value="bagValue($el, formValue('inventory.{{ gov.chest.id }}'))" :data-state="formState('inventory.{{ gov.chest.id }}')" @input="formSet($el)" @change="formNormalize()" aria-label="{{ gov.chest.label | escape }}" data-i18n-key="{{ gov.chest.key }}" data-i18n-attr="aria-label"></label>
           <div class="gov-bag-caption"><details class="shared-by" id="governor-bag-shared"><summary aria-label="Also used by 2 pages" data-i18n-key="gov.bagSharedLabel" data-i18n-attr="aria-label"><i data-page="town" style="--hue: #DC8FDB"></i><i data-page="priority" style="--hue: #DD8FD6"></i></summary><span class="motif-names" data-i18n="gov.bagShared">Town Centre · Upgrade priority</span></details> <output class="seal" role="status" x-text="formNote" :data-state="formMark"></output></div>
         </div>
       </div>

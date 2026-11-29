@@ -15,12 +15,12 @@
    report's Bonus Details. The bear modes stay hero-less: an ALL-TROOP skill cancels out of a
    bear split (SIM-PROPOSAL.md §10).
 
-   The shared widgets stay where they are: the tabs widget reports a picked tab as
-   tabs:select, the troop roster edits the save's troops, and the screenshot import hands a
-   read report to the sheet as screen-import:sheet. */
+   The shared tabs select a mode, the troop roster edits the player save, and imports
+   update this sheet's local draft. */
 import { Alpine, words } from '../alpine.mjs';
 import E from '../battle-engine.mjs';
 import Combat from '../combat.mjs';
+import { DRAFT_KEY, DRAFT_CHANGE, STARTER_COUNT, readDraft, writeDraft } from '../simulator-draft.mjs';
 
 const BH = () => globalThis.BH;
 const lang = () => Alpine.store('i18n').v;
@@ -106,12 +106,11 @@ const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&l
 const t = (key, fallback, vars) => words.t(key, fallback, vars);
 
 // ── The sheet: every field's starting text, and what a saved sheet may put back ──
-const SHEET_KEY = 'bh:sim:v1';
 function blankSheet() {
   const f = {};
   SIDES.forEach(p => {
     TYPES.forEach(ty => {
-      f[p + 'n-' + ty.key] = '50000'; f[p + 'tier-' + ty.key] = '10'; f[p + 'tg-' + ty.key] = '0';
+      f[p + 'n-' + ty.key] = STARTER_COUNT; f[p + 'tier-' + ty.key] = '10'; f[p + 'tg-' + ty.key] = '0';
       SLOTS.slice(1).forEach(k => { f[p + 'n' + k + '-' + ty.key] = ''; f[p + 'tier' + k + '-' + ty.key] = '10'; f[p + 'tg' + k + '-' + ty.key] = '0'; });
       f[p + 'rows-' + ty.key] = '1';
       STATS.forEach(s => { f[p + s.key + '-' + ty.key] = p === 'sim-foe-' ? '200' : s.key === 'atk' || s.key === 'def' ? '250' : '163'; });
@@ -137,8 +136,6 @@ function allowed(id, v) {
   const rule = CHOICES.find(c => c[0].test(id));
   return !rule || rule[1]().includes(v);
 }
-function stored() { try { const s = JSON.parse(localStorage.getItem(SHEET_KEY) || 'null'); return s && typeof s === 'object' ? s : null; } catch (e) { return null; } }
-function hasSheet() { try { return localStorage.getItem(SHEET_KEY) !== null; } catch (e) { return true; } }
 
 // ── The fight roles ──
 // In a field fight both sides march alone; in a rally one side rallies and the other holds a
@@ -177,7 +174,8 @@ Alpine.data('simulator', options => {
   // Outside Alpine's reactivity: the fight's memo, the last sweep and its worker. `rev` is
   // what bindings of the last sweep track.
   let fightMemo = { key: null, r: null }, roomMemo = { key: null, room: null };
-  let lastSweep = null, worker = null, seq = 0, again = false, queueTimer = 0, saveTimer = 0;
+  let lastSweep = null, worker = null, seq = 0, again = false, queueTimer = 0;
+  let draft = {}, baseline, onDraft, onStorage;
 
   return {
     f: blankSheet(),
@@ -188,17 +186,31 @@ Alpine.data('simulator', options => {
     sealed: null, ledgerNote: null,
 
     init() {
-      const saved = stored();
+      let saved, unavailable = false;
+      try { saved = readDraft(); } catch (cause) { unavailable = true; }
       if (saved) {
-        Object.keys(saved).forEach(id => { const v = saved[id]; if (typeof v === 'string' && id in this.f && allowed(id, v)) this.f[id] = v; });
+        draft = saved;
+        for (const [id, v] of Object.entries(saved)) {
+          if (typeof v === 'string' && Object.hasOwn(this.f, id) && allowed(id, v)) this.f[id] = v;
+        }
         if (typeof saved.room === 'string') this.room = saved.room || null;
       }
-      // On a first visit (no sheet saved yet) in a fight mode, the sheet starts from your save.
-      else if (!hasSheet() && this.shows('fight')) this.load();
+      baseline = { room: this.room || '', ...this.f };
+      // On a first visit in a fight mode, the sheet starts from your save.
+      if (!saved && !unavailable && this.shows('fight')) this.load();
+      onDraft = () => this.refreshDraft();
+      onStorage = event => { if (event.key === DRAFT_KEY || event.key === null) onDraft(); };
+      globalThis.addEventListener(DRAFT_CHANGE, onDraft);
+      globalThis.addEventListener('storage', onStorage);
       // A selection the grid can't afford steps down to the largest one that fits.
       Alpine.effect(() => this.fitBattles());
     },
-    destroy() { clearTimeout(queueTimer); clearTimeout(saveTimer); if (worker) worker.terminate(); },
+    destroy() {
+      clearTimeout(queueTimer);
+      if (worker) worker.terminate();
+      globalThis.removeEventListener(DRAFT_CHANGE, onDraft);
+      globalThis.removeEventListener('storage', onStorage);
+    },
 
     // ── Reading the sheet ──
     num(id) { const v = parseFloat(this.f[id]); return isFinite(v) ? v : 0; },
@@ -613,39 +625,35 @@ Alpine.data('simulator', options => {
     // ── Saving the sheet ──
     edited() { this.save(); this.queue(); },
     save() {
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        const out = Object.assign({ room: this.room || '' }, this.f);
-        try { localStorage.setItem(SHEET_KEY, JSON.stringify(out)); } catch (e) { /* private mode, full storage */ }
-      }, 250);
+      const patch = {};
+      for (const [id, value] of Object.entries(Alpine.raw(this.f))) {
+        if (value !== baseline[id]) patch[id] = value;
+      }
+      if ((this.room || '') !== baseline.room) patch.room = this.room || '';
+      if (!Object.keys(patch).length) return;
+      try {
+        writeDraft({ ...readDraft(), ...patch });
+        Object.assign(baseline, patch);
+        draft = { ...draft, ...patch };
+      } catch (cause) { /* storage is unavailable */ }
     },
     put(id, value) { if (value !== undefined && value !== null) this.f[id] = String(value); },
 
-    // ── A battle report from the import panel ──
-    // The site-wide screenshot import reads the report and, once reviewed, hands its values to
-    // the sheet: { values: { fieldId: n }, before }. A side's total ('sim-n-total',
-    // 'sim-foe-n-total') is shared out in the mix already typed; with nothing typed there is no
-    // mix to keep. `before` gets what each field held, so the panel can undo.
-    imported(detail) {
-      const values = Object.assign({}, detail.values), before = detail.before;
-      [['sim-n-total', 'sim-n-'], ['sim-foe-n-total', 'sim-foe-n-']].forEach(([key, prefix]) => {
-        const whole = values[key];
-        delete values[key];
-        if (!(whole > 0)) return;
-        const ids = TYPES.map(ty => prefix + ty.key);
-        if (ids.some(id => values[id] !== undefined)) return;
-        const now = ids.map(id => Math.max(0, this.num(id))), sum = total(now);
-        if (!sum) return;
-        let given = 0;
-        ids.forEach((id, i) => { const n = i < ids.length - 1 ? Math.round(whole * now[i] / sum) : whole - given; values[id] = n; given += n; });
-      });
-      Object.keys(values).forEach(id => {
-        const v = values[id];
-        if (!(id in this.f) || v === '' || v === null || !isFinite(v)) return;
-        before[id] = this.f[id];
-        this.f[id] = String(/-n-/.test(id) ? Math.round(v) : Math.round(v * 10) / 10);
-      });
-      this.edited();
+    refreshDraft() {
+      let next;
+      try { next = readDraft() || {}; } catch (cause) { return; }
+      let defaults;
+      for (const id of Object.keys(this.f)) {
+        if (next[id] === draft[id]) continue;
+        const value = next[id];
+        this.f[id] = baseline[id] = typeof value === 'string' && allowed(id, value) ? value : (defaults ||= blankSheet())[id];
+      }
+      if (next.room !== draft.room) {
+        baseline.room = typeof next.room === 'string' ? next.room : '';
+        this.room = baseline.room || null;
+      }
+      draft = next;
+      this.queue();
     },
 
     // ── Your player save (PLAYER-LEDGER.md) ──

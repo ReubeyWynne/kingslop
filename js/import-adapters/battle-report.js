@@ -20,81 +20,80 @@
   'use strict';
 
   var TYPES = [{ key: 'inf', block: 'Infantry' }, { key: 'cav', block: 'Cavalry' }, { key: 'arc', block: 'Archer' }];
-  var STATS = [{ key: 'atk', ocr: 'Attack' }, { key: 'let', ocr: 'Lethality' }, { key: 'def', ocr: 'Defense' }, { key: 'hea', ocr: 'Health' }];
-  var BLOCKS = TYPES.map(function (t) { return t.block; }), STATS_EN = STATS.map(function (s) { return s.ocr; });
+  var STATS = [{ key: 'atk', id: 'attack', ocr: 'Attack' }, { key: 'let', id: 'lethality', ocr: 'Lethality' },
+    { key: 'def', id: 'defense', ocr: 'Defense' }, { key: 'hea', id: 'health', ocr: 'Health' }];
   var TROOPS = 'Troops';
 
-  var PCT = /[+\-]?\d+(?:[.,]\d+)?\s*%/g;
-  function pctValue(s) { return parseFloat(String(s).replace(',', '.')); }
-
-  // A troop count: a whole number, grouped in thousands or not ("12,345",
-  // "12.345", "12 345" with a narrow space, "1234"). Never a percentage, a
-  // decimal, or the 10 of "T10" or "Lv.10": group 1 eats the character before.
-  var COUNT = /(^|[^0-9A-Za-z.,])(\d{1,3}(?:[,.  ]\d{3})+|\d+)(?![\d%.,]|\s*%)/g;
-  function countHits(text) {
-    var hits = [], hit;
-    COUNT.lastIndex = 0;
-    while ((hit = COUNT.exec(text)) !== null) hits.push({ index: hit.index + hit[1].length, value: parseInt(hit[2].replace(/[^0-9]/g, ''), 10) });
-    return hits;
+  var MAX_TROOPS = 1e9;
+  function counts(text) {
+    var plain = T.labelText(text).replace(/\u066c/g, ',').trim();
+    var n = /\d/.test(plain) ? T.parseCount(plain) : null;
+    return Number.isSafeInteger(n) && n <= MAX_TROOPS ? n : null;
   }
 
-  // The last hit before the label is yours, the first after it is theirs.
-  // With no label position, the first and last hits.
-  function sides(hits, at) {
-    var left = null, right = null;
-    if (at === -1) {
-      left = hits[0] || null;
-      right = hits.length > 1 ? hits[hits.length - 1] : null;
-    } else {
-      hits.forEach(function (h) { if (h.index < at) left = h; else if (!right) right = h; });
-      if (!left && !right) left = hits[0] || null;
-    }
-    return { left: left, right: right };
+  function statRow(p, r) {
+    var hits = T.percentHits(r.text);
+    if (!hits.length) return null;
+    var candidates = [];
+    TYPES.forEach(function (type) {
+      STATS.forEach(function (stat) {
+        var words = stat.id === 'defense' ? ['Defense', 'Defence'] : [stat.ocr];
+        var at = S.statLabel(p, r.text, type.key, stat.id, [type.block], words);
+        if (at) candidates.push({ at: at, label: type.block + '|' + stat.ocr });
+      });
+    });
+    if (candidates.length !== 1) return null;
+    var candidate = candidates[0], at = candidate.at;
+    var left = hits.filter(function (hit) { return hit.index < at.index; });
+    var right = hits.filter(function (hit) { return hit.index >= at.index + at.length; });
+    function percent(hits) { return hits.length === 1 && hits[0].value >= -100 && hits[0].value <= 100000 ? hits[0].value : null; }
+    return { label: candidate.label, left: percent(left), right: percent(right) };
+  }
+  function statRows(p) { return p.battleStats || (p.battleStats = p.rows.map(function (r) { return statRow(p, r); })); }
+  function title(p) { return p.rows.find(function (r) { return S.label(p, r.text, 'battle-report', ['Battle Details']); }); }
+
+  // The troop counts sit in six columns between the report title and bonuses.
+  var ICON_CENTRES = [0.12, 0.26, 0.40, 0.60, 0.74, 0.88];
+  function iconCounts(p, start, end) {
+    if (!start || !p.width) return null;
+    var rows = p.rows.filter(function (r) {
+      return r.cy > start.cy && (!end || r.cy < end.cy) && r.items.length === ICON_CENTRES.length &&
+        r.items.every(function (b, i) { return Math.abs(b.cx / p.width - ICON_CENTRES[i]) <= 0.065 && counts(b.text) !== null; });
+    });
+    return rows.length === 1 ? rows[0] : null;
   }
 
-  // Both columns of every troop-type stat row and troop row.
-  // Returns { values: { 'L|Block|Stat': n, … }, snippets: { 'Block|Stat': row } }.
-  function parseItems(items) {
-    var rows = T.rows(T.boxes(items)), out = {}, snippets = {};
-    function put(label, pair, value) {
-      if (pair.left && isFinite(value(pair.left))) out['L|' + label] = value(pair.left);
-      if (pair.right && isFinite(value(pair.right))) out['R|' + label] = value(pair.right);
-    }
-    rows.forEach(function (r) {
-      var joined = r.text, folded = T.fold(joined);
-      var block = T.wordIn(folded, BLOCKS), stat = T.wordIn(folded, STATS_EN), label;
-      if (!stat) {
-        var counts = countHits(joined);
-        // The counts sit in one row under the six troop icons: yours, then
-        // theirs, each infantry, cavalry, archer. The Troop Power Comparison
-        // rows above name a type over a bar and hold no counts.
-        if (!block && counts.length === 6 && !/[a-z]{3}/i.test(joined.replace(/lv/ig, '')) && !snippets.icons) {
-          snippets.icons = r;
-          TYPES.forEach(function (t, i) {
-            out['L|' + t.block + '|' + TROOPS] = counts[i].value;
-            out['R|' + t.block + '|' + TROOPS] = counts[i + 3].value;
-            snippets[t.block + '|' + TROOPS] = r;
-          });
-          return;
+  function parseItems(items, page) {
+    var p = page || S.page({ items: items }), out = {}, snippets = {};
+    var rows = statRows(p), duplicate = new Set();
+    function put(label, row, left, right) {
+      if (duplicate.has(label)) return;
+      if (snippets[label]) {
+        if (out['L|' + label] !== (left === null ? undefined : left) || out['R|' + label] !== (right === null ? undefined : right)) {
+          duplicate.add(label);
+          delete out['L|' + label]; delete out['R|' + label];
         }
-        // A totals row says "Troops"; power, kills and losses rows are not troops.
-        if (block || !T.wordIn(folded, [TROOPS]) || snippets[TROOPS] || /power|kill|loss|lost|injur|wound|surviv/.test(joined.toLowerCase())) return;
-        if (!counts.length) return;
-        snippets[TROOPS] = r;
-        put(TROOPS, sides(counts, joined.search(/troop/i)), function (h) { return h.value; });
         return;
       }
-      if (!block) return;
-      label = block + '|' + stat;
-      if (snippets[label]) return; // the topmost row wins
-      // Joining the row first survives the OCR splitting "+457.5" and "%"
-      // apart; searching from the label survives it fusing two numbers.
-      snippets[label] = r;
-      var hits = [], hit;
-      PCT.lastIndex = 0;
-      while ((hit = PCT.exec(joined)) !== null) hits.push(hit);
-      if (hits.length) put(label, sides(hits, joined.search(new RegExp(block, 'i'))), function (h) { return pctValue(h[0]); });
+      snippets[label] = row;
+      if (left !== null) out['L|' + label] = left;
+      if (right !== null) out['R|' + label] = right;
+    }
+    p.rows.forEach(function (r, i) {
+      if (rows[i]) { put(rows[i].label, r, rows[i].left, rows[i].right); return; }
+      var at = S.label(p, r.text, 'battle-troops', [TROOPS]);
+      if (!at) return;
+      var text = T.labelText(r.text), left = text.slice(0, at.index).trim(), right = text.slice(at.index + at.length).trim();
+      var l = counts(left), n = counts(right);
+      if (left && l === null || right && n === null || l === null && n === null) return;
+      put(TROOPS, r, l, n);
     });
+    var firstStat = rows.findIndex(Boolean), icons = iconCounts(p, title(p), p.rows[firstStat]);
+    if (icons) {
+      snippets.icons = icons;
+      var values = icons.items.map(function (b) { return counts(b.text); });
+      TYPES.forEach(function (type, i) { put(type.block + '|' + TROOPS, icons, values[i], values[i + 3]); });
+    }
     return { values: out, snippets: snippets };
   }
 
@@ -103,13 +102,13 @@
     sourceType: 'battle-report',
     layout: 'table',
     sheet: 'battle-report',
-    // Two or more stat rows with a percentage make a Bonus Details sheet.
     detect: function (p) {
-      var hits = p.rows.filter(function (r) { var f = T.fold(r.text); return T.wordIn(f, BLOCKS) && T.wordIn(f, STATS_EN) && /\d\s*%/.test(r.text); }).length;
-      return hits >= 2 ? 0.85 : 0;
+      var rows = statRows(p), heading = title(p), first = rows.findIndex(Boolean);
+      if (heading && (first >= 0 || iconCounts(p, heading))) return 0.88;
+      return rows.filter(function (r) { return r && r.left !== null && r.right !== null; }).length >= 2 ? 0.85 : 0;
     },
     read: function (p) {
-      var parsed = parseItems(p.items), v = parsed.values, out = [];
+      var parsed = parseItems(p.items, p), v = parsed.values, out = [];
       // The counts' cut-out reaches up over the troop icons they sit under.
       function crop(label) {
         var r = parsed.snippets[label];
@@ -127,7 +126,7 @@
           group: row === parsed.snippets.icons ? 'icons' : label,
           target: 'sheet', sheet: 'battle-report', id: id, side: side === 'L' ? 'you' : 'foe', label: name,
           value: kind === 'count' ? Math.round(value) : Math.round(value * 10) / 10, unit: kind === 'count' ? 'count' : 'percent',
-          step: kind === 'count' ? 1 : 0.1, min: kind === 'count' ? 0 : -100, confidence: 0.9, crop: c,
+          step: kind === 'count' ? 1 : 0.1, min: kind === 'count' ? 0 : -100, max: kind === 'count' ? MAX_TROOPS : 100000, confidence: 0.9, crop: c,
           y: c ? c.y : Infinity, cols: 3
         }, extra));
       }

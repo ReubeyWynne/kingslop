@@ -107,6 +107,26 @@
     return null;
   }
 
+  // Match whole label words without tying game text to the site's language.
+  // Japanese, Chinese and Korean labels can touch adjacent printed words.
+  function labelText(text) {
+    return normalise(String(text || '').normalize('NFKC')).toLowerCase().replace(/\s+/g, ' ');
+  }
+  function labelMatch(text, words) {
+    var plain = labelText(text), best = null, letters = /[\p{L}\p{N}]/u;
+    words.forEach(function (word) {
+      var name = labelText(word).trim();
+      if (!name) return;
+      var unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(name);
+      for (var i = plain.indexOf(name); i !== -1; i = plain.indexOf(name, i + 1)) {
+        if (!unspaced && (letters.test(plain.charAt(i - 1)) || letters.test(plain.charAt(i + name.length)))) continue;
+        if (!best || name.length > best.length) best = { index: i, length: name.length };
+        break;
+      }
+    });
+    return best;
+  }
+
   // A whole count as the game prints it: "8,830", "87.542", "1 100", "35".
   // OCR sometimes reads the thousands comma as ";", ":" or "'". Returns null
   // for anything that isn't a count.
@@ -117,15 +137,13 @@
   }
 
   // A rounded amount: "207.60M", "6.47K", "3.85M", "1,084", "1.2B", "1.05T".
-  var SCALE = { k: 1e3, m: 1e6, b: 1e9, g: 1e9, t: 1e12 };
+  var SCALE = { k: 1e3, m: 1e6, b: 1e9, g: 1e9, t: 1e12, '万': 1e4, '萬': 1e4, '億': 1e8, '亿': 1e8, '兆': 1e12, '만': 1e4, '억': 1e8, '조': 1e12 };
   function parseShort(text) {
-    var t = normalise(text).replace(/\s+/g, '');
-    var m = t.match(/^(\d+(?:[.,]\d+)*)([KkMmBbGgTt]?)$/);
-    if (!m) return null;
-    var digits = m[1], scale = m[2] ? SCALE[m[2].toLowerCase()] : 1;
-    if (scale === 1) return parseCount(digits);
-    var n = parseFloat(digits.replace(/,(?=\d{1,2}$)/, '.').replace(/,/g, ''));
-    return isFinite(n) ? Math.round(n * scale) : null;
+    var t = labelText(text).trim().replace(/\u066b/g, '.').replace(/\u066c/g, ',');
+    var m = t.match(/^(\d+(?:[.,]\d+)?)\s*([kmbgt万萬億亿兆만억조])$/);
+    if (!m) return /\d/.test(t) ? parseCount(t) : null;
+    var n = Math.round(Number(m[1].replace(',', '.')) * SCALE[m[2]]);
+    return Number.isSafeInteger(n) ? n : null;
   }
 
   // A duration in the game's words: "17 day(s)20 hr(s)1 min(s)", "12 hr(s)",
@@ -142,9 +160,52 @@
     return found ? Math.round(total) : null;
   }
 
+  // An Overview duration consists entirely of known unit/number pairs.
+  var GAME_UNITS = [
+    ['day(s)', 'days', 'day', 'd'],
+    ['hr(s)', 'hours', 'hour', 'hrs', 'hr', 'h'],
+    ['min(s)', 'minutes', 'minute', 'mins', 'min', 'm'],
+    ['sec(s)', 'seconds', 'second', 'secs', 'sec', 's']
+  ];
+  function gameDuration(text, aliases) {
+    var results = new Set();
+    var units = GAME_UNITS.flatMap(function (base, i) {
+      return base.concat(aliases && aliases[i] || []).map(function (word) { return { word: labelText(word).trim(), unit: i }; });
+    }).filter(function (x) { return x.word; }).sort(function (a, b) { return b.word.length - a.word.length; });
+    function read(t, last, total) {
+      if (!t) { if (last >= 0) results.add(Math.round(total)); return; }
+      var n = t.match(/^\d{1,9}\s*/);
+      if (!n) return;
+      var rest = t.slice(n[0].length), value = Number(n[0]);
+      var tried = new Set();
+      units.forEach(function (u) {
+        if (u.unit <= last || !rest.startsWith(u.word)) return;
+        var tail = rest.slice(u.word.length).trim();
+        if (tail && !/^\d/.test(tail)) return;
+        if (last === 0 && u.unit === 1 && value >= 24 || last >= 0 && u.unit > 1 && value >= 60) return;
+        var key = u.unit + ':' + tail;
+        if (tried.has(key)) return;
+        tried.add(key);
+        read(tail, u.unit, total + value * [1440, 60, 1, 1 / 60][u.unit]);
+      });
+    }
+    read(labelText(text).trim(), -1, 0);
+    return results.size === 1 ? results.values().next().value : null;
+  }
+
+  function percentHits(text) {
+    var t = labelText(text).replace(/\u066a/g, '%').replace(/\u066b/g, '.').replace(/[−–]/g, '-');
+    var re = /(?<![\d.,+-])([+-]?\d+(?:[.,]\d+)?)\s*%/g, out = [], hit;
+    while ((hit = re.exec(t)) !== null) {
+      var value = Number(hit[1].replace(',', '.'));
+      out.push({ value: value, index: hit.index });
+    }
+    return out;
+  }
+
   return {
     boxes: boxes, rows: rows, rowTolerance: rowTolerance, normalise: normalise, fold: fold,
-    withinOneEdit: withinOneEdit, wordIn: wordIn,
-    parseCount: parseCount, parseShort: parseShort, parseDuration: parseDuration
+    withinOneEdit: withinOneEdit, wordIn: wordIn, labelText: labelText, labelMatch: labelMatch,
+    parseCount: parseCount, parseShort: parseShort, parseDuration: parseDuration, gameDuration: gameDuration, percentHits: percentHits
   };
 });

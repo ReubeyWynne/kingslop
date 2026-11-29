@@ -4,8 +4,8 @@
    adapter claims it.
 
    page     = { items, rows, width, height }   (coordinates in the read's preview)
-   adapter  = { id, sourceType, detect(page) → 0..1, probe?(pixels) → 0..1,
-                read(page, tools) → proposals | Promise<proposals> }
+   adapter  = { id, sourceType, detect(page) → 0..1, probe?(pixels, tools) → score or evidence,
+                read(page, tools, evidence?) → proposals | Promise<proposals> }
    proposal = { target: 'inventory' | 'pet' | 'gear' | 'sheet', id, value | null,
                 confidence 0..1, crop: { x, y, w, h } | Blob, label, note,
                 y?, max?, min?, step?, side?, group?, cols?, named? }
@@ -38,7 +38,23 @@
 
   function page(read) {
     var boxes = T.boxes(read.items);
-    return { items: read.items || [], boxes: boxes, rows: T.rows(boxes), width: read.width || 0, height: read.height || 0 };
+    return { items: read.items || [], boxes: boxes, rows: T.rows(boxes), width: read.width || 0, height: read.height || 0, art: read.art || null };
+  }
+
+  function labels(page, key, defaults) {
+    var aliases = page.art && page.art.labels && page.art.labels[key];
+    return Array.isArray(aliases) ? defaults.concat(aliases) : defaults;
+  }
+  function label(page, text, key, defaults) { return T.labelMatch(text, labels(page, key, defaults)); }
+  function statLabel(page, text, troop, stat, troopWords, statWords) {
+    var phrase = label(page, text, 'ov-' + troop + '-' + stat, []);
+    if (phrase) return phrase;
+    var who = label(page, text, 'troop-' + troop, troopWords), what = label(page, text, 'stat-' + stat, statWords);
+    if (!who || !what) return null;
+    var left = who.index < what.index ? who : what, right = left === who ? what : who;
+    if (left.index + left.length > right.index) return null;
+    var gap = T.labelText(text).slice(left.index + left.length, right.index);
+    return /^[\s.'’\u2010-\u2013-]*$/.test(gap) ? { index: left.index, length: right.index + right.length - left.index } : null;
   }
 
   // The adapter that claims this page most strongly, or null when none is sure.
@@ -52,19 +68,23 @@
     return best ? { adapter: best, score: score } : null;
   }
 
-  // Some screens are known by their pixels before any reading: an adapter
-  // with probe(pixels) → 0..1 claims a shot outright, and the dock skips the
-  // whole-screen read (pixels: the shot at 360px wide, ImageData-like). A probe
-  // that needs art first may answer with a promise; then so does this.
-  function probe(pixels) {
+  // Pixel probes return either a score or the evidence the adapter can reuse
+  // to read the claimed regions. Close scores call for the whole-screen read.
+  function probe(pixels, tools) {
     var scores = adapters.map(function (a) {
       if (typeof a.probe !== 'function') return 0;
-      try { return a.probe(pixels); } catch (e) { return 0; }
+      try { return a.probe(pixels, tools); } catch (e) { return 0; }
     });
     function best(list) {
-      var top = null, score = 0.5;
-      list.forEach(function (s, i) { s = Number(s) || 0; if (s > score) { top = adapters[i]; score = s; } });
-      return top ? { adapter: top, score: score } : null;
+      var top = null, next = 0;
+      list.forEach(function (evidence, i) {
+        var score = Number(evidence && typeof evidence === 'object' ? evidence.score : evidence) || 0;
+        if (score > (top ? top.score : 0)) {
+          next = top ? top.score : 0;
+          top = { adapter: adapters[i], score: score, evidence: evidence };
+        } else if (score > next) next = score;
+      });
+      return top && top.score > 0.5 && top.score - next >= 0.04 ? top : null;
     }
     if (!scores.some(function (s) { return s && typeof s.then === 'function'; })) return best(scores);
     return Promise.all(scores.map(function (s) { return Promise.resolve(s).catch(function () { return 0; }); })).then(best);
@@ -96,22 +116,50 @@
     return out.map(function (v) { return v.toString(16); }).join('');
   }
   function distance(a, b) {
+    if (a.length !== b.length) return Infinity;
     var total = 0;
-    for (var i = 0; i < a.length; i++) total += Math.abs(parseInt(a[i], 16) - parseInt(b[i], 16));
+    for (var i = 0; i < a.length; i++) {
+      var x = a.charCodeAt(i), y = b.charCodeAt(i);
+      total += Math.abs((x > 57 ? x - 87 : x - 48) - (y > 57 ? y - 87 : y - 48));
+    }
     return total / a.length / 15;
   }
   // The closest reference ({ id, label, sig }), if it is within `match` and
   // clearly closer (by `margin`) than the next-closest id.
   function identify(sig, refs, match, margin) {
-    var best = {};
+    var best = Object.create(null);
     refs.forEach(function (ref) {
       var dist = distance(sig, ref.sig);
       if (!best[ref.id] || dist < best[ref.id].dist) best[ref.id] = { id: ref.id, label: ref.label, dist: dist };
     });
     var ranked = Object.keys(best).map(function (id) { return best[id]; }).sort(function (a, b) { return a.dist - b.dist; });
     if (!ranked.length || ranked[0].dist > match) return null;
-    if (ranked[1] && ranked[1].dist - ranked[0].dist < margin) return null;
+    var gap = ranked[1] ? ranked[1].dist - ranked[0].dist : Infinity;
+    if (gap < margin) return null;
+    ranked[0].gap = gap;
     return ranked[0];
+  }
+
+  // Fixture references govern known IDs. Only additional IDs may come from
+  // the generated manifest, and only when it contains screen-format signatures.
+  function refsWith(fixture, entries) {
+    if (!Array.isArray(entries)) return fixture;
+    var ids = new Set(fixture.map(function (ref) { return ref.id; }));
+    return fixture.concat(entries.filter(function (ref) {
+      return ref && typeof ref.id === 'string' && !ids.has(ref.id) && typeof ref.label === 'string' && /^[a-f0-9]{240}$/.test(ref.sig);
+    }));
+  }
+  function matchTiles(tiles, signatureOf, refs, match, margin) {
+    var counts = new Map(), found = [], ambiguous = false;
+    tiles.forEach(function (tile) {
+      var hit = identify(signatureOf(tile), refs, match, 0);
+      if (!hit) return;
+      if (hit.gap < margin) { ambiguous = true; return; }
+      counts.set(hit.id, (counts.get(hit.id) || 0) + 1);
+      found.push({ tile: tile, match: hit });
+    });
+    var unique = found.filter(function (f) { return counts.get(f.match.id) === 1; });
+    return { found: unique, ambiguous: ambiguous || unique.length !== found.length };
   }
 
   // Runs along one axis where more than `share` of the cross-section hits;
@@ -131,8 +179,8 @@
   function fraction(box, px) { return { x: box.x / px.width, y: box.y / px.height, w: box.w / px.width, h: box.h / px.height, unit: 'fraction' }; }
 
   return {
-    register: register, route: route, probe: probe, page: page, rowCrop: rowCrop, DOUBT: DOUBT,
-    signature: signature, identify: identify, runs: runs, fraction: fraction,
+    register: register, route: route, probe: probe, page: page, rowCrop: rowCrop, DOUBT: DOUBT, label: label, labels: labels, statLabel: statLabel,
+    signature: signature, identify: identify, runs: runs, fraction: fraction, refsWith: refsWith, matchTiles: matchTiles,
     adapters: function () { return adapters.slice(); },
     get: function (id) { return adapters.filter(function (a) { return a.id === id; })[0] || null; }
   };

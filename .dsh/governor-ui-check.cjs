@@ -201,7 +201,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
     assert.equal(await tile('gov-arc-1').locator('[data-field="note"]').textContent(), 'Purple 1★');
     assert.deepEqual(await Promise.all(['gov-cav-1-1', 'gov-cav-1-2', 'gov-cav-1-3', 'gov-inf-2-3'].map(key => tile(key).locator('[data-field="value"]').inputValue())), ['3', '2', '2', '3']);
     assert.equal(await page.locator('#screen-import .import-tile[data-state="doubt"]').count(), 0, 'a clean screenshot needs no second look');
-    assert.equal(await page.locator('#screen-import .import-tile img:not([hidden])').count(), 24, 'every value shows its cut-out');
+    assert.equal(await page.locator('#screen-import .import-tile [data-field="crop"]').count(), 24, 'every value shows its original cut-out');
     await page.locator('#screen-import').screenshot({ path: path.join(output, 'read-390.png') });
     await page.click('#screen-import [data-import="apply"]');
     // Say what the dock and the sheet show if the reading never lands.

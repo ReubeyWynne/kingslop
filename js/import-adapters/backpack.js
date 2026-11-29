@@ -79,24 +79,83 @@
   function identify(sig) { return S.identify(sig, REFS, MATCH, MARGIN); }
   var fraction = S.fraction;
 
+  function grid(px, tiles) {
+    var w = px.width, rows = new Map();
+    tiles.forEach(function (tile) {
+      if (!rows.has(tile.y)) rows.set(tile.y, []);
+      rows.get(tile.y).push(tile);
+    });
+    return Array.from(rows.values()).filter(function (row) {
+      if (row.length !== 4) return false;
+      return row.every(function (tile, i) {
+        var cx = (tile.x + tile.w / 2) / w, gap = Math.round(tile.x + tile.w + w * 0.02);
+        return Math.abs(cx - (0.15 + i * 0.234)) <= 0.035 &&
+          !off(px.data, (Math.round(tile.y + tile.h / 2) * w + gap) * 4);
+      });
+    }).length >= 2;
+  }
+
+  // The chest art is similar across generations. Require the top left of
+  // the icon, where the season badge is drawn, to match independently.
+  function badge(sig) { return sig.slice(0, 15) + sig.slice(30, 45) + sig.slice(60, 75); }
+  function matches(px, tools, tiles) {
+    var refs = S.refsWith(REFS, tools.art && tools.art.refs && tools.art.refs.backpack);
+    var signs = new Map(), chests = refs.filter(function (ref) { return /^hero-widget-chest-gen\d+$/.test(ref.id); })
+      .map(function (ref) { return { id: ref.id, label: ref.label, sig: badge(ref.sig) }; });
+    var scanned = S.matchTiles(tiles, function (tile) {
+      var sig = signature(px, tile); signs.set(tile, sig); return sig;
+    }, refs, MATCH, MARGIN);
+    var found = scanned.found.filter(function (f) {
+      if (!/^hero-widget-chest-gen\d+$/.test(f.match.id)) return true;
+      // The labelled S2/S3 captures have only 0.018 separation in this small region.
+      var mark = S.identify(badge(signs.get(f.tile)), chests, 0.045, 0.012);
+      return mark && mark.id === f.match.id;
+    });
+    return { found: found, ambiguous: scanned.ambiguous || found.length !== scanned.found.length };
+  }
+
+  function count(words) {
+    // Ignore an isolated mark from the icon only when it is clearly
+    // separated from all the numeric text to its right.
+    var first = words.find(function (b) { return /\d/.test(T.normalise(b.text)); });
+    if (!first) return null;
+    words = words.filter(function (b) { return first.x - b.x - b.w <= Math.max(b.h, first.h) * 0.75; });
+    for (var i = 1; i < words.length; i++) {
+      var a = words[i - 1], b = words[i], height = Math.max(a.h, b.h);
+      if (Math.abs(a.cy - b.cy) > height * 0.4 || b.x - a.x - a.w > height * 0.5) return null;
+    }
+    var text = T.normalise(words.map(function (it) { return it.text; }).join(' ')).replace(/\u066c/g, ',').replace(/ *([,.;:']) */g, '$1');
+    var value = /\d/.test(text) ? T.parseCount(text) : null;
+    return Number.isSafeInteger(value) && value <= 1e15 ? value : null;
+  }
+
   var adapter = {
     id: 'backpack-items',
     sourceType: 'backpack',
     layout: 'grid',
     detect: function (p) {
-      var text = p.rows.map(function (r) { return T.fold(r.text); }).join(' ');
-      if (text.indexOf('overview') !== -1) return 0;
-      return text.indexOf('backpack') !== -1 && text.indexOf('speedups') !== -1 && text.indexOf('other') !== -1 ? 0.8 : 0;
+      var text = p.rows.map(function (r) { return r.text; }).join(' ');
+      if (S.label(p, text, 'overview-resources', ['Overview'])) return 0;
+      return S.label(p, text, 'backpack-items', ['Backpack']) &&
+        S.label(p, text, 'overview-speedups', ['Speedups']) && S.label(p, text, 'backpack-other', ['Other']) ? 0.8 : 0;
     },
-    read: function (p, tools) {
+    probe: function (px, tools) {
+      var w = px.width, h = px.height;
+      if (h < w * 1.3 || h > w * 3.5) return 0;
+      // The middle gutter exposes the beige panel between the two inner columns.
+      var x = Math.floor(w / 2), hits = 0;
+      for (var y = Math.round(w * 0.35); y < h; y += 12) if (!off(px.data, (y * w + x) * 4)) hits++;
+      if (hits < 8) return 0;
+      var tiles = findTiles(px);
+      if (!grid(px, tiles)) return 0;
+      var hit = matches(px, tools || {}, tiles);
+      if (tools) tools.backpack = hit;
+      return !hit.ambiguous && hit.found.length && hit.found.every(function (f) { return f.match.dist <= 0.05 && f.match.gap >= 0.025; })
+        ? { score: 0.92, found: hit.found } : 0;
+    },
+    read: function (p, tools, evidence) {
       if (!tools || !tools.pixels || !tools.readRegions) return [];
-      var px = tools.pixels, seen = {}, found = [];
-      findTiles(px).forEach(function (tile) {
-        var match = identify(signature(px, tile));
-        if (!match || seen[match.id]) return;
-        seen[match.id] = true;
-        found.push({ tile: tile, match: match });
-      });
+      var px = tools.pixels, found = evidence ? evidence.found : (tools.backpack || matches(px, tools, findTiles(px))).found;
       if (!found.length) return [];
       var boxes = found.map(function (f) {
         var t = f.tile;
@@ -106,13 +165,10 @@
       });
       return tools.readRegions(boxes).then(function (reads) {
         return found.map(function (f, i) {
-          var words = (reads[i] || []).map(function (it) { return String(it.text || ''); });
-          var text = words.join('').replace(/\s+/g, '');
-          var value = T.parseCount(text);
-          if (value === null) { var digits = text.match(/\d[\d,.]*\d|\d/); value = digits ? T.parseCount(digits[0]) : null; }
+          var value = count(reads[i] || []);
           return {
             target: 'inventory', id: f.match.id, label: f.match.label, value: value,
-            confidence: value === null ? 0 : Math.max(0, 0.95 - f.match.dist * 2),
+            confidence: value === null ? 0 : Math.max(0, 0.95 - f.match.dist * 2), min: 0, max: 1e15,
             crop: fraction(f.tile, px), note: ''
           };
         });

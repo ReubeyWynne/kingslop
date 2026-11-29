@@ -21,12 +21,6 @@
     };
   }
   function byAdded(a, b) { return (a.added || 0) - (b.added || 0); }
-  function request(req) {
-    return new Promise(function (resolve, reject) {
-      req.onsuccess = function () { resolve(req.result); };
-      req.onerror = function () { reject(req.error); };
-    });
-  }
 
   function open() {
     var idb;
@@ -39,20 +33,34 @@
       req.onerror = function () { reject(req.error); };
       req.onblocked = function () { reject(new Error('Import storage blocked')); };
     }).then(function (db) {
-      var fallback = memory();
-      function store(mode) { return db.transaction(STORE, mode).objectStore(STORE); }
-      // A write that fails (quota, a private window closing storage) keeps the
-      // entry in memory for this page rather than losing the player's edits.
-      function guard(run, fallbackRun) { try { return run().catch(fallbackRun); } catch (e) { return fallbackRun(); } }
+      const overlays = new Map();
+      let durable = true;
+      db.onversionchange = () => db.close();
+      // Report success only after the transaction has committed. A request can
+      // succeed and its transaction still abort, for example at the quota limit.
+      function run(mode, operation) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, mode);
+          const request = operation(tx.objectStore(STORE));
+          tx.oncomplete = () => resolve(request.result);
+          tx.onabort = () => reject(tx.error || new Error('Import storage transaction aborted'));
+        });
+      }
+      function guard(promise, fallback) {
+        return promise.catch(() => { durable = false; return fallback(); });
+      }
       return {
-        durable: true,
-        all: function () {
-          return guard(function () { return request(store('readonly').getAll()); }, fallback.all).then(function (rows) {
-            return fallback.all().then(function (extra) { return rows.concat(extra.filter(function (e) { return !rows.some(function (r) { return r.id === e.id; }); })).sort(byAdded); });
-          });
+        get durable() { return durable; },
+        async all() {
+          const rows = await guard(run('readonly', store => store.getAll()), () => []);
+          return rows.filter(row => !overlays.has(row.id)).concat(Array.from(overlays.values()).filter(Boolean)).sort(byAdded);
         },
-        put: function (entry) { return guard(function () { return request(store('readwrite').put(entry)).then(function () { return entry; }); }, function () { return fallback.put(entry); }); },
-        remove: function (id) { fallback.remove(id); return guard(function () { return request(store('readwrite').delete(id)); }, function () { return Promise.resolve(); }); }
+        put(entry) {
+          return guard(run('readwrite', store => store.put(entry)).then(() => overlays.delete(entry.id)), () => overlays.set(entry.id, entry)).then(() => entry);
+        },
+        remove(id) {
+          return guard(run('readwrite', store => store.delete(id)).then(() => overlays.delete(id)), () => overlays.set(id, null));
+        }
       };
     }).catch(function () { return memory(); });
   }

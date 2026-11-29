@@ -1,70 +1,72 @@
-<aside class="import-dock" id="screen-import" x-data="screenImport" :data-filter="filter" :data-open="String(expanded)" data-filter="all" :hidden="!visible" hidden aria-labelledby="import-title">
-  <button type="button" class="import-chip" data-import="chip" @click="toggle()" :aria-expanded="String(expanded)" aria-expanded="false" aria-controls="screenshot-import" data-deep-link="screenshot-import">
-    <span class="import-chip-mark" aria-hidden="true">❧</span>
-    <span data-i18n="import.chip">Import</span>
-    <output data-import="count" x-text="countText"></output>
-  </button>
-  <section class="import-sheet" id="screenshot-import" data-import="sheet" :hidden="!expanded" hidden>
+<aside class="import-dock" id="screen-import" x-data="screenImport" :data-open="String(expanded)" x-effect="syncDock($el)" hidden aria-labelledby="import-title" @keydown.escape.stop="close()">
+  <section class="import-sheet" id="screenshot-import" data-import="sheet" :data-occupied="String(hasFiles)">
     <header class="import-head">
-      <h2 id="import-title" data-i18n="import.title">Screenshot import</h2>
-      <button type="button" class="import-prompt" @click="toggle()" data-i18n="import.minimise">minimise</button>
+      <h2 id="import-title" tabindex="-1" x-ref="heading" data-i18n="import.chip">Import</h2>
+      <button type="button" class="import-close" @click="close()" aria-label="Minimise" data-i18n-key="import.minimise" data-i18n-attr="aria-label">×</button>
     </header>
-    <p class="import-status" data-import="status" role="status" x-text="statusText"></p>
-    <progress class="import-progress" data-import="progress" :max="bar.max" :value="bar.value" :hidden="bar.hidden" aria-label="Reading progress" data-i18n-key="import.progress" data-i18n-attr="aria-label" hidden></progress>
-    <section class="import-recipe" id="screenshot-recipe" data-import="recipe" :hidden="recipe.hidden" aria-labelledby="import-recipe-title">
-      <p class="import-recipe-head"><strong id="import-recipe-title" data-i18n="import.recipe.title">Start with these five screenshots</strong> <output data-import="recipeCount" x-text="recipe.count"></output></p>
-      <ol class="import-recipe-list" data-import="recipeList" :hidden="recipe.listHidden">
-        <li data-recipe="resources" :data-done="String(Boolean(recipe.have.resources))" data-done="false"><img src="{{ p.depth }}img/screen-import/resources.webp" alt="" width="136" height="170" loading="lazy" decoding="async"><span class="import-recipe-text"><strong data-i18n="import.recipe.resources">Backpack → chart icon → Resources</strong><small data-i18n="import.recipe.resourcesFills">Bread, wood, stone and iron totals</small></span><span class="import-recipe-state" data-field="state" x-text="recipe.have[$el.closest('li').dataset.recipe] ? t('import.recipe.done', 'saved') : ''"></span></li>
-        <li data-recipe="speedups" :data-done="String(Boolean(recipe.have.speedups))" data-done="false"><img src="{{ p.depth }}img/screen-import/speedups.webp" alt="" width="136" height="170" loading="lazy" decoding="async"><span class="import-recipe-text"><strong data-i18n="import.recipe.speedups">Backpack → chart icon → Speedups</strong><small data-i18n="import.recipe.speedupsFills">Every speedup, in minutes</small></span><span class="import-recipe-state" data-field="state" x-text="recipe.have[$el.closest('li').dataset.recipe] ? t('import.recipe.done', 'saved') : ''"></span></li>
-        <li data-recipe="backpack" :data-done="String(Boolean(recipe.have.backpack))" data-done="false"><img src="{{ p.depth }}img/screen-import/backpack.webp" alt="" width="136" height="170" loading="lazy" decoding="async"><span class="import-recipe-text"><strong data-i18n="import.recipe.backpack">Backpack → Other, one shot per scroll</strong><small data-i18n="import.recipe.backpackFills">Event items and widget chests</small></span><span class="import-recipe-state" data-field="state" x-text="recipe.have[$el.closest('li').dataset.recipe] ? t('import.recipe.done', 'saved') : ''"></span></li>
-        <li data-recipe="gear" :data-done="String(Boolean(recipe.have.gear))" data-done="false"><img src="{{ p.depth }}img/screen-import/gear.webp" alt="" width="136" height="170" loading="lazy" decoding="async"><span class="import-recipe-text"><strong data-i18n="import.recipe.gear">A hero’s gear screen</strong><small data-i18n="import.recipe.gearFills">That hero’s gear pieces</small></span><span class="import-recipe-state" data-field="state" x-text="recipe.have[$el.closest('li').dataset.recipe] ? t('import.recipe.done', 'saved') : ''"></span></li>
-        <li data-recipe="pets" :data-done="String(Boolean(recipe.have.pets))" data-done="false"><img src="{{ p.depth }}img/screen-import/pets.webp" alt="" width="136" height="170" loading="lazy" decoding="async"><span class="import-recipe-text"><strong data-i18n="import.recipe.pets">Pets → Pet List</strong><small data-i18n="import.recipe.petsFills">Pet levels</small></span><span class="import-recipe-state" data-field="state" x-text="recipe.have[$el.closest('li').dataset.recipe] ? t('import.recipe.done', 'saved') : ''"></span></li>
-      </ol>
-      <p class="import-recipe-next" data-import="recipeNext" :hidden="recipe.nextHidden" hidden><span data-i18n="import.recipe.next">See what your bag scores:</span> <a href="{{ p.depth }}town-centre/"{% if self == 'town' %} aria-current="page"{% endif %} data-i18n="town.nav">Town Centre</a></p>
-    </section>
-    <div class="import-shot" data-import="shot" :hidden="!entry" hidden>
-      <p class="import-shot-name"><strong data-import="screen" x-text="screenText"></strong> <small data-import="name" x-text="entry && entry.name"></small></p>
-      <ul class="import-grid" data-import="tiles" :data-layout="layout">
-        <template x-for="row in tiles" :key="row.key"><li :class="row.crop ? 'import-crop' : 'import-tile'" :data-key="row.key" :data-state="row.state" :data-group="row.crop ? null : row.group" :data-cols="row.crop ? null : row.cols" :hidden="row.crop && row.hidden">
-          <template x-if="row.crop"><img :src="row.src || null" :hidden="!row.src" alt=""></template>
-          <template x-if="row.crop"><span class="import-crop-name" x-text="row.label"></span></template>
-          <template x-if="!row.crop"><img data-field="crop" :src="row.src || null" :hidden="!row.src" alt="" width="358" height="40"></template>
-          <template x-if="!row.crop"><label class="import-field">
-            <span class="import-name"><span data-field="label" :class="row.hideLabel && 'import-hidden'" x-text="row.label"></span><small class="import-note" data-field="note" x-text="row.note"></small></span>
-            <input type="text" :inputmode="row.inputMode" autocomplete="off" spellcheck="false" min="0" step="1" data-field="value" :placeholder="row.placeholder" x-effect="syncBox($el, row)" @change="editBox($el, row)">
-          </label></template>
-          <template x-if="!row.crop"><label class="import-include"><input type="checkbox" data-field="include" :checked="row.include" @change="editBox($el, row)"><span class="import-hidden" data-i18n="import.include">include</span></label></template>
-        </li></template>
-      </ul>
-      <div class="import-bar">
-        <button type="button" class="import-prompt" data-import="needsLook" @click="needsLook()" :aria-pressed="String(filter === 'doubt')" :hidden="needsLookHidden" x-text="needsLookText" aria-pressed="false"></button>
-        <span class="import-steps">
-          <button type="button" class="import-prompt" data-import="prev" @click="prev()" aria-label="Previous screenshot" data-i18n-key="import.prev" data-i18n-attr="aria-label">‹</button>
-          <output data-import="position" x-text="positionText"></output>
-          <button type="button" class="import-prompt" data-import="next" @click="next()" aria-label="Next screenshot" data-i18n-key="import.next" data-i18n-attr="aria-label">›</button>
-        </span>
-      </div>
-      <div class="import-bar">
-        <button type="button" class="import-prompt" data-import="discard" @click="discard()" data-i18n="import.discard">skip this shot</button>
-        <button type="button" class="import-apply" data-import="apply" @click="apply()" data-i18n="import.apply">apply</button>
+    <div class="import-intake">
+      <button type="button" :class="hasFiles ? 'import-prompt' : 'import-apply'" data-import="pick" @click="pick()" data-i18n="import.add">Add screenshots</button>
+      <div class="import-progress-line">
+        <p class="import-status" data-import="status" role="status" x-text="statusText"></p>
+        <progress class="import-progress" data-import="progress" :max="bar.max" :value="bar.value" :hidden="!reading" aria-label="Reading progress" data-i18n-key="import.progress" data-i18n-attr="aria-label" hidden></progress>
       </div>
     </div>
-    <div class="import-bar">
-      <button type="button" class="import-prompt" data-import="pick" @click="pick()" data-i18n="import.add">add screenshots</button>
-      <button type="button" class="import-prompt" data-import="undo" @click="undo()" :hidden="undoHidden" data-i18n="import.undo" hidden>undo last apply</button>
+    <ul class="import-queue" data-import="queue" :hidden="!hasFiles" hidden aria-label="Screenshots" data-i18n-key="import.queue" data-i18n-attr="aria-label">
+      <template x-for="file in files" :key="file.id">
+        <li><button type="button" :data-file="file.id" :data-state="file.status" :aria-current="file.active ? 'true' : null" :title="file.name" @click="select(file.id)">
+          <span class="import-thumb" aria-hidden="true"><img :src="file.src || null" :hidden="!file.src" alt="" width="32" height="36" decoding="async"></span>
+          <span class="import-file"><strong x-text="file.label"></strong><small x-text="file.state"></small></span>
+        </button></li>
+      </template>
+    </ul>
+    <div class="import-body" x-ref="body" @scroll.passive="rememberScroll()">
+      <div class="import-shot" data-import="shot" :hidden="!reviewing" hidden>
+        <div class="import-review-head">
+          <div><h3 data-import="screen" x-text="screenText"></h3><p class="import-destination" x-text="destinationText"></p></div>
+          <button type="button" class="import-prompt" data-import="needsLook" @click="toggleFilter()" :hidden="!canFilter" :aria-pressed="String(filter === 'doubt')" x-text="filterText"></button>
+        </div>
+        <ul class="import-grid" data-import="tiles" :data-layout="layout" :data-filter="filter">
+          <template x-for="row in tiles" :key="row.key">
+            <li :class="row.groupCrop ? 'import-crop' : 'import-tile'" :data-key="row.id" :data-state="row.state" :data-needs-check="String(row.needsCheck)" :data-group="row.group || null" :data-cols="row.cols || null" :hidden="row.hidden">
+              <template x-if="row.src"><img class="import-proof" :data-field="row.groupCrop ? null : 'crop'" :src="row.src" alt="" width="358" height="40" decoding="async"></template>
+              <template x-if="row.groupCrop && row.label"><span class="import-crop-name" x-text="row.label"></span></template>
+              <template x-if="!row.groupCrop"><label class="import-field">
+                <span class="import-name"><template x-if="row.icon"><img class="import-identity" :src="row.icon" alt="" width="22" height="22" decoding="async"></template><span data-field="label" :class="row.hideLabel && 'import-hidden'" x-text="row.label"></span><small class="import-note" data-field="note" x-text="row.note"></small></span>
+                <input type="text" :inputmode="row.inputMode" autocomplete="off" spellcheck="false" data-field="value" :placeholder="row.placeholder" x-effect="syncBox($el, row)" @input="editBox($el, row, false)" @change="editBox($el, row, true)">
+              </label></template>
+              <template x-if="!row.groupCrop"><label class="import-include">
+                <input type="checkbox" data-field="include" :checked="row.include" :aria-label="row.includeLabel" @change="editBox($el, row, true)">
+              </label></template>
+            </li>
+          </template>
+        </ul>
+      </div>
+      <div class="import-outcome" :hidden="!outcome" hidden>
+        <p x-text="outcome"></p>
+        <button type="button" class="import-prompt" data-import="retry" :hidden="!canRetry" @click="retry()" data-i18n="import.retry">Retry</button>
+        <a class="import-prompt" :hidden="entry?.status !== 'unknown' && entry?.status !== 'empty'" href="#screenshot-recipe" data-i18n="import.help">Which screen?</a>
+      </div>
+      <details class="import-help" id="screenshot-help">
+        <summary data-i18n="import.help">Which screen?</summary>
+        <ul class="import-guide" id="screenshot-recipe">
+          <li><img src="{{ p.depth }}img/screen-import/resources.webp" alt="" width="136" height="170" loading="lazy" decoding="async"><span data-i18n="import.recipe.resources">Backpack → Overview → Resources</span></li>
+          <li><img src="{{ p.depth }}img/screen-import/speedups.webp" alt="" width="136" height="170" loading="lazy" decoding="async"><span data-i18n="import.recipe.speedups">Backpack → Overview → Speedups</span></li>
+          <li><img class="import-guide-art" src="{{ p.depth }}img/screen-import/catalog/hero-widget-chest-gen3.webp" alt="" width="96" height="96" loading="lazy" decoding="async"><span data-i18n="import.recipe.backpack">Backpack → Other</span></li>
+          <li><img src="{{ p.depth }}img/screen-import/gear.webp" alt="" width="136" height="170" loading="lazy" decoding="async"><span data-i18n="import.recipe.gear">Hero → Gear</span></li>
+          <li><img class="import-guide-art" src="{{ p.depth }}img/pets/lion.webp" alt="" width="160" height="160" loading="lazy" decoding="async"><span data-i18n="import.recipe.pets">Pets → Pet List</span></li>
+          <li><span class="import-guide-icon" aria-hidden="true">♜</span><span data-i18n="import.screen.governor">Governor Profile</span></li>
+          <li><img src="{{ p.depth }}img/screen-import/bonus-overview-2-top.webp" alt="" width="600" height="646" loading="lazy" decoding="async"><span data-i18n="import.screen.overview">Bonus Overview</span></li>
+          <li><span class="import-guide-icon" aria-hidden="true">▤</span><span data-i18n="import.screen.battle">Battle Details</span></li>
+        </ul>
+      </details>
     </div>
-    <details class="import-help" id="screenshot-help">
-      <summary data-i18n="import.help">what can I screenshot?</summary>
-      <ul class="import-gloss">
-        <li data-i18n="import.help.backpack">For event items, the Backpack’s Other tab. Make sure every row is whole in at least one shot.</li>
-        <li data-i18n="import.help.overview">For resources and speedups, both tabs of the Overview (the chart beside Backpack).</li>
-        <li data-i18n="import.help.pets">For pet levels, the Pet List on the Pets screen.</li>
-        <li data-i18n="import.help.gear">For hero gear, a hero’s gear screen.</li>
-        <li data-i18n="import.help.battle">For the battle simulator, a battle report’s Battle Details.</li>
-        <li data-i18n="import.help.governor">For the governor gear page, your whole Governor Profile screen.</li>
-      </ul>
-      <p class="import-gloss"><span data-i18n="import.ask">Still wanted: Gen 4 and later widget chests, tempered truegold, truegold dust, pets past the first seven, and Governor Profiles with red gear or charms above level 6.</span> <a href="mailto:screenshots@dey.ci?subject=Screenshot%20import">screenshots@dey.ci</a></p>
-    </details>
+    <footer class="import-actions">
+      <button type="button" class="import-prompt" data-import="discard" :hidden="!canRemove || replacing" @click="discard()" data-i18n="import.discard">Remove</button>
+      <button type="button" class="import-prompt" data-import="undo" :hidden="!canUndo || replacing" @click="undo()" data-i18n="import.undo">Undo</button>
+      <button type="button" class="import-prompt" :hidden="!replacing" @click="cancelReplace()" data-i18n="gear.cancel">Cancel</button>
+      <button type="button" class="import-apply" data-import="apply" :hidden="!reviewing || replacing" @click="apply(false)" data-i18n="import.apply">Save</button>
+      <button type="button" class="import-apply" data-import="replace" :hidden="!replacing" @click="apply(true)" data-i18n="import.replace">Replace report</button>
+    </footer>
     <input type="file" accept="image/*" multiple hidden data-import="files" x-ref="files" @change="add($el)">
   </section>
 </aside>

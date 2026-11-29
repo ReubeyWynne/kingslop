@@ -9,6 +9,9 @@
   </nav>
   <div class="topbar-right">
     {% include kingdom-context.html %}
+    <button type="button" class="import-launch" id="import-launch" x-data :aria-expanded="String($store.importInbox.expanded)" aria-expanded="false" aria-controls="screenshot-import" data-deep-link="screenshot-import" data-screen-import="toggle" data-import="chip">
+      <span data-i18n="import.chip">Import</span><output :data-reading="String($store.importInbox.reading)" :class="{ 'import-hidden': !$store.importInbox.count }" x-text="$store.importInbox.count || ''"></output>
+    </button>
     <button type="button" id="ledger-btn" class="ledger-btn" aria-haspopup="true" aria-expanded="false" aria-controls="ledger" aria-label="the ledger — every page" data-i18n-key="ev.ledger.aria" data-i18n-attr="aria-label">❧</button>
 <div class="lang-picker">
       <button type="button" id="lang-btn" class="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language" data-i18n-key="ui.lang" data-i18n-attr="aria-label">

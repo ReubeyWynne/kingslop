@@ -30,16 +30,12 @@ be wrong. No verified Arabic/RTL, Korean, Portuguese or French game capture is
 included. Full-height Overview Speedups and overlapping Other-tab scrolls in
 non-English languages remain the highest-priority gaps.
 
-## Using these with PR #108
+## Hand-labelled crops check the production reader
 
-1. Pick a screen supported by the current adapter. Inspect the original crop.
-2. Run the production worker and retain its raw boxes/text separately, using the
-   active branch's `.dsh/import-record.cjs` where compatible. These files do not
-   automatically join the existing recorded-read test suite.
-3. Manually transcribe visible fields into expected data and review them before
-   adding parser assertions. There is no recorded OCR or ground truth yet.
-4. Test routing on full phone captures separately. These crops cannot establish
-   viewport, RTL layout or scroll-stitching support.
+`truth.json` lists visible values and expected rejection for the crops that
+the real-worker corpus check exercises. Other images in this collection do not
+have field-level truth. If a crop omits a field, keep it unknown.
 
-This corpus adds files only and can be cherry-picked into the active OCR branch
-without changing the parser or its current fixtures.
+Run `node .dsh/screen-import-corpus-check.cjs` after building the site. Keep the
+original files and source entries unchanged. These crops do not establish
+full-height phone, RTL layout or scroll-stitching support.

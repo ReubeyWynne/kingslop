@@ -15,6 +15,8 @@ withBrowser({ root }, async ({ browser, origin: base }) => {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  const read = page.locator('[data-import="queue"] [data-state="review"]');
+  const file = name => page.locator('[data-import="queue"] button[title="' + name + '.jpg"]');
   try {
     await page.goto(base + '/town-centre/?lang=en');
     assert.equal(await page.locator('#screen-import').isHidden(), true, 'the dock stays out of the way until there is something to read');
@@ -30,11 +32,11 @@ withBrowser({ root }, async ({ browser, origin: base }) => {
     await page.locator('.town-read-shots').click();
     await (await chooser).setFiles([fixture('overview-resources'), fixture('overview-speedups')]);
     // A device without the models downloads them once, with a bar that says how far it has got.
-    await page.waitForFunction(() => window.importSaid.some(s => s.text.includes('Downloading the reading models')), null, { timeout: 120000 });
-    if ((await page.locator('#screen-import [data-import="status"]').textContent()).includes('Downloading')) await page.screenshot({ path: path.join(output, 'downloading-390.png') });
-    assert.ok(await page.evaluate(() => window.importSaid.filter(s => s.text.includes('Downloading the reading models')).every(s => s.bar)), 'the download shows its progress');
+    await page.waitForFunction(() => window.importSaid.some(s => s.text.includes('Downloading OCR')), null, { timeout: 120000 });
+    if ((await page.locator('[data-import="status"]').textContent()).includes('Downloading')) await page.screenshot({ path: path.join(output, 'downloading-390.png') });
+    assert.ok(await page.evaluate(() => window.importSaid.filter(s => s.text.includes('Downloading OCR')).every(s => s.bar)), 'the download shows its progress');
     await page.locator('.import-tile').first().waitFor({ timeout: 240000 });
-    await page.locator('#screen-import [data-import="count"]', { hasText: '2 to review' }).waitFor({ timeout: 240000 });
+    await read.nth(1).waitFor({ timeout: 240000 });
     await page.screenshot({ path: path.join(output, 'review-resources-390.png') });
     const tiles = () => page.locator('.import-tile').evaluateAll(list => Promise.all(list.map(async li => {
       // A freshly rendered cut-out may still be decoding.
@@ -42,15 +44,11 @@ withBrowser({ root }, async ({ browser, origin: base }) => {
       await img.decode().catch(() => {});
       return { key: li.dataset.key, value: li.querySelector('[data-field="value"]').value, state: li.dataset.state, crop: img.naturalWidth > 0 };
     })));
-    const first = await tiles();
-    const screen = await page.locator('[data-import="screen"]').textContent();
-    const resources = screen.includes('Resources') ? first : null;
-    // Either shot may finish first; walk to the resources one.
-    if (!resources) await page.locator('[data-import="next"]').click();
+    await file('overview-resources').click();
     const res = Object.fromEntries((await tiles()).map(t => [t.key, t]));
     assert.deepEqual(Object.keys(res), ['bread', 'wood', 'stone', 'iron']);
     assert.equal(res.bread.value, '597,910,000', 'values are grouped the way the page language writes them');
-    assert.equal(await page.locator('.import-tile[data-key="bread"] [data-field="note"]').textContent(), '597.91m', 'a big count is also said short, the British English way');
+    assert.match(await page.locator('.import-tile[data-key="bread"] [data-field="note"]').textContent(), /^597\.91m$/i, 'a big count is also said short');
     assert.ok(Object.values(res).every(t => t.state === 'sure' && t.crop), 'every value carries its cut-out');
 
     // Correct one value, untick another, apply.
@@ -66,8 +64,8 @@ withBrowser({ root }, async ({ browser, origin: base }) => {
 
     // The speedups shot waits on the next page, review and all.
     await page.goto(base + '/events/?lang=en');
-    await page.locator('#screen-import .import-chip', { hasText: '1 to review' }).waitFor({ timeout: 30000 });
-    await page.locator('#screen-import .import-chip').click();
+    await page.locator('#import-launch').click();
+    await file('overview-speedups').waitFor({ timeout: 30000 });
     await page.screenshot({ path: path.join(output, 'review-speedups-390.png') });
     const spd = Object.fromEntries((await tiles()).map(t => [t.key, t.value]));
     assert.equal(spd['speedup-general'], (17 * 1440 + 20 * 60 + 1).toLocaleString('en-GB'));
@@ -80,7 +78,8 @@ withBrowser({ root }, async ({ browser, origin: base }) => {
 
     // A file already applied is refused before it is read again.
     await page.locator('#screen-import [data-import="files"]').setInputFiles(fixture('overview-resources'));
-    await page.locator('[data-import="status"]', { hasText: 'already applied' }).waitFor();
+    await page.locator('.import-outcome', { hasText: 'already applied' }).waitFor();
+    await page.locator('[data-import="discard"]').click();
 
     // The models are on this device now: later reads say which shot they are on, not that a download is coming.
     const said = [];
@@ -90,27 +89,27 @@ withBrowser({ root }, async ({ browser, origin: base }) => {
     // Backpack tiles: icons matched to event items, counts read enlarged. The
     // two shots come from different moments; the later file wins.
     await page.locator('#screen-import [data-import="files"]').setInputFiles([fixture('other-a2'), fixture('other-c2')]);
-    await page.locator('#screen-import .import-chip', { hasText: '2 to review' }).waitFor({ timeout: 240000 });
+    await read.nth(1).waitFor({ timeout: 240000 });
     const backpack = async () => Object.fromEntries((await tiles()).map(t => [t.key, t.value]));
     const screens = {};
-    for (let i = 0; i < 2; i++) {
+    for (const name of ['other-a2', 'other-c2']) {
+      await file(name).click();
       const read = await backpack();
       screens[read['masters-manuscript']] = { read, include: await page.locator('.import-tile[data-key="masters-manuscript"] [data-field="include"]').isChecked(), note: await page.locator('.import-tile[data-key="masters-manuscript"] [data-field="note"]').textContent() };
-      if (i === 0) { await page.screenshot({ path: path.join(output, 'review-backpack-390.png') }); await page.locator('[data-import="next"]').click(); }
+      if (name === 'other-a2') await page.screenshot({ path: path.join(output, 'review-backpack-390.png') });
     }
-    assert.ok(said.some(text => /Reading screenshot 1 of 2/.test(text)), 'reading says which shot it is on');
+    assert.ok(said.some(text => /Reading 1 of 2/.test(text)), 'reading shows its position in the batch');
     assert.ok(!said.some(text => /Downloading/.test(text)), 'a device with the models cached is not warned about a download');
     assert.deepEqual(screens['3,102'].read, { 'masters-manuscript': '3,102', 'advanced-taming-mark': '4', 'common-taming-mark': '63', mithril: '4', forgehammer: '209' });
     assert.deepEqual(screens['2,632'].read, { 'masters-manuscript': '2,632', 'advanced-taming-mark': '4', 'common-taming-mark': '60', mithril: '4', forgehammer: '201', 'mythic-hero-shard': '316', 'epic-hero-shard': '74', 'rare-hero-shard': '5' });
     assert.equal(screens['3,102'].include, false, 'an item a newer shot also shows starts unticked');
-    assert.match(screens['3,102'].note, /newer shot reads 2,632/);
+    assert.match(screens['3,102'].note, /Newer: 2,632/);
     assert.equal(screens['2,632'].include, true);
-    // Applying the newer shot settles the older one: every item it showed was
-    // superseded, so it leaves the dock rather than writing stale counts.
-    if ((await backpack())['masters-manuscript'] !== '2,632') await page.locator('[data-import="next"]').click();
+    // Applying the newer shot leaves the older screenshot marked as replaced.
     await page.locator('[data-import="apply"]').click();
     await page.locator('[data-import="status"]', { hasText: 'Saved 8 values' }).waitFor();
-    assert.equal(await page.locator('.import-tile').count(), 0, 'the superseded shot left the dock');
+    await file('other-a2').and(page.locator('[data-state="superseded"]')).waitFor();
+    await page.locator('[data-import="discard"]').click();
     assert.deepEqual(await page.evaluate(() => ['masters-manuscript', 'common-taming-mark', 'forgehammer', 'mythic-hero-shard'].map(id => PlayerLedger.shared().balance(id).amount)), [2632, 60, 201, 316]);
 
     // Gen widget chests look alike; the S2 and S3 badges and the contents tell them apart.

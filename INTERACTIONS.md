@@ -76,6 +76,8 @@ Rules for new markup:
 - Do not write page-specific `hashchange` or `location.hash` handlers for disclosures. If a pattern is not covered, extend `deep-link.js` instead.
 - Panels rendered by script after boot may carry ids; the module hears their `toggle` events, but a link to them only opens once they exist.
 
+The shared `#import-launch` button opens the same inbox as the page pickers. Keep `#screenshot-import`, `#screenshot-help` and `#screenshot-recipe` addressable through the same link contract. The illustrated guide opens within the inbox; it never starts the worker.
+
 ## Sheets
 
 Every calculator with a link shares one guest mode, `js/page-sheet.js`. A page calls `PageSheet.define({ keys, read, write, blank, of, load, same? })` before discovery: the query keys its link owns, how to read and write that link, an empty sheet, the sheet a store holds, and how to put a sheet into a store (`mine` is true when it is your save). `?guest` or a readable link then configures a memoized in-memory store, which every module on the page uses: controllers, ledger forms, save transfer, screenshot import and undo. Plain `?guest` and an unreadable link start from a copy of the save; a readable link starts with only what it carries. `PlayerLedger.shared()` is never replaced, so consumers that need persistent kingdom facts can still read it.
