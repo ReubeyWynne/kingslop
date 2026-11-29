@@ -15,10 +15,21 @@ cookies2.txt
 _site/
 node_modules/
 
+# Private packet captures, never site assets or fixtures
+*.pcap
+*.pcapng
+
 # AI tooling artifacts (untracked working files; never commit these)
 .dsh/*
 !.dsh/build-governor-import-art.cjs
 !.dsh/build-import-art.py
+!.dsh/build-capture-data.py
+!.dsh/capture-fixture.mjs
+!.dsh/capture-kernel-check.mjs
+!.dsh/capture-ledger-check.mjs
+!.dsh/capture-parity-check.mjs
+!.dsh/capture-proposals-check.mjs
+!.dsh/capture-ui-check.mjs
 !.dsh/import-destinations-check.mjs
 !.dsh/screen-import-corpus-check.cjs
 !.dsh/screen-import-global-check.cjs

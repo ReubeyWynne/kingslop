@@ -1,26 +1,26 @@
-<aside class="import-dock" id="screen-import" x-data="screenImport" :data-open="String(expanded)" x-effect="syncDock($el)" hidden aria-labelledby="import-title" @keydown.escape.stop="close()">
+<aside class="import-dock" id="screen-import" x-data="screenImport" :data-open="String(expanded)" x-effect="syncDock($el)" hidden aria-labelledby="import-title" @keydown.escape.stop="close()" data-capture-worker="{{ p.depth }}{{ site.workers['capture-import-worker'] }}">
   <section class="import-sheet" id="screenshot-import" data-import="sheet" :data-occupied="String(hasFiles)">
     <header class="import-head">
       <h2 id="import-title" tabindex="-1" x-ref="heading" data-i18n="import.chip">Import</h2>
       <button type="button" class="import-close" @click="close()" aria-label="Minimise" data-i18n-key="import.minimise" data-i18n-attr="aria-label">×</button>
     </header>
     <div class="import-intake">
-      <button type="button" :class="hasFiles ? 'import-prompt' : 'import-apply'" data-import="pick" @click="pick()" data-i18n="import.add">Add screenshots</button>
+      <button type="button" :class="hasFiles ? 'import-prompt' : 'import-apply'" data-import="pick" @click="pick()" data-i18n="import.add">Add files</button>
       <div class="import-progress-line">
         <p class="import-status" data-import="status" role="status" x-text="statusText"></p>
         <progress class="import-progress" data-import="progress" :max="bar.max" :value="bar.value" :hidden="!reading" aria-label="Reading progress" data-i18n-key="import.progress" data-i18n-attr="aria-label" hidden></progress>
       </div>
     </div>
-    <ul class="import-queue" data-import="queue" :hidden="!hasFiles" hidden aria-label="Screenshots" data-i18n-key="import.queue" data-i18n-attr="aria-label">
+    <ul class="import-queue" data-import="queue" :hidden="!hasFiles" hidden aria-label="Import files" data-i18n-key="import.queue" data-i18n-attr="aria-label">
       <template x-for="file in files" :key="file.id">
         <li><button type="button" :data-file="file.id" :data-state="file.status" :aria-current="file.active ? 'true' : null" :title="file.name" @click="select(file.id)">
-          <span class="import-thumb" aria-hidden="true"><img :src="file.src || null" :hidden="!file.src" alt="" width="32" height="36" decoding="async"></span>
+          <span class="import-thumb" aria-hidden="true"><span class="import-capture-mark" :hidden="!file.capture">▤</span><img :src="file.src || null" :hidden="!file.src" alt="" width="32" height="36" decoding="async"></span>
           <span class="import-file"><strong x-text="file.label"></strong><small x-text="file.state"></small></span>
         </button></li>
       </template>
     </ul>
     <div class="import-body" x-ref="body" @scroll.passive="rememberScroll()">
-      <div class="import-shot" data-import="shot" :hidden="!reviewing" hidden>
+      <div class="import-shot" data-import="shot" :hidden="!reviewingShot" hidden>
         <div class="import-review-head">
           <div><h3 data-import="screen" x-text="screenText"></h3><p class="import-destination" x-text="destinationText"></p></div>
           <button type="button" class="import-prompt" data-import="needsLook" @click="toggleFilter()" :hidden="!canFilter" :aria-pressed="String(filter === 'doubt')" x-text="filterText"></button>
@@ -41,10 +41,62 @@
           </template>
         </ul>
       </div>
+      <template x-if="reviewingCapture">
+        <div class="import-capture" data-import="capture">
+          <div class="import-review-head">
+            <div><h3 x-text="t('import.capture.title', 'Game capture')"></h3><p class="import-destination" x-text="captureTime"></p></div>
+          </div>
+          <div class="import-capture-controls">
+            <p class="import-destination" :hidden="captureAccounts.length !== 1" x-text="captureAccount?.label"></p>
+            <label :hidden="captureAccounts.length < 2">
+              <span x-text="t('import.capture.account', 'Recorded account')"></span>
+              <select data-import="capture-account" @change="chooseCaptureAccount($el.value)">
+                <option value="" :selected="!captureAccount" x-text="t('import.capture.chooseAccount', 'Choose an account')"></option>
+                <template x-for="account in captureAccounts" :key="account.id">
+                  <option :value="account.id" :selected="account.id === captureAccount?.id" x-text="account.label"></option>
+                </template>
+              </select>
+            </label>
+            <template x-for="set in captureSets" :key="set.type">
+              <label><span x-text="set.label"></span>
+                <select :data-capture-set="set.type" @change="chooseCaptureSet(set.type, $el.value)">
+                  <option value="" :selected="!set.current" x-text="t('import.capture.chooseGear', 'Choose a hero')"></option>
+                  <template x-for="option in set.choices" :key="option.id">
+                    <option :value="String(option.id)" :selected="String(option.id) === set.current" x-text="option.label"></option>
+                  </template>
+                </select>
+              </label>
+            </template>
+            <p class="import-destination" :hidden="!entry?.capture?.partial" x-text="t('import.capture.partial', 'Partial capture. Only complete records are shown.')"></p>
+            <p class="import-destination" :hidden="!captureAccount || captureHasChanges || captureSets.some(set => !set.current) || captureRevisionChanged" data-import="capture-empty" x-text="t('import.capture.noChanges', 'No new values for this save.')"></p>
+            <button type="button" class="import-prompt" :hidden="!captureRevisionChanged" @click="refreshCapture()" x-text="t('import.changed', 'Saved data changed. Check again.')"></button>
+          </div>
+          <template x-for="group in captureGroups" :key="group.key">
+            <details class="import-capture-group" :data-capture-group="group.key" :open="group.open" @toggle="toggleCaptureGroup(group.key, $el.open)">
+              <summary><span x-text="group.label"></span><bdi x-text="group.count"></bdi></summary>
+              <ul>
+                <template x-for="row in group.rows" :key="row.key">
+                  <li :data-capture-row="row.key" :data-conflict="String(row.conflict)">
+                    <label class="import-capture-value">
+                      <template x-if="row.icon"><img class="import-identity" :src="row.icon" alt="" width="22" height="22" loading="lazy"></template>
+                      <span>
+                        <span x-text="row.label"></span>
+                        <small class="import-capture-diff"><s dir="auto" x-text="row.before"></s><span class="import-capture-arrow" aria-hidden="true">→</span><strong dir="auto" x-text="row.after"></strong></small>
+                        <small class="import-note" :hidden="!row.conflict" x-text="t('import.capture.checkTime', 'Earlier or undated')"></small>
+                      </span>
+                      <input type="checkbox" :checked="row.checked" @change="toggleCaptureValue(row.key, $el.checked)">
+                    </label>
+                  </li>
+                </template>
+              </ul>
+            </details>
+          </template>
+        </div>
+      </template>
       <div class="import-outcome" :hidden="!outcome" hidden>
         <p x-text="outcome"></p>
         <button type="button" class="import-prompt" data-import="retry" :hidden="!canRetry" @click="retry()" data-i18n="import.retry">Retry</button>
-        <a class="import-prompt" :hidden="entry?.status !== 'unknown' && entry?.status !== 'empty'" href="#screenshot-recipe" data-i18n="import.help">Which screen?</a>
+        <a class="import-prompt" :hidden="entry?.kind === 'capture' || (entry?.status !== 'unknown' && entry?.status !== 'empty')" href="#screenshot-recipe" data-i18n="import.help">Which screen?</a>
       </div>
       <details class="import-help" id="screenshot-help">
         <summary data-i18n="import.help">Which screen?</summary>
@@ -58,15 +110,20 @@
           <li><img src="{{ p.depth }}img/screen-import/bonus-overview-2-top.webp" alt="" width="600" height="646" loading="lazy" decoding="async"><span data-i18n="import.screen.overview">Bonus Overview</span></li>
           <li><span class="import-guide-icon" aria-hidden="true">▤</span><span data-i18n="import.screen.battle">Battle Details</span></li>
         </ul>
+        <p class="import-destination import-capture-guide" data-i18n="import.capture.help">Add a .pcap or .pcapng that includes the game login. Unsaved captures clear when you leave this page.</p>
       </details>
     </div>
     <footer class="import-actions">
+      <label class="import-capture-target" :hidden="!reviewingCapture || !captureAccount || !captureHasChanges || captureRevisionChanged" hidden>
+        <input type="checkbox" data-import="capture-confirm" :checked="entry?.capture?.confirmed" @change="confirmCaptureTarget($el.checked)">
+        <span x-text="captureConfirmLabel"></span>
+      </label>
       <button type="button" class="import-prompt" data-import="discard" :hidden="!canRemove || replacing" @click="discard()" data-i18n="import.discard">Remove</button>
       <button type="button" class="import-prompt" data-import="undo" :hidden="!canUndo || replacing" @click="undo()" data-i18n="import.undo">Undo</button>
       <button type="button" class="import-prompt" :hidden="!replacing" @click="cancelReplace()" data-i18n="gear.cancel">Cancel</button>
-      <button type="button" class="import-apply" data-import="apply" :hidden="!reviewing || replacing" @click="apply(false)" data-i18n="import.apply">Save</button>
+      <button type="button" class="import-apply" data-import="apply" :hidden="!reviewing || replacing" :disabled="reviewingCapture && !canSaveCapture" @click="apply(false)" data-i18n="import.apply">Save</button>
       <button type="button" class="import-apply" data-import="replace" :hidden="!replacing" @click="apply(true)" data-i18n="import.replace">Replace report</button>
     </footer>
-    <input type="file" accept="image/*" multiple hidden data-import="files" x-ref="files" @change="add($el)">
+    <input type="file" accept="image/*,.pcap,.pcapng,application/vnd.tcpdump.pcap,application/x-pcapng" multiple hidden data-import="files" x-ref="files" @change="add($el)">
   </section>
 </aside>

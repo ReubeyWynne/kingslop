@@ -1,13 +1,15 @@
-/* One inbox for the site. The queue is durable, the review cursor is per tab,
-   and reading never changes which file or input the player is working on. */
+/* One inbox. Screenshots resume across pages; captures stay in memory.
+   Reading never changes which file or input the player is working on. */
 import { Alpine, words } from '../alpine.mjs';
 import { destinationOf, applyDestination, undoDestination } from '../import-destinations.mjs';
+import { applyCapture, reviewCapture } from '../capture-destinations.mjs';
 
 const script = new URL(document.currentScript.src);
 const site = new URL('../', script);
 const readerUrl = new URL('screen-import-reader.mjs', script);
 readerUrl.search = script.search;
 const VIEW_KEY = 'bh:import:view';
+const CAPTURE_LIMIT_MIB = 256;
 
 async function sha256(blob) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
@@ -23,6 +25,10 @@ function restoreView() {
 }
 const imageFile = file => file && (/^image\//.test(file.type) ||
   (!file.type && /\.(avif|bmp|gif|heic|heif|jpe?g|png|tiff?|webp)$/i.test(file.name)));
+const captureType = type => /^application\/(?:vnd\.tcpdump\.pcap|x-pcap(?:ng)?)$/i.test(type);
+const captureFile = file => file && (/\.(?:pcap|pcapng)$/i.test(file.name) || captureType(file.type));
+const importFile = file => captureFile(file) || imageFile(file);
+const isCapture = entry => entry?.kind === 'capture';
 const isEditor = target => target?.closest?.('input, textarea, [contenteditable]:not([contenteditable="false"])');
 const waiting = entry => entry.status === 'queued' || entry.status === 'reading';
 const byTime = (a, b) => a.lastModified - b.lastModified || a.added - b.added;
@@ -107,6 +113,54 @@ const ERRORS = {
   replace: ['import.replaceReport', 'Replace the current report?'],
   storage: ['gear.saveFailed', 'Could not save.']
 };
+const CAPTURE_OUTCOMES = {
+  noData: ['import.capture.noData', 'No supported account data.'],
+  login: ['import.capture.login', 'Include the game login in the capture.'],
+  tooLarge: ['import.capture.limit', 'Capture is over {n} MiB.'],
+  failed: ['import.capture.failed', 'Could not read this capture.']
+};
+const CAPTURE_GROUPS = {
+  inventory: ['import.screen.backpack', 'Backpack items'],
+  heroGear: ['import.screen.gear', 'Hero gear'],
+  governor: ['import.screen.governor', 'Governor Profile'],
+  heroes: ['nav.heroes', 'Heroes'],
+  masters: ['masters.title', 'Masters'],
+  research: ['research.title', 'Research']
+};
+const CAPTURE_FIELDS = {
+  level: ['directory.level', 'Level'],
+  mastery: ['import.gearMastery', 'Forge mastery'],
+  stars: ['directory.stars', 'Stars'],
+  widget: ['directory.widgetLevel', 'Widget level'],
+  affinity: ['masters.affinity', 'Affinity level'],
+  research: ['masters.research', 'Special Research level']
+};
+
+function captureValue(row, value) {
+  if (value == null) return '—';
+  if (typeof value === 'number') return row.kind === 'inventory' && row.id.startsWith('speedup-') ? duration(value) : fmt(value);
+  const parts = [];
+  for (const key of Object.keys(row.value)) {
+    if (JSON.stringify(row.value[key]) === JSON.stringify(row.before?.[key])) continue;
+    const v = value[key];
+    if (v == null) continue;
+    if (key === 'quality' && QUALITY[v]) parts.push(tr(...QUALITY[v]));
+    else if (key === 'ready') {
+      if (value.affinity >= 10 && value.affinity % 10 === 0) parts.push(v ? tr('import.capture.pending', 'Class pending') : tr('import.capture.classPaid', 'Class paid'));
+    } else if (key === 'skills') {
+      for (let i = 0; i < v.length; i++) {
+        if (v[i] != null && row.value.skills[i] !== row.before?.skills?.[i]) {
+          parts.push(tr('directory.skillLevel', 'Skill {n}', { n: fmt(i + 1) }) + ': ' + fmt(v[i]));
+        }
+      }
+    } else if (CAPTURE_FIELDS[key]) {
+      const label = key === 'level' && row.kind === 'heroGear' ? tr('import.gearLevel', 'enhancement') : tr(...CAPTURE_FIELDS[key]);
+      const display = key === 'stars' ? fmt(Math.floor(v / 6)) + (v % 6 ? '.' + fmt(v % 6) : '') + '★' : fmt(v);
+      parts.push(label + ': ' + display);
+    }
+  }
+  return parts.join(' · ') || '—';
+}
 const screenName = entry => entry && SCREENS[entry.adapter] ? tr(...SCREENS[entry.adapter]) : '';
 const waitingName = entry => STATES[entry.status] ? tr(...STATES[entry.status]) : '';
 
@@ -171,6 +225,7 @@ Alpine.data('screenImport', () => {
     if (url) { URL.revokeObjectURL(url); urls.delete(blob); }
   }
   function save(entry) {
+    if (isCapture(entry)) return Promise.resolve();
     return queueReady.then(() => queue.put(entry)).then(() => { self.storageLimited = !queue.durable; });
   }
 
@@ -188,16 +243,102 @@ Alpine.data('screenImport', () => {
     }
     return latest;
   }
+  const capturedAccount = entry => entry?.capture?.accounts.find(account => account.id === entry.capture.accountId);
+
+  function buildCaptureReview(entry, changedSet) {
+    const state = entry.capture, account = capturedAccount(entry);
+    const store = ledger(), snapshot = Alpine.store('ledger').snapshot;
+    const keep = changedSet && state.store === store && state.review?.revision === snapshot?.revision;
+    const previousKeys = keep ? new Set(state.review.rows.map(row => row.key)) : null;
+    state.store = store;
+    if (!keep) state.confirmed = false;
+    state.review = null;
+    const next = new Set();
+    if (account && snapshot && store) {
+      const rows = account.rows.slice();
+      for (const group of account.gearSets) {
+        const choice = group.choices.find(option => String(option.id) === state.gear[group.type]);
+        if (choice) rows.push(...choice.rows);
+      }
+      state.review = reviewCapture(rows, snapshot, account.hash);
+      for (const row of state.review.rows) {
+        const unaffected = previousKeys?.has(row.key) && !(row.kind === 'heroGear' && row.id.startsWith(changedSet + '-'));
+        if (unaffected ? state.selected.has(row.key) : !row.conflict) next.add(row.key);
+      }
+    }
+    state.selected = next;
+  }
+
+  function chooseAccount(entry, id) {
+    const state = entry.capture;
+    state.accountId = id;
+    state.gear = {};
+    for (const group of capturedAccount(entry)?.gearSets || []) {
+      if (group.choices.length === 1) state.gear[group.type] = String(group.choices[0].id);
+    }
+    buildCaptureReview(entry);
+  }
+
+  function readCaptureFile(entry) {
+    return new Promise((resolve, reject) => {
+      const worker = new Worker(self.$root.dataset.captureWorker);
+      const finish = (result, failed) => {
+        if (!entry.cancel) return;
+        worker.terminate();
+        entry.cancel = null;
+        download = null;
+        self.progressRev++;
+        if (failed) reject(result); else resolve(result);
+      };
+      entry.cancel = () => finish({ code: 'cancelled' }, true);
+      worker.addEventListener('message', ({ data }) => {
+        if (!entry.cancel) return;
+        if (data.type === 'progress') {
+          download = { kind: 'capture', loaded: data.loaded, total: entry.blob.size };
+          self.progressRev++;
+        } else finish(data, data.type !== 'result');
+      });
+      worker.addEventListener('error', event => { event.preventDefault(); finish(null, true); });
+      worker.addEventListener('messageerror', () => finish(null, true));
+      try { worker.postMessage(entry.blob); }
+      catch (_) { finish(null, true); }
+    });
+  }
+
+  async function readCaptureEntry(entry) {
+    try {
+      if (entry.blob.size > CAPTURE_LIMIT_MIB * 1024 * 1024) {
+        entry.status = 'failed';
+        entry.outcome = 'tooLarge';
+        return;
+      }
+      const result = await readCaptureFile(entry);
+      if (!result.accounts.length) {
+        entry.status = 'empty';
+        entry.outcome = result.warnings.some(code => code === 'unattributed' || code === 'encrypted') ? 'login' : 'noData';
+        return;
+      }
+      entry.capture = { accounts: result.accounts, top: 0, openGroups: new Set(), partial: result.warnings.length > 0 };
+      entry.status = 'review';
+      chooseAccount(entry, result.accounts.length === 1 ? result.accounts[0].id : '');
+    } catch (error) {
+      entry.status = 'failed';
+      entry.outcome = error?.code === 'tooLarge' ? 'tooLarge' : 'failed';
+    } finally { entry.blob = null; }
+  }
+
   function scrollToSelection() {
     const id = activeId;
     self.$nextTick(() => {
-      if (id === activeId && self.expanded) self.$refs.body.scrollTop = view.views[id]?.top || 0;
+      const entry = active();
+      if (id === activeId && self.expanded) self.$refs.body.scrollTop = (isCapture(entry) ? entry.capture?.top : view.views[id]?.top) || 0;
     });
   }
   function select(id, keepScroll = false) {
     const entry = entries.find(e => e.id === id);
     if (!keepScroll) self.rememberScroll();
-    activeId = view.id = entry?.id || null;
+    activeId = entry?.id || null;
+    if (!isCapture(entry)) view.id = activeId;
     self.replacing = false;
     self.msg = null;
     conflicts = laterValues(entry);
@@ -216,6 +357,8 @@ Alpine.data('screenImport', () => {
     const index = entries.indexOf(entry);
     if (index === -1) return;
     entries.splice(index, 1);
+    entry.cancel?.();
+    if (isCapture(entry)) entry.blob = null;
     release(entry.thumbnail);
     entry.proposals.forEach(p => release(p.crop));
     delete view.views[entry.id];
@@ -224,18 +367,20 @@ Alpine.data('screenImport', () => {
       activeId = null;
       select(entries[Math.min(index, entries.length - 1)]?.id);
     } else { persistView(); refresh(false); }
+    if (isCapture(entry)) return;
     await queueReady;
     await queue.remove(entry.id);
   }
 
   function add(files) {
-    const images = Array.from(files || []).filter(imageFile);
-    if (!images.length) return;
+    const inputs = Array.from(files || []).filter(importFile);
+    if (!inputs.length) return;
     open(null, false);
     self.msg = null;
     const now = Date.now();
-    const batch = images.map(file => ({
+    const batch = inputs.map(file => ({
       id: crypto.randomUUID(), hash: null, name: file.name || tr('import.pasted', 'Pasted screenshot'),
+      kind: captureFile(file) ? 'capture' : 'image',
       added: added = Math.max(now, added + 1), lastModified: file.lastModified || now,
       blob: file, status: 'queued', proposals: [], edits: {}
     }));
@@ -261,6 +406,14 @@ Alpine.data('screenImport', () => {
       while ((entry = entries.find(waiting))) {
         entry.status = 'reading';
         refresh(entry.id === activeId);
+        if (isCapture(entry)) {
+          await readCaptureEntry(entry);
+          if (entries.includes(entry)) {
+            done++;
+            refresh(entry.id === activeId);
+          }
+          continue;
+        }
         try {
           await save(entry);
           entry.hash ||= await sha256(entry.blob);
@@ -316,6 +469,25 @@ Alpine.data('screenImport', () => {
     return save(entry);
   }
 
+  async function saveCapture(entry) {
+    const state = entry.capture, account = capturedAccount(entry), store = ledger();
+    if (!self.canSaveCapture) return;
+    self.applying = true;
+    try {
+      const { count, undo } = applyCapture(state.review, [...state.selected], { store, hash: account.hash });
+      if (guest()) guestUndo = undo;
+      else { guestUndo = null; view.undo = { value: undo, report: false }; }
+      await forget(entry);
+      say('import.applied', 'Saved {n} values.', { n: fmt(count) });
+    } catch (error) {
+      if (error?.code === 'changed' || error?.code === 'already') {
+        buildCaptureReview(entry);
+        self.rev++;
+      }
+      say(...(ERRORS[error?.code] || (error?.code === 'already' ? OUTCOMES.already : ERRORS.invalid)), { name: entry.name });
+    } finally { self.applying = false; }
+  }
+
   return {
     ...words,
     rev: 0, queueRev: 0, progressRev: 0, msg: null, replacing: false, applying: false, storageLimited: false,
@@ -338,7 +510,8 @@ Alpine.data('screenImport', () => {
       document.addEventListener('dragover', event => {
         const transfer = event.dataTransfer;
         if (event.defaultPrevented || isEditor(event.target) || !transfer?.types.includes('Files')) return;
-        if (transfer.items.length && !Array.from(transfer.items).some(item => item.kind === 'file' && (!item.type || item.type.startsWith('image/')))) return;
+        if (transfer.items.length && !Array.from(transfer.items).some(item => item.kind === 'file' &&
+          (!item.type || item.type.startsWith('image/') || item.type === 'application/octet-stream' || captureType(item.type)))) return;
         event.preventDefault();
         transfer.dropEffect = 'copy';
         const zone = event.target.closest?.('[data-screen-import-drop]');
@@ -351,7 +524,7 @@ Alpine.data('screenImport', () => {
       document.addEventListener('drop', event => {
         endDrag();
         if (event.defaultPrevented || isEditor(event.target)) return;
-        const files = Array.from(event.dataTransfer?.files || []).filter(imageFile);
+        const files = Array.from(event.dataTransfer?.files || []).filter(importFile);
         if (!files.length) return;
         event.preventDefault();
         add(files);
@@ -363,7 +536,22 @@ Alpine.data('screenImport', () => {
         event.preventDefault();
         add(files);
       });
-      window.addEventListener('pagehide', () => { this.rememberScroll(); persistView(); });
+      window.addEventListener('pagehide', () => {
+        this.rememberScroll();
+        // A page can be kept alive in the back-forward cache after navigation.
+        for (const entry of entries.filter(isCapture)) {
+          entry.cancel?.();
+          entry.blob = null;
+          entry.capture = null;
+        }
+        const count = entries.length;
+        entries = entries.filter(entry => !isCapture(entry));
+        if (entries.length !== count) {
+          if (!active()) select(entries.find(entry => entry.id === view.id)?.id || entries[0]?.id, true);
+          else refresh(false);
+        }
+        persistView();
+      });
       queueReady = window.ImportQueue.open().then(async opened => {
         queue = opened;
         const saved = await queue.all();
@@ -392,6 +580,8 @@ Alpine.data('screenImport', () => {
     get reading() { this.queueRev; return entries.some(waiting); },
     get entry() { this.rev; return active(); },
     get reviewing() { return this.entry?.status === 'review'; },
+    get reviewingShot() { return this.reviewing && !isCapture(this.entry); },
+    get reviewingCapture() { return this.reviewing && isCapture(this.entry); },
     get screenText() { return screenName(this.entry); },
     get destinationText() {
       if (!this.reviewing) return '';
@@ -400,15 +590,112 @@ Alpine.data('screenImport', () => {
     },
     get files() {
       this.queueRev;
-      return entries.map(e => ({ id: e.id, name: e.name, active: e.id === activeId, label: screenName(e) || e.name, state: waitingName(e), status: e.status, src: urlOf(e.thumbnail) }));
+      return entries.map(e => ({
+        id: e.id, name: e.name, active: e.id === activeId, label: screenName(e) || e.name,
+        state: waitingName(e), status: e.status, src: urlOf(e.thumbnail), capture: isCapture(e)
+      }));
     },
     get outcome() {
-      const e = this.entry, text = e && OUTCOMES[e.status];
+      const e = this.entry;
+      if (isCapture(e)) {
+        const message = CAPTURE_OUTCOMES[e.outcome];
+        return message ? tr(...message, { n: fmt(CAPTURE_LIMIT_MIB) }) : '';
+      }
+      const text = e && OUTCOMES[e.status];
       return text ? tr(...text, { name: e.name }) : '';
     },
-    get canRetry() { return this.entry?.status === 'failed'; },
-    get canRemove() { return Boolean(this.entry && this.entry.status !== 'reading'); },
+    get canRetry() { return this.entry?.status === 'failed' && !isCapture(this.entry); },
+    get canRemove() { return Boolean(this.entry && (this.entry.status !== 'reading' || isCapture(this.entry))); },
     get canUndo() { this.rev; return Boolean(guestUndo || view.undo && (!guest() || view.undo.report)); },
+    get captureAccounts() {
+      const state = this.entry?.capture;
+      return state?.accounts.map((account, index) => ({
+        id: account.id,
+        label: (account.name || tr('import.capture.accountNumber', 'Account {n}', { n: fmt(index + 1) })) +
+          (account.kingdom ? ' · #' + fmt(account.kingdom) : '')
+      })) || [];
+    },
+    get captureAccount() { return this.captureAccounts.find(account => account.id === this.entry?.capture?.accountId); },
+    get captureTime() {
+      const at = capturedAccount(this.entry)?.at;
+      if (at == null || !Number.isFinite(new Date(at).getTime())) return '';
+      return new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+    },
+    get captureSets() {
+      return (capturedAccount(this.entry)?.gearSets || []).filter(group => group.choices.length > 1).map(group => ({
+        ...group, current: this.entry.capture.gear[group.type] || '',
+        label: tr('import.capture.gearSet', '{type} gear', { type: tr('gear.' + group.type, group.type) })
+      }));
+    },
+    get captureHasChanges() { return Boolean(this.entry?.capture?.review?.rows.length); },
+    get captureGroups() {
+      const state = this.entry?.capture, groups = new Map();
+      for (const row of state?.review?.rows || []) {
+        const key = row.kind.startsWith('governor') ? 'governor' : row.kind;
+        if (!groups.has(key)) groups.set(key, { key, total: 0, checked: 0, rows: [], open: state.openGroups.has(key) });
+        const group = groups.get(key), checked = state.selected.has(row.key);
+        group.total++;
+        if (checked) group.checked++;
+        if (!group.open) continue;
+        group.rows.push({
+          key: row.key, label: row.labelKey ? tr(row.labelKey, row.label) : row.label,
+          before: captureValue(row, row.before), after: captureValue(row, row.value),
+          icon: row.icon ? new URL(row.icon, site).href : null,
+          checked, conflict: row.conflict
+        });
+      }
+      return Object.keys(CAPTURE_GROUPS).filter(key => groups.has(key)).map(key => {
+        const group = groups.get(key);
+        return { ...group, label: tr(...CAPTURE_GROUPS[key]), count: fmt(group.checked) + '/' + fmt(group.total) };
+      });
+    },
+    get captureConfirmLabel() {
+      return tr('import.capture.confirm', 'Confirm destination: {sheet}', { sheet: this.destinationText });
+    },
+    get captureRevisionChanged() {
+      const state = this.entry?.capture;
+      return state?.review && (state.store !== ledger() || state.review.revision !== Alpine.store('ledger').snapshot?.revision);
+    },
+    get canSaveCapture() {
+      const state = this.entry?.capture;
+      return Boolean(state?.confirmed && state.store === ledger() && state.selected.size && !this.captureRevisionChanged);
+    },
+    chooseCaptureAccount(id) {
+      if (!this.reviewingCapture || this.applying) return;
+      chooseAccount(active(), id);
+      this.msg = null;
+      this.rev++;
+    },
+    chooseCaptureSet(type, id) {
+      if (!this.reviewingCapture || this.applying) return;
+      const entry = active();
+      entry.capture.gear[type] = id;
+      buildCaptureReview(entry, type);
+      this.msg = null;
+      this.rev++;
+    },
+    toggleCaptureGroup(key, open) {
+      const state = this.entry?.capture;
+      if (!state || state.openGroups.has(key) === open) return;
+      if (open) state.openGroups.add(key); else state.openGroups.delete(key);
+      this.rev++;
+    },
+    toggleCaptureValue(key, checked) {
+      if (!this.reviewingCapture || this.applying) return;
+      const selected = active().capture.selected;
+      if (checked) selected.add(key); else selected.delete(key);
+      this.rev++;
+    },
+    confirmCaptureTarget(checked) {
+      if (!this.reviewingCapture || this.applying) return;
+      active().capture.confirmed = checked;
+      this.rev++;
+    },
+    refreshCapture() {
+      if (!this.reviewingCapture || this.applying) return;
+      buildCaptureReview(active());
+      this.rev++;
+    },
     get layout() { return this.entry?.layout || 'list'; },
     get filter() {
       const entry = this.entry;
@@ -434,16 +721,18 @@ Alpine.data('screenImport', () => {
         if (download) {
           const mb = n => number(n / 1e6, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
           const vars = { loaded: mb(download.loaded), total: download.total ? mb(download.total) : '' };
+          if (download.kind === 'capture') return tr('import.capture.reading', 'Reading capture · {loaded} of {total}', vars);
           return download.total ? tr('import.downloadingOf', 'Downloading OCR · {loaded} of {total}', vars) : tr('import.downloading', 'Downloading OCR · {loaded}', vars);
         }
         return tr('import.readingOf', 'Reading {i} of {n}', { i: fmt(done + 1), n: fmt(done + entries.filter(waiting).length) });
       }
       if (this.storageLimited) return tr('import.pageOnly', 'Queue lasts on this page only.');
+      if (!this.hasFiles) return tr('import.capture.formats', 'Images, .pcap or .pcapng');
       return '';
     },
     get tiles() {
       const entry = this.entry;
-      if (!this.reviewing) return [];
+      if (!this.reviewingShot) return [];
       const rows = [], filtered = this.filter === 'doubt';
       const shownGroups = filtered ? new Set(entry.proposals.filter(p => p.group && needsCheck(entry, p, conflicts)).map(p => p.group)) : null;
       const key = id => entry.id + ':' + id;
@@ -479,7 +768,11 @@ Alpine.data('screenImport', () => {
       opener?.focus({ preventScroll: true });
     },
     rememberScroll() {
-      if (this.expanded && activeId && this.$refs.body) viewOf(activeId).top = this.$refs.body.scrollTop;
+      if (!this.expanded || !activeId || !this.$refs.body) return;
+      const entry = active(), top = this.$refs.body.scrollTop;
+      if (isCapture(entry)) {
+        if (entry.capture) entry.capture.top = top;
+      } else if (entry) viewOf(activeId).top = top;
     },
     pick() { this.$refs.files.click(); },
     add(input) { const files = Array.from(input.files || []); input.value = ''; add(files); },
@@ -525,7 +818,7 @@ Alpine.data('screenImport', () => {
     },
     retry() {
       const e = active();
-      if (e?.status !== 'failed') return;
+      if (e?.status !== 'failed' || isCapture(e)) return;
       this.msg = null;
       e.status = 'queued';
       refresh();
@@ -536,6 +829,7 @@ Alpine.data('screenImport', () => {
     async apply(replace) {
       const entry = active();
       if (!this.reviewing || this.applying || (replace && !this.replacing)) return;
+      if (isCapture(entry)) return saveCapture(entry);
       this.replacing = false;
       const later = laterValues(entry);
       if (entry.proposals.some(p => included(entry, p, conflicts) && later.has(p.id) && later.get(p.id) !== conflicts.get(p.id))) {

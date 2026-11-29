@@ -3,13 +3,14 @@
    Eleventy changes no URL:
    - a file or folder whose name starts with "_", "." or "#", or ends in "~", is never published;
    - Markdown is never published (it is the repository's documentation), nor anything below;
+   - packet captures are never published;
    - a file that starts with a front-matter fence ("---") is a template and is rendered;
      every other file is copied byte for byte. */
 import fs from 'node:fs';
 import path from 'node:path';
 
 const EXCLUDED = new Set([
-  'api', 'node_modules', 'vendor', 'package.json', 'package-lock.json', 'eleventy.config.mjs',
+  'api', 'node_modules', 'vendor', 'packages', 'package.json', 'package-lock.json', 'eleventy.config.mjs',
   'Gemfile', 'Gemfile.lock'
 ]);
 
@@ -32,7 +33,7 @@ export function publicFiles(root) {
   return walk(root, '', (name, rel, isDir) => {
     if (hidden(name)) return false;
     if (!rel.includes('/') && EXCLUDED.has(name)) return false;
-    if (!isDir && name.toLowerCase().endsWith('.md')) return false;
+    if (!isDir && /\.(?:md|pcap|pcapng)$/i.test(name)) return false;
     return true;
   }, []);
 }
