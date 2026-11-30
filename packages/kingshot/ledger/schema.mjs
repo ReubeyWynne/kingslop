@@ -47,6 +47,19 @@ const TRAINING = ['speed', 'capacity', 'inf', 'cav', 'arc'];
    Mobilize on event days. Each is absent when off. */
 const TRAINING_PLANS = { buff: [true], position: ['advisor', 'minister'], highKing: [true], mobilize: [true] };
 const PRIORITY_ROLES = ['lead', 'joiner', 'farm'];
+/* The KvK planner's account settings, each absent until the player changes it from what the save
+   suggests: the roles they play, a focus (more Bear, as the save reads, or back towards PvP), how
+   spending will change, and how many Bear rallies they split their troops over. */
+const KVK_PLAN = { roles: ['bear', 'rally', 'garrison', 'joiner'], focus: ['bear', 'save', 'pvp'], spending: ['less', 'same', 'more'] };
+function kvkPlan(plan) {
+  return object(plan) && Object.keys(plan).length > 0 && Object.keys(plan).every(function (key) {
+    const value = plan[key];
+    if (key === 'roles') return Array.isArray(value) && new Set(value).size === value.length && value.every(function (role) { return KVK_PLAN.roles.includes(role); });
+    if (key === 'focus' || key === 'spending') return KVK_PLAN[key].includes(value);
+    if (key === 'rallies') return Number.isInteger(value) && value >= 1 && value <= 20;
+    return false;
+  });
+}
 /* Upgrade goals the player sets: a kind, the thing it targets and the level wanted. Building
    targets use the game's level ids; heroes the star index (6 × stars + tier); hero gear its
    enhancement level; governor gear and charms their level index; pets their level; masters
@@ -369,8 +382,10 @@ function validateSnapshot(snapshot) {
   }
   if (value.preferences.kvk !== undefined) {
     const kvk = value.preferences.kvk;
-    valid(object(kvk) && same(Object.keys(kvk), ['tiers']) && object(kvk.tiers) && Object.keys(kvk.tiers).length && Object.keys(kvk.tiers).length <= 200 &&
+    valid(object(kvk) && Object.keys(kvk).length && Object.keys(kvk).every(function (key) { return key === 'tiers' || key === 'plan'; }));
+    if (kvk.tiers !== undefined) valid(object(kvk.tiers) && Object.keys(kvk.tiers).length && Object.keys(kvk.tiers).length <= 200 &&
       Object.keys(kvk.tiers).every(function (key) { return KVK_TIER.test(key) && [0, 1, 3].includes(kvk.tiers[key]); }));
+    if (kvk.plan !== undefined) valid(kvkPlan(kvk.plan));
   }
   const prefs = value.preferences.heroGear;
   if (prefs.included !== undefined) valid(object(prefs.included) && ['inf', 'cav', 'arc'].every(function (key) { return typeof prefs.included[key] === 'boolean'; }));
@@ -396,4 +411,4 @@ function confirmed(snapshot, id) {
   return entry && entry.status === 'confirmed' ? entry.amount : null;
 }
 
-export { LEGACY, createSnapshot, validateSnapshot, ITEMS, PREFS, TYPES, OVERVIEW_ROWS, PIECES, GOVERNOR, HERO, MASTER, PET, REFINE, refineSlot, KVK_TIER, researchKey, GOVERNOR_PREFS, TRAINING, TRAINING_PLANS, PRIORITY_ROLES, GOALS, goal, goals, trainingFact, copy, same, valid, object, count, timestamp, id, percent, troopId, heroKey, heroShardId, heroWidgetId, widgetChestId, buildingLevel, hero, gateLevel, masterRecord, petRecord, masterEmblemId, troopKey, PROVENANCE_SOURCES, CAPTURE_IMPORT_ID, provenance, piece, kingdomProfile, seasonalRecord, IMPORT_SOURCES, IMPORT_DELTAS, governorLevel, researchLevel, CAPTURE_SPECS, CAPTURE_BY_DELTA, captureTarget, captureValue, captureChanged, captureEqual, importError, importRecord, confirmed, STATS };
+export { KVK_PLAN, kvkPlan, LEGACY, createSnapshot, validateSnapshot, ITEMS, PREFS, TYPES, OVERVIEW_ROWS, PIECES, GOVERNOR, HERO, MASTER, PET, REFINE, refineSlot, KVK_TIER, researchKey, GOVERNOR_PREFS, TRAINING, TRAINING_PLANS, PRIORITY_ROLES, GOALS, goal, goals, trainingFact, copy, same, valid, object, count, timestamp, id, percent, troopId, heroKey, heroShardId, heroWidgetId, widgetChestId, buildingLevel, hero, gateLevel, masterRecord, petRecord, masterEmblemId, troopKey, PROVENANCE_SOURCES, CAPTURE_IMPORT_ID, provenance, piece, kingdomProfile, seasonalRecord, IMPORT_SOURCES, IMPORT_DELTAS, governorLevel, researchLevel, CAPTURE_SPECS, CAPTURE_BY_DELTA, captureTarget, captureValue, captureChanged, captureEqual, importError, importRecord, confirmed, STATS };

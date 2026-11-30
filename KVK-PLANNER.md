@@ -1,33 +1,57 @@
 # KvK planner
 
-The KvK planner (`kvk-planner/`) reads the shared player save and answers four questions for KvK prep or Strongest Governor. It shows where the save scores, what that spending leaves the account for good, what holds the account back, and how the player ranks their heroes, masters and pets. It is a tool page outside the page ring, so the ledger drawer links it, as it does Upgrade priority and the Town Centre.
+The KvK planner (`kvk-planner/`) reads the shared player save as an account and plans KvK prep or Strongest Governor around it. It answers what the account is built for, what +1% of each stat is worth for those roles, what to hold for what is coming, what to stop feeding, which moves build the account for good, and what they score. It is a tool page outside the page ring, so the ledger drawer links it, as it does Upgrade priority and the Town Centre.
 
 ## Shape
 
 | Piece | Role |
 | --- | --- |
-| `js/kvk-plan.mjs` | Pure engine: `refinement`, `priorities`, `keep`, `weights`, `overview` and `bottlenecks` |
+| `js/kvk-account.mjs` | The account reading: `army`, `build`, `infer`, `mix`, `values`, `bear`, `roulette` and `holds` |
+| `js/kvk-plan.mjs` | The points: `keep` splits the Town Centre's best lines into routes with what each leaves for good |
+| `js/pet-refinement.mjs` | Pet refinement: each pet's slots, bands and caps, and what Taming Marks score |
 | `js/pages/kvk-planner.mjs` | The page's Alpine controller (`x-data="kvkPlanner"` on `<main>`) and its English words |
 | `kvk-planner/index.html` | The sections, How it works and Sources |
 | `css/kvk-planner.css` | Herald's Brass (`#E2D46E`, dim `#B0A44E`) and the page's layout |
-| `_data/kvk_planner.json` | The refinement guides cited under Sources |
+| `_data/kvk_stat_values.json` | Stat values from the battle simulator, written by `.dsh/kvk-stat-values.mjs` |
 | `_data/pet_refinement.json` | The refinement bands, the level that opens each one, and each group's caps |
-| `.dsh/kvk-planner-check.cjs` | The save sections, the arithmetic, the wiring and every `kvkp.*` key in all ten dictionaries |
+| `.dsh/kvk-planner-check.cjs` | The save sections, the account reading, the routes, the wiring and every `kvkp.*` key in all ten dictionaries |
 
 ## Sections
 
-- **Points** is `TownCentre.forLedger(store).best(event)`. Each holding counts once, on the day that it scores most, so the page always agrees with the Town Centre. The day bars come first. Below them, a route table groups the same lines (troops, research, buildings, hero stars and widgets, hero gear, governor gear and charms, masters, pet refinement) with a bar for each route's share and what stays after the event, from the plan that the matching page uses. Research names the Research plan instead of repeating it, so the page does not load the research tables. The missing counts and the line-by-line table sit in two closed folds, because the Town Centre already shows both in full.
-- **Fix first** is one sentence per finding, in this order: a pet waiting at its level cap for an Advance; Taming Marks held while a pet is open to refinement; tamed pets past level 10 whose refinement is not recorded; the troop that the priority puts first when it is not the strongest; the troop that the priority puts first when it has the least refinement; and a Spare or Skip hero, master or pet ahead of a Lead one. A Skip pet is left out of the Advance check. The engine's two `pair` findings are not listed as sentences. They mark the matching cells of the Bonus Overview grid below the list, which shows each troop's four stats as square-root bars with the priority picker beside it.
-- **Your priorities** sets Lead, Keep up, Spare or Skip for each owned hero, unlocked master and tamed pet, with where it stands and its next step. Hero gear is not listed, because gear belongs to a troop type and moves freely between heroes. Widgets are hero-specific and appear with the hero's stars. Amadeus and Helga take only their own shards, so their rows say so.
-- **Pet refinement** records each tamed pet's six slots and the Taming Marks held, adds the slots into account totals per troop and shows what the marks score.
+- **Your account** shows the Town Centre level, the troops, the gems and the Mythic General Shards from the save. A table gives each troop type's build as pips: troop count, red hero gear, average charm level and average governor gear level. A one-line verdict names the roles that the save points to, and a fold lists the evidence. The player can change the roles (Bear lead, Rally lead, Garrison lead, Joiner), the focus (More Bear, As my save reads, Towards PvP) and the spending from here (Less, The same, More). These choices are saved in `preferences.kvk.plan`.
+- **What +1% is worth** is a troop-by-stat grid out of 10, with a bar that shows how the roles mix the four fights. When Bear lead is on, cells show how much Bear damage more archers and +1% archer attack add, and a fold sets the number of Bear rallies.
+- **Hold and stop** lists what to keep back (Mythic General Shards for the next generation's heroes, Truegold for the next TG level, gems past the roulette) and what runs ahead of the roles (governor gear or red hero gear on a troop type worth less than 0.6 times the best one).
+- **The plan** ranks the event's routes by what they build for the chosen roles, then by points. Each move shows its days and what stays after the event. Train troops also shows the Bear damage that the new archers add.
+- **Points** is `TownCentre.forLedger(store).best(event)` plus the Hero Roulette. Each line counts once, on the day that it scores most, so each day bar adds up to the total and the page always agrees with the Town Centre. Each bar is stacked by route. The missing counts and the line-by-line table sit in two closed folds.
 
-## Stat weights
+## Roles
 
-Stats follow the battle simulator, as the Research plan does. Attack multiplies with lethality and defence with health, so +1% on a stat whose Bonus Overview total is T% is worth 1 ÷ (100 + T) of its pair. Troops are weighted by the hero gear priority profile saved with the player's hero gear (Bear first until one is saved). The page's priority picker changes the view only.
+`infer(snapshot)` reads the roles from the Bonus Overview and the charms. The save reads as a Bear lead when archer attack plus lethality is at least 1.08 times every other troop's pair, or when archer charms average at least one level above the rest. It reads as a Garrison lead when infantry defence plus health leads every attack pair, and as a Rally lead when the attack pairs are within 8% of each other and Bear lead is off. Joiner is always on, because everyone joins rallies.
+
+## Stat values
+
+`.dsh/kvk-stat-values.mjs` runs the battle simulator on one reference account: a Bear-lead player on server day 184, at T10 and TG4. It measures four fights.
+
+| Fight | How it runs | Value of +1% |
+| --- | --- | --- |
+| Bear Trap | The exact Bear model, with the army split over 7 rallies | % more Bear damage |
+| Rally lead | Full rounds with hero skills, widgets and four joiner skills, against a garrison | Change in survivors as a share of the army |
+| Garrison | The same, defending against a rally | The same |
+| Home defence | The same, defending with the home army and no joiners | The same |
+
+Each side's troop mix in the three PvP fights is the best one that a 10% sweep finds, alternating twice between the sides. So the values do not depend on the mix in any battle report. Each value is averaged over three seeds of 3,000 battles each, 469,800 battles in all. The page scales each fight so that its best stat is 10, then mixes the fights by role: Bear lead adds Bear Trap, Rally lead adds rally, Garrison lead adds garrison, and home defence is always present. Joining adds nothing, because a rally fights with its leader's stats. Focus and spending tilt the mix towards Bear or towards the PvP fights.
+
+## Bear Trap
+
+Players split their army evenly over their Bear rallies, with a token 1,000 infantry in each so that skills activate. No rally holds more than 100,000 troops. `bear(troops, rallies)` gives each rally's troops, the room left under the cap, and the damage gain from more archers. Damage grows with the square root of each troop type's count, so extra archers first fill the spare room and then push cavalry out.
+
+## Hero Roulette
+
+Each spin scores 8,000 points on days 2 and 3 of KvK prep, up to 150 spins a day, so at most 300 spins score. Chests count spins across all heroes, at 5, 15, 35, 70 and 120 spins. Players get one free spin each day, and each Lucky Chip is another. Paid spins cost 1,500 gems, or 13,500 for ten. `roulette(snapshot, spending)` stops at 120 spins unless spending is More, and then it spends the gems up to 300 spins.
 
 ## Refinement
 
-From pet level 10, each pet has six refinement slots: lethality and health for each troop type. The game adds every pet's slots into the account's stats, so they are already part of the Bonus Overview. A Refine costs one Common Taming Mark and an Adv. Refine one Advanced Taming Mark, and each one rerolls all six slots. An Advanced Taming Mark scores 15,000 in KvK prep (days 3 and 5) and Strongest Governor (days 3 and 7); a Common Taming Mark scores 1,150. Only kept refines score.
+The Pets page records refinement (`pets/#refinement`, `x-data="petRefinement"` in `js/pages/pet-den.mjs`), and a capture import fills it. From pet level 10, each pet has six refinement slots: lethality and health for each troop type. The game adds every pet's slots into the account's stats, so they are already part of the Bonus Overview. A Refine costs one Common Taming Mark and an Adv. Refine one Advanced Taming Mark, and each one rerolls all six slots. An Advanced Taming Mark scores 15,000 in KvK prep (days 3 and 5) and Strongest Governor (days 3 and 7); a Common Taming Mark scores 1,150. Only kept refines score.
 
 Each slot sits in a band: Common, Uncommon, Rare, Epic, Mythic or Legendary. The Refine screen shows a slot as `value/cap`, and the cap names the band. The caps come from the client tables of game version 1.14.27, where refinement is called "wash". They are in `_data/pet_refinement.json`. Each pet belongs to one of seven refinement groups, and the bands open at pet levels 10, 20, 30, 40 and 50, with Mythic and Legendary both at 50. The table below lists the cap of each band for each group.
 
@@ -43,10 +67,10 @@ Each slot sits in a band: Common, Uncommon, Rare, Epic, Mythic or Legendary. The
 
 Seven Refine screens read on 30 Nov 2026 match these caps. Titan Roc shares the last group in the client tables, but the site does not list that pet yet.
 
-The page takes a slot as the screen shows it (`4.71/6.03`) and stores `[value, cap]`. A value typed alone keeps the cap already saved, as long as it still fits under it. Each slot shows a bar from 0 to its cap and its band. Each pet shows the highest band that its level opens.
+The widget takes a slot as the screen shows it (`4.71/6.03`) and stores `[value, cap]`. A value typed alone keeps the cap already saved, as long as it still fits under it. Each slot shows a bar from 0 to its cap and its band. Each pet shows the highest band that its level opens.
 
-The page does not plan marks per slot. The client has a roll table for each group, band and mark, but the server does the rolling, and how a roll turns into a percentage is not confirmed. The client also has no roll tables for Legendary or for the last two groups.
+The site does not plan marks per slot. The client has a roll table for each group, band and mark, but the server does the rolling, and how a roll turns into a percentage is not confirmed. The client also has no roll tables for Legendary or for the last two groups.
 
 ## Save
 
-See `pets.refine` and `preferences.kvk` in [PLAYER-LEDGER.md](PLAYER-LEDGER.md).
+See `pets.refine` and `preferences.kvk.plan` in [PLAYER-LEDGER.md](PLAYER-LEDGER.md).
