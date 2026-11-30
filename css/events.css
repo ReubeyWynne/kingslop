@@ -1068,8 +1068,11 @@ html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="
 .ledger a.ledger-guide { margin-top: 0.7rem; border-bottom: 0; color: var(--ink-dim); font-style: italic; text-transform: none; letter-spacing: 0.02em; font-weight: 400; }
 .deck-save-slots { min-width: 0; min-height: 44px; padding: .2rem .45rem; border: 1px solid var(--signal-line); background: var(--void-2); color: var(--amber); font: inherit; font-size: var(--step--1); cursor: pointer; }
 .deck-save-slots:disabled { opacity: .65; cursor: default; }
-.deck-save-slots span { display: block; }
-.deck-save-slots [data-save-slot-name] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.ledger .deck-save-slots span { display: block; }
+.deck-save-slots [data-save-slot-name] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-deck .deck-save-slots { display: inline-flex; align-items: center; gap: .2rem; min-width: 0; max-width: 12rem; padding: 0 .15rem; border: 0; background: transparent; color: var(--ink-dim); font-size: var(--step--1); }
+.page-deck .deck-save-slots:hover, .page-deck .deck-save-slots:focus-visible { color: var(--amber); text-decoration: underline; text-underline-offset: .25em; }
+.deck-save-slots svg { flex: none; width: .75rem; height: .75rem; }
 .save-slots { position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: min(24rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); height: fit-content; padding: 1rem; border: 1px solid var(--signal-line); background: var(--void-2); color: var(--ink); }
 .save-slots::backdrop { background: rgba(10, 8, 6, .8); }
 .save-slots h2 { margin: 0 0 .8rem; font-size: 1.2rem; }
@@ -1082,7 +1085,7 @@ html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="
 @media (max-width: 420px) {
   .deck-header { gap: .35rem; }
   .deck-header .deck-guide { min-width: 0; margin-inline-start: 0; padding: .15rem; white-space: normal; line-height: 1.1; }
-  .deck-header .deck-save-slots { flex: 1 1 auto; min-width: 0; padding-inline: .25rem; font-size: var(--step--1); line-height: 1.1; }
+  .deck-header .deck-save-slots { flex: 1 1 auto; }
   .deck-header :is(.deck-town, .deck-close) { padding-inline: .4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
