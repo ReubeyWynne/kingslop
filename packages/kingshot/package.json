@@ -3,6 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { "./capture": "./capture.mjs" },
-  "files": ["capture.mjs", "packets.mjs", "snapshots.mjs", "tcp.mjs"]
+  "exports": { "./capture": "./capture.mjs", "./ledger": "./ledger.mjs" },
+  "files": ["capture.mjs", "packets.mjs", "snapshots.mjs", "tcp.mjs", "ledger.mjs", "ledger"]
 }

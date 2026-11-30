@@ -1,5 +1,18 @@
 window.__BH_I18N_DATA = window.__BH_I18N_DATA || {};
 window.__BH_I18N_DATA["zh-Hans"] = {
+  "saveSlots.default": "你的存档",
+  "saveSlots.title": "存档槽",
+  "saveSlots.choose": "选择存档",
+  "saveSlots.open": "打开存档",
+  "saveSlots.name": "存档名称",
+  "saveSlots.rename": "重命名当前存档",
+  "saveSlots.create": "创建空存档",
+  "saveSlots.failed": "无法切换。当前存档仍然打开。",
+  "saveSlots.invalid": "请输入 1 至 40 个字符的名称。",
+  "saveSlots.renamed": "已重命名存档。",
+  "saveSlots.guest": "请先加载自己的存档再切换。",
+  "saveSlots.destination": "保存位置",
+  "import.island.guest": "加载自己的存档，即可打开可保存的岛屿副本。",
   "seasonal.nav": "季节活动",
   "leads.damageRange": "不同集结之间：没有加入英雄时为{lo}，最佳四位时为{hi}（{names}）。",
   "seasonal.lede": "根据当前进度规划季节活动。",

@@ -1,5 +1,18 @@
 window.__BH_I18N_DATA = window.__BH_I18N_DATA || {};
 window.__BH_I18N_DATA["tr"] = {
+  "saveSlots.default": "Kaydın",
+  "saveSlots.title": "Kayıt yuvaları",
+  "saveSlots.choose": "Bir kayıt seç",
+  "saveSlots.open": "Kaydı aç",
+  "saveSlots.name": "Kayıt adı",
+  "saveSlots.rename": "Geçerli kaydı yeniden adlandır",
+  "saveSlots.create": "Boş kayıt oluştur",
+  "saveSlots.failed": "Kayıt değiştirilemedi. Geçerli kayıt hâlâ açık.",
+  "saveSlots.invalid": "1 ile 40 karakter arasında bir ad gir.",
+  "saveSlots.renamed": "Kayıt yeniden adlandırıldı.",
+  "saveSlots.guest": "Kayıt değiştirmek için kendi kaydını yükle.",
+  "saveSlots.destination": "Hedef",
+  "import.island.guest": "Saklayabileceğin bir ada kopyasını açmak için kendi kaydını yükle.",
   "seasonal.nav": "Sezonluk",
   "leads.damageRange": "Ralliler arasında: katılımcı kahraman olmadan {lo}, en iyi dördüyle {hi} ({names}).",
   "seasonal.lede": "mevcut ilerlemene göre sezonluk etkinlik planları.",

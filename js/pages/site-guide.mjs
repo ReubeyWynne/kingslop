@@ -60,8 +60,8 @@ Alpine.data('siteGuide', () => ({
   count(name) { if (this.state[name] !== 'done') { this.state[name] = (this.state[name] || 0) + 1; this.save(); } },
   retire(name) { this.state[name] = 'done'; this.save(); },
   get deck() { return document.getElementById('page-deck'); },
-  // Where ❧ is hidden (the widest screens), the topbar already lists every page.
-  needed() { const button = document.getElementById('ledger-btn'); return Boolean(this.deck && button && button.getClientRects().length); },
+  // On the widest screens the topbar lists every page, so there is no deck to teach.
+  needed() { return Boolean(this.deck && matchMedia('(max-width: 1799px)').matches); },
 
   showNote() { if (!this.needed() || this.deck.open) return; this.door = false; this.note = true; },
   retireNote() { this.retire('swipe'); clearTimeout(this.timer); this.note = false; },

@@ -27,7 +27,7 @@ function placement({ id, x, y, level, facing }, reason) {
 // A well-formed empty or unmapped-only plan can be inspected, but is not playable.
 export function projectIsland(section, catalogue) {
   if (!record(section) || !record(catalogue)) return null;
-  const { at, buildings, warehouse, clearing, cleared, skins } = section;
+  const { at, buildings, warehouse, clearing, cleared, skins, ownedSkins } = section;
   const { size, origin, pieces } = catalogue;
   if (!positive(size) || size > 256 || !Number.isSafeInteger(origin) ||
       !Number.isSafeInteger(origin + size - 1) || !Array.isArray(pieces)) return null;
@@ -37,7 +37,8 @@ export function projectIsland(section, catalogue) {
       !rows(warehouse, MAX_WAREHOUSE_ROWS, b => positive(b.id) && nonnegative(b.count) && optional(b.level)) ||
       (clearing !== undefined && !rows(clearing, MAX_CLEARING_ROWS, c => positive(c.id) && nonnegative(c.value))) ||
       (cleared !== undefined && typeof cleared !== 'boolean') ||
-      (skins !== undefined && !rows(skins, MAX_SKIN_ROWS, s => positive(s.scene) && nonnegative(s.id)))) return null;
+      (skins !== undefined && !rows(skins, MAX_SKIN_ROWS, s => positive(s.scene) && nonnegative(s.id))) ||
+      (ownedSkins !== undefined && !rows(ownedSkins, MAX_SKIN_ROWS, s => positive(s.id) && optional(s.level)))) return null;
 
   const byId = new Map(pieces.map(d => [d.id, d]));
   const model = create(pieces, size, origin);
@@ -64,6 +65,10 @@ export function projectIsland(section, catalogue) {
   }
   return {
     plan, at,
+    buildings: buildings.map(({ id, x, y, level, facing }) => ({
+      id, x, y, ...(level === undefined ? {} : { level }), ...(facing === undefined ? {} : { facing })
+    })),
+    ...(ownedSkins === undefined ? {} : { ownedSkins: ownedSkins.map(({ id, level }) => level === undefined ? { id } : { id, level }) }),
     warehouse: warehouse.map(({ id, level, count }) => level === undefined ? { id, count } : { id, level, count }),
     ...(clearing === undefined ? {} : { clearing: clearing.map(({ id, value }) => ({ id, value })) }),
     ...(cleared === undefined ? {} : { cleared }),

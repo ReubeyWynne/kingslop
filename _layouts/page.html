@@ -2,6 +2,7 @@
 <html lang="en" data-page="{{ p.token }}"{% if p.swipePrev %} data-prev-url="{{ p.swipePrev.url }}" data-prev-page="{{ p.swipePrev.page }}" data-prev-title="{{ p.swipePrev.title }}" data-prev-lede="{{ p.swipePrev.lede }}"{% endif %}{% if p.swipeNext %} data-next-url="{{ p.swipeNext.url }}" data-next-page="{{ p.swipeNext.page }}" data-next-title="{{ p.swipeNext.title }}" data-next-lede="{{ p.swipeNext.lede }}"{% endif %}>
 <head>
 {% include head.html %}
+<script>{% include save-slot-resolver.js %}</script>
 {% for s in p.headScripts %}<script>
 {{ s }}</script>
 {% endfor %}</head>

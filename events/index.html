@@ -111,8 +111,9 @@ self: events
     <ul class="availability-potential"><template x-for="line in unquantified"><li x-text="line"></li></template></ul>
     <details id="save-backups" x-data="saveTransfer" data-status-scope="event-availability" data-import-success="gear.loaded" data-import-failure="gear.invalidSave">
       <summary data-i18n="gear.manageSave">your save &amp; backups</summary>
+      <p><span data-i18n="saveSlots.destination">Destination</span>: <bdi data-save="destination" x-text="transferName"></bdi></p>
       <button type="button" class="kb" data-save="export" @click="transferExport()" data-i18n="gear.export">download backup</button>
-      <button type="button" class="kb" data-save="choose" @click="$refs.file.click()" data-i18n="gear.load">import backup</button>
+      <button type="button" class="kb" data-save="choose" :disabled="!transferCanImport" @click="$refs.file.click()" data-i18n="gear.load">import backup</button>
       <input type="file" accept="application/json,.json" hidden data-save="file" x-ref="file" @change="transferImport($el)">
     </details>
     <output hidden aria-live="polite" data-status x-data="resultPanel('event-availability')" @player-status.document="panelHear($event)" x-text="panelText" :hidden="!panelText" data-status-scope="event-availability"></output>

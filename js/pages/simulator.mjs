@@ -21,6 +21,7 @@ import { Alpine, words } from '../alpine.mjs';
 import E from '../battle-engine.mjs';
 import Combat from '../combat.mjs';
 import { DRAFT_KEY, DRAFT_CHANGE, STARTER_COUNT, readDraft, writeDraft } from '../simulator-draft.mjs';
+import { isGuest, slotKey } from '../save-slots.mjs';
 
 const BH = () => globalThis.BH;
 const lang = () => Alpine.store('i18n').v;
@@ -199,7 +200,7 @@ Alpine.data('simulator', options => {
       // On a first visit in a fight mode, the sheet starts from your save.
       if (!saved && !unavailable && this.shows('fight')) this.load();
       onDraft = () => this.refreshDraft();
-      onStorage = event => { if (event.key === DRAFT_KEY || event.key === null) onDraft(); };
+      onStorage = event => { if (!isGuest() && event.key === slotKey(DRAFT_KEY)) onDraft(); };
       globalThis.addEventListener(DRAFT_CHANGE, onDraft);
       globalThis.addEventListener('storage', onStorage);
       // A selection the grid can't afford steps down to the largest one that fits.

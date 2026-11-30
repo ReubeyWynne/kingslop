@@ -9,14 +9,15 @@ import { Alpine, words } from '../alpine.mjs';
 import HuntPlan from '../bear-hunt-plan.mjs';
 import Allocator from '../bear-allocator.mjs';
 import { leadMix } from './lead-finder.mjs';
+import { slotStorage } from '../save-slots.mjs';
 
 const BH = () => globalThis.BH;
 const fmt = n => words.fmt(n);
 const locale = () => (globalThis.I18N && I18N.locale) || 'en-GB';
 // ?guest reads this device's choices but never writes them.
 const guest = /(?:^|[?&])guest(?:=|&|$)/.test(location.search);
-function stored(key) { try { const saved = JSON.parse(localStorage.getItem(key) || 'null'); return saved && typeof saved === 'object' ? saved : null; } catch (ignored) { return null; } }
-function keep(key, value) { if (guest) return; try { localStorage.setItem(key, JSON.stringify(value)); } catch (ignored) { /* private mode, full storage */ } }
+function stored(key) { try { const saved = JSON.parse(slotStorage().getItem(key) || 'null'); return saved && typeof saved === 'object' ? saved : null; } catch (ignored) { return null; } }
+function keep(key, value) { if (guest) return; try { slotStorage().setItem(key, JSON.stringify(value)); } catch (ignored) { /* private mode, full storage */ } }
 const usable = value => typeof value === 'string' && value !== '' && isFinite(Number(value));
 // A field's number the way the page has always read it: Number() of its text, else the fallback.
 const number = (value, fallback) => { const n = Number(value); return isFinite(n) ? n : fallback; };

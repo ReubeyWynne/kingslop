@@ -11,6 +11,7 @@
         <progress class="import-progress" data-import="progress" :max="bar.max" :value="bar.value" :hidden="!reading" aria-label="Reading progress" data-i18n-key="import.progress" data-i18n-attr="aria-label" hidden></progress>
       </div>
     </div>
+    <p class="import-status" :hidden="!guestWithoutSheet" hidden><button type="button" class="import-prompt" @click="loadMine()" data-i18n="gov.sheet.loadMine">Load mine</button></p>
     <ul class="import-queue" data-import="queue" :hidden="!hasFiles" hidden aria-label="Import files" data-i18n-key="import.queue" data-i18n-attr="aria-label">
       <template x-for="file in files" :key="file.id">
         <li><button type="button" :data-file="file.id" :data-state="file.status" :aria-current="file.active ? 'true' : null" :title="file.name" @click="select(file.id)">
@@ -77,7 +78,8 @@
                 <h4 x-text="t('import.island.title', 'The Island')"></h4>
                 <p x-text="t('import.island.summary', 'Placed: {placed} · Warehouse stacks: {stacks}', captureIsland)"></p>
               </div>
-              <button type="button" class="import-prompt" data-import="open-island" @click="showIslandCopy()" x-text="t('import.island.open', 'Open Island copy')"></button>
+              <button type="button" class="import-prompt" data-import="open-island" :hidden="guestInbox" @click="showIslandCopy()" x-text="t('import.island.open', 'Open Island copy')"></button>
+              <p :hidden="!guestInbox" x-text="t('import.island.guest', 'Load mine to open an Island copy you can adopt.')"></p>
             </section>
           </template>
           <template x-for="group in captureGroups" :key="group.key">

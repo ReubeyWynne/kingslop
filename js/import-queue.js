@@ -21,13 +21,12 @@
     };
   }
   function byAdded(a, b) { return (a.added || 0) - (b.added || 0); }
-
-  function open() {
+  function open(name = DB) {
     var idb;
     try { idb = root.indexedDB; } catch (e) { idb = null; }
     if (!idb) return Promise.resolve(memory());
     return new Promise(function (resolve, reject) {
-      var req = idb.open(DB, VERSION);
+      var req = idb.open(name, VERSION);
       req.onupgradeneeded = function () { if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id' }); };
       req.onsuccess = function () { resolve(req.result); };
       req.onerror = function () { reject(req.error); };

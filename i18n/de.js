@@ -1,5 +1,18 @@
 window.__BH_I18N_DATA = window.__BH_I18N_DATA || {};
 window.__BH_I18N_DATA["de"] = {
+  "saveSlots.default": "Dein Spielstand",
+  "saveSlots.title": "Spielstände",
+  "saveSlots.choose": "Spielstand auswählen",
+  "saveSlots.open": "Spielstand öffnen",
+  "saveSlots.name": "Name des Spielstands",
+  "saveSlots.rename": "Aktuellen Spielstand umbenennen",
+  "saveSlots.create": "Leeren Spielstand erstellen",
+  "saveSlots.failed": "Wechsel fehlgeschlagen. Der aktuelle Spielstand bleibt geöffnet.",
+  "saveSlots.invalid": "Gib einen Namen mit 1 bis 40 Zeichen ein.",
+  "saveSlots.renamed": "Spielstand umbenannt.",
+  "saveSlots.guest": "Lade deinen Spielstand, um zu wechseln.",
+  "saveSlots.destination": "Ziel",
+  "import.island.guest": "Lade deinen Spielstand, um eine Inselkopie zu öffnen, die du übernehmen kannst.",
   "seasonal.nav": "Saisonal",
   "leads.damageRange": "Je nach Rallye: {lo} ohne Beitritts-Helden bis {hi} mit den besten vier ({names}).",
   "seasonal.lede": "saisonale Events, geplant ab deinem aktuellen Fortschritt.",

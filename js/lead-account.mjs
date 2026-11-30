@@ -9,6 +9,7 @@
    save gives. prefs are the lead finder's own choices (ks.lead-finder.v1):
    joiners, city buffs, the pets switch and a typed rally capacity. */
 import * as LeadEngine from './lead-engine.mjs';
+import { slotStorage } from './save-slots.mjs';
 
 
 var TYPES = ['inf', 'cav', 'arc'], STATS = ['attack', 'lethality', 'defense', 'health'];
@@ -19,7 +20,7 @@ function L() { return LeadEngine; }
 
 // The lead finder's choices, kept in this browser. Storage can be blocked.
 function prefs(storage) {
-  storage = storage || attempt(function () { return globalThis.localStorage; }, null);
+  storage = storage || attempt(slotStorage, null);
   var v = attempt(function () { return JSON.parse(storage.getItem(PREFS) || '{}'); }, {});
   if (!v || typeof v !== 'object') v = {};
   if (!v.joiners || typeof v.joiners !== 'object') v.joiners = {};
@@ -86,7 +87,7 @@ function joiners(p, job, gen, data) {
 // the Bear Hunt page (85k unless changed), since an alliance sets that cap so a full rally holds 15 marches.
 function rallyCap(p, storage) {
   if (p && p.rallyCap > 0) return { cap: p.rallyCap, estimated: false };
-  storage = storage || attempt(function () { return globalThis.localStorage; }, null);
+  storage = storage || attempt(slotStorage, null);
   var join = 85000, bh = attempt(function () { return JSON.parse(storage.getItem(BEAR_ALLOCATOR) || 'null'); }, null);
   if (bh && Number(bh['join-cap']) > 0) join = Number(bh['join-cap']);
   return { cap: join * 15, estimated: true };

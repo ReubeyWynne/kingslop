@@ -62,6 +62,7 @@
     };
     if (sheet.guest) root.PlayerLedger.use(guestStore);
     api.current = sheet;
+    document.dispatchEvent(new Event('page-sheet:change'));
     return sheet;
   }
   /* The sheet's store, made once: a copy of your save for plain ?guest or a link that could
@@ -108,6 +109,7 @@
         };
       },
       label(key) { return t(key); },
+      get destination() { return Alpine.store('saveSlot').name; },
       // The button says it copied for a moment, so no note lingers; without a clipboard the
       // link shows in a field, selected.
       copy(field) {
@@ -125,11 +127,14 @@
       toggleGuest() { if (sheet.guest) go(null); else enter(); },
       blank() { go(config.blank()); },
       loadMine() { go(null); },
-      saveMine() { var node = dialog(); if (node && !node.open) node.showModal(); },
+      saveMine() { var node = dialog(); this.saveFailed = false; if (node && !node.open) node.showModal(); },
       cancel() { var node = dialog(); if (node) node.close(); },
       confirm() {
         var node = dialog();
-        try { config.load(Ledger.shared(), config.of(store()), true); }
+        try {
+          if (root.SaveSlots && !root.SaveSlots.isCurrent()) throw new Error('Save slot changed');
+          config.load(Ledger.shared(), config.of(store()), true);
+        }
         catch (cause) { this.saveFailed = true; return; }
         if (node) node.close();
         go(null);

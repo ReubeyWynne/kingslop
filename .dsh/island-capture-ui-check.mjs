@@ -42,7 +42,7 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
 
   async function replace(accept) {
     const confirmation = page.waitForEvent('dialog').then(async dialog => {
-      assert.equal(dialog.message(), 'Replace your saved plan with this copy?');
+      assert.equal(dialog.message(), 'Replace the saved plan in Your save with this copy?');
       if (accept) await dialog.accept();
       else await dialog.dismiss();
     });
@@ -136,6 +136,16 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await details.locator('summary', { hasText: 'Warehouse' }).click();
     await details.locator('[data-island-stock]').filter({ hasText: 'Reservoir' }).waitFor();
     await details.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: 'Leave full screen and show the page' }).press('Enter');
+    await page.getByRole('button', { name: 'Fill the screen with the board' }).waitFor();
+    assert.equal(await page.locator('.island-corner .island-full').count(), 1);
+    await page.locator('#island-owned summary').click();
+    await page.getByRole('searchbox', { name: 'Find a decoration' }).fill('Reservoir');
+    const reservoir = page.getByRole('spinbutton', { name: 'Owned count: Reservoir' });
+    assert.equal(await reservoir.getAttribute('placeholder'), '4');
+    assert.match(await page.locator('[data-decoration="build_7001"]').innerText(), /1 placed · 3 in warehouse/);
+    await page.getByRole('button', { name: 'Fill the screen with the board' }).press('Enter');
+    await page.locator('.island-page[data-full]').waitFor();
     await page.screenshot({ path: path.join(output, 'capture-board-320.png') });
 
     await page.evaluate(key => localStorage.removeItem(key), key);
@@ -159,6 +169,10 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
 
     await openCopy.click();
     await imported.waitFor();
+    await imported.click();
+    await details.locator('[data-island-buff-sources] summary').click();
+    assert.match(await details.locator('[data-island-source="10101"]').innerText(), /Windmill · Lv 3 · \+1\.5%/);
+    await details.getByRole('button', { name: 'Close' }).click();
     assert.deepEqual(await buffs(), {}, 'opening a calculable copy does not save its buffs');
     assert.equal(await readPlan(), null);
     await owner.getByRole('button', { name: 'Back to mine' }).click();
@@ -184,11 +198,22 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await savedBuffs.waitFor({ state: 'hidden' });
     assert.deepEqual(await buffs(), {}, 'undo clears first-time Island buffs from the ledger and page');
     assert.equal(await readPlan(), null);
+    await page.locator('#island-owned summary').click();
+    await page.getByRole('searchbox', { name: 'Find a decoration' }).fill('Noel Go Round');
+    const seasonal = page.getByRole('spinbutton', { name: 'Owned count: Noel Go Round' });
+    await seasonal.fill('2');
+    await seasonal.press('Tab');
+    await page.waitForFunction(() => PlayerLedger.shared().balance('island-piece-7114').amount === 2);
+    await page.reload();
+    await showPage();
+    await page.locator('#island-owned summary').click();
+    await page.getByRole('searchbox', { name: 'Find a decoration' }).fill('Noel Go Round');
+    assert.equal(await seasonal.inputValue(), '2');
 
     const unsafe = requests.slice(start).filter(([url, method, body]) => {
       const { origin: host, pathname } = new URL(url);
       const font = host === 'https://fonts.googleapis.com' && pathname === '/css2' ||
-        host === 'https://fonts.gstatic.com' && pathname.endsWith('.woff2');
+        host === 'https://fonts.gstatic.com' && (pathname.endsWith('.woff2') || pathname === '/l/font');
       return !(host === origin || font) || method !== 'GET' || body !== null || url.includes('.pcap');
     });
     assert.deepEqual(unsafe.map(([url, method]) => [new URL(url).origin, method]), [],

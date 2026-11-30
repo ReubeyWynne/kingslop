@@ -12,6 +12,7 @@ import { Alpine, words } from '../alpine.mjs';
 import PetPlan from '../pet-plan.mjs';
 import PetCare from '../pet-care.mjs';
 import { number, refused, save, opened } from '../roster-form.mjs';
+import { isGuest, slotStorage } from '../save-slots.mjs';
 
 const EN = {
   count: '{n} pets', owned: '{n} tamed', lv: 'Lv {n}',
@@ -42,8 +43,8 @@ function costText(cost) {
 /* Care, kept outside Alpine's reactivity: `clock` is what bindings track, moved on by every
    action and tick. Storage blocked: the care lasts for this visit. */
 let storage = null, den = {};
-try { storage = globalThis.localStorage; den = PetCare.load(storage); } catch (cause) { storage = null; }
-function persist() { if (storage) try { PetCare.save(storage, den); } catch (cause) { /* storage full or blocked */ } }
+try { storage = slotStorage(); den = PetCare.load(storage); } catch (cause) { storage = null; }
+function persist() { if (storage && !isGuest()) try { PetCare.save(storage, den); } catch (cause) { /* storage full or blocked */ } }
 const FIRST_LEVEL = { level: 1, advanced: false };
 const greeters = new Set();
 

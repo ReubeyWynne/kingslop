@@ -1,5 +1,18 @@
 window.__BH_I18N_DATA = window.__BH_I18N_DATA || {};
 window.__BH_I18N_DATA["pt-BR"] = {
+  "saveSlots.default": "Seu jogo salvo",
+  "saveSlots.title": "Jogos salvos",
+  "saveSlots.choose": "Escolha um jogo salvo",
+  "saveSlots.open": "Abrir jogo salvo",
+  "saveSlots.name": "Nome do jogo salvo",
+  "saveSlots.rename": "Renomear jogo salvo atual",
+  "saveSlots.create": "Criar jogo salvo vazio",
+  "saveSlots.failed": "Não foi possível trocar. O jogo salvo atual continua aberto.",
+  "saveSlots.invalid": "Digite um nome de 1 a 40 caracteres.",
+  "saveSlots.renamed": "Jogo salvo renomeado.",
+  "saveSlots.guest": "Carregue seu jogo salvo para trocar.",
+  "saveSlots.destination": "Destino",
+  "import.island.guest": "Carregue seu jogo salvo para abrir uma cópia da ilha que você possa guardar.",
   "seasonal.nav": "Sazonais",
   "leads.damageRange": "Entre rallies: de {lo} sem heróis de apoio a {hi} com os quatro melhores ({names}).",
   "seasonal.lede": "eventos sazonais, a partir do seu progresso atual.",
