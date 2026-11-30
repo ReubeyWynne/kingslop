@@ -50,6 +50,7 @@ Choose or drop a `.pcap` or `.pcapng` of your own game session, up to 256 MiB. I
 | Masters | Affinity, Relationship Advancement, the four configured skill levels and the Special Research level where observed. The talent is not one of the four skills. |
 | Research | Completed Academy and War Academy levels. The capture does not set a queued research level or research speed. |
 | Resources | Bread, wood, stone and iron as the Overview's In Stock: the login's resource snapshot (the secured part included, as the town's Owns figure does) plus the backpack's packs, so they need a backpack snapshot too; gold from the snapshot alone. The packs' part (`pack-bread` …) and resource chests (`chest-custom-1` …) are proposed as well. |
+| The Island | **Island buffs** proposes percentages from placed decorations, the Fountain and owned scenery. Review and save them as separate ledger facts. **Open Island copy** previews the layout and warehouse without changing the ledger. |
 
 The lazily loaded `js/capture-import-worker.mjs` streams the file into the [portable reader](packages/kingshot/README.md). It returns only supported account snapshots and warnings. The inbox does not upload the file or put it in IndexedDB. Leaving the page clears pending capture reviews.
 

@@ -28,6 +28,7 @@ function island(body) {
 }
 const project = {
   notify_backpack_init: ['backpack', body => rows(body.data).map(r => ({ id: r.id, count: r.count }))],
+  notify_produced_resource_init: ['resources', body => rows(body.data).map(r => ({ id: r.id, count: r.count }))],
   notify_hero_init: ['heroes', body => rows(body.data).map(r => ({
     ...fields(r, { id: 'id', lev: 'level', star: 'stars', elv: 'widget' }), ...skills(r)
   }))],
