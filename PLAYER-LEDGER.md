@@ -48,8 +48,17 @@ Pet facts serve the Pets page. `pets.roster` holds the pets you have tamed, keye
 
 ```js
 store.setPet('gray-wolf', { level: 20, advanced: true });
-store.pets(); // { roster: { 'gray-wolf': { level, advanced } }, provenance }
+store.pets(); // { roster: { 'gray-wolf': { level, advanced } }, provenance, refine, refineProvenance }
 ```
+
+Pet refinement sits beside the roster. `pets.refine` maps a pet ID to its slots as the Refine screen shows them: `inf-lethality`, `inf-health`, `cav-lethality`, `cav-health`, `arc-lethality` and `arc-health`, each a percentage from 0 to 100 with at most two decimals. When the cap after the slash was read too, the slot is `[percentage, cap]`, and the percentage is never above the cap. The cap names the slot's band (`_data/pet_refinement.json`). A slot not read is absent. Each pet's record has its own entry in `pets.refineProvenance`. `setPetRefine(pet, slots)` merges slots over what is saved, a slot set to null is forgotten, and null for the whole record forgets every slot. Forgetting the pet also forgets its slots. Saves without `refine` stay valid. Taming Marks are ordinary inventory balances (`advanced-taming-mark`, `common-taming-mark`).
+
+```js
+store.setPetRefine('gray-wolf', { 'arc-lethality': 4.69 });
+store.setPetRefine('gray-wolf', { 'arc-lethality': null }); // forgets one slot
+```
+
+`preferences.kvk` holds the KvK planner's tiers: `{ tiers: { 'hero:amadeus': 1, 'master:valora': 3, 'pet:gray-wolf': 0 } }`, where 1 is Lead, 3 Spare and 0 Skip. Keep up (2) is the default and is never stored, and the section is absent when no tier is set. `kvk()` reads it and `setKvkTier(kind, id, tier)` writes one, with null or 2 forgetting it. See [KVK-PLANNER.md](KVK-PLANNER.md).
 
 Research facts serve the Research page. `research.levels` maps a research key from `_data/research.json` (`a` and the game id for the Academy, `w` for the War Academy) to its level (0 for not started, up to its top level, at most 100), with its own entry in `research.provenance`; an absent key has not been read. `research.speed` is the research speed (%) from the game's Bonus Overview, absent until given. Saves without a `research` key stay valid.
 

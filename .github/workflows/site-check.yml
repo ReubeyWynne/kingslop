@@ -630,6 +630,9 @@ jobs:
       - name: Check pet data, Advances, care and wiring
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/pet-care-check.cjs
+      - name: Check the KvK planner's refinement, routes, bottlenecks and wiring
+        if: needs.changes.outputs.logic == 'true'
+        run: node .dsh/kvk-planner-check.cjs
       - name: Check OCR backend recovery
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/ocr-backend-check.cjs
