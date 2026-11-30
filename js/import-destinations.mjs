@@ -1,4 +1,4 @@
-import { COMBAT_STATS, GOVERNOR, PET, TROOP_TYPES, confirmed } from './player-ledger.mjs';
+import { COMBAT_STATS, GOVERNOR, PET, TROOP_TYPES, confirmed } from '../packages/kingshot/ledger.mjs';
 import { STARTER_COUNT, readDraft, writeDraft, notifyDraft } from './simulator-draft.mjs';
 
 const ADAPTERS = {

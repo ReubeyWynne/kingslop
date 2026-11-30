@@ -20,13 +20,11 @@ import heroGear from './hero-gear-engine.mjs';
 import governor from './governor-engine.mjs';
 import petPlan from './pet-plan.mjs';
 import masterSpend from './master-spend.mjs';
-import ledger from './player-ledger.mjs';
+import { confirmed, ITEMS as GEAR_ITEMS } from '../packages/kingshot/ledger.mjs';
 
 var KINDS = ['building', 'hero', 'hero-gear', 'governor-gear', 'governor-charm', 'pet', 'master'];
 var BUILDING_COSTS = ['bread', 'wood', 'stone', 'iron', 'truegold', 'tempered-truegold'];
-var GEAR_ITEMS = ledger.ITEMS;
 var PET_ITEMS = { petFood: 'pet-food', growthManual: 'growth-manual', nutrientPotion: 'nutrient-potion', promotionMedallion: 'promotion-medallion' };
-var confirmed = ledger.confirmed;
 // One shortfall line. `unknown` lists the balances to record before the line can be counted.
 function line(snapshot, id, need) {
   var have = confirmed(snapshot, id);

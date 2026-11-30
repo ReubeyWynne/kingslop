@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import packageInfo from '../packages/kingshot/package.json' with { type: 'json' };
-const { createSnapshot, validateSnapshot, reviewImport, applyImport, undoImport } =
-  await import(new URL(`../packages/kingshot/${packageInfo.exports['./ledger']}`, import.meta.url));
+const {
+  createSnapshot, validateSnapshot, reviewImport, applyImport, undoImport,
+  prepareCapture, applyRecord, undoRecord, confirmed, snapshotInput, GOVERNOR
+} = await import(new URL(`../packages/kingshot/${packageInfo.exports['./ledger']}`, import.meta.url));
 
 const at = '2026-07-01T08:00:00.000Z', nextAt = '2026-07-02T08:00:00.000Z';
 const frame = Date.parse(at), hash = 'ab'.repeat(32), other = 'cd'.repeat(32);
@@ -24,6 +26,13 @@ assert.deepEqual({ snapshot, rows, review }, original);
 assert.equal(first.snapshot.updatedAt, at);
 assert.equal(first.receipt.at, at);
 assert.equal(first.snapshot.inventory.bread.amount, 0);
+assert.equal(confirmed(snapshot, 'bread'), null);
+assert.equal(confirmed(first.snapshot, 'bread'), 0);
+assert.equal(snapshotInput.inventory('bread', null), true);
+assert.equal(snapshotInput.inventory('bread', -1), false);
+assert.ok(Object.isFrozen(GOVERNOR.gear.ids));
+const record = prepareCapture(snapshot, review, options);
+assert.deepEqual(applyRecord(snapshot, record, { expected: review.revision, at }), first);
 assert.equal(first.snapshot.island.provenance['10101'].observedAt, at);
 assert.equal(first.snapshot.island.buffs['10102'], undefined);
 assert.deepEqual(validateSnapshot(first.snapshot), first.snapshot);
@@ -51,4 +60,8 @@ assert.equal(undone.snapshot.inventory.wood.amount, 11);
 assert.equal(undone.snapshot.island.buffs['10101'], 0);
 assert.deepEqual({ snapshot: second.snapshot, receipt: first.receipt }, priorUndo);
 assert.deepEqual(undoImport(second.snapshot, first.receipt, { at: nextAt }), undone);
+const { balances, source, ...result } = undoRecord(second.snapshot, first.receipt, { at: nextAt });
+assert.deepEqual(result, undone);
+assert.deepEqual(balances.get('bread'), { before: null, after: 0, observedAt: at });
+assert.equal(source, 'capture');
 console.log('portable ledger: deterministic receipts, unknown and zero, review validation, partial facts and selective undo');

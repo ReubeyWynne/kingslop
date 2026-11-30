@@ -22,9 +22,9 @@ The result never contains packets, addresses, raw account IDs, credentials or a 
 
 From the Kingslop root, run `node .dsh/capture-kernel-check.mjs` for the synthetic format and transport cases. Use `npm pack ./packages/kingshot --dry-run` to inspect the publication contents. No captures or client schemas belong in the archive.
 
-## Player ledger
+## The player ledger updates snapshots without storage
 
-`@kingslop/kingshot/ledger` creates, validates and updates v1 snapshots without reading the clock or accessing storage. Pass ISO timestamps when creating a snapshot, applying a review or undoing a receipt.
+`@kingslop/kingshot/ledger` is the public entry for v1 snapshots. It does not read the clock or access storage. Pass ISO timestamps when creating a snapshot, applying an import or undoing a receipt.
 
 ```js
 import { createSnapshot, reviewImport, applyImport, undoImport } from '@kingslop/kingshot/ledger';
@@ -36,5 +36,17 @@ const undone = undoImport(applied.snapshot, applied.receipt, { at: undoAt });
 ```
 
 Observations contain `{ kind, id, value, at }`, where the observation's `at` is in epoch milliseconds or is `null`. The caller supplies the capture fingerprint as a lowercase 64-character hexadecimal hash. Reviews exclude fields that the same capture already confirmed. Apply checks the review's revision and selected fields. Undo restores only fields that still match the receipt and returns the next snapshot with `restored` and `skipped` counts. `validateSnapshot(snapshot)` returns a validated copy with any in-format upgrades applied. The functions never change their inputs.
+
+Browser adapters that persist imports themselves can use the same domain operations in stages:
+
+- `prepareCapture(snapshot, review, { selected, at })` checks the selection against a validated snapshot and returns an import record without applying it.
+- `applyRecord(snapshot, record, { expected, reversible, at })` applies a capture or screenshot record and returns `{ snapshot, receipt }`. A capture requires the expected snapshot revision. Set `reversible` to `false` for a `null` receipt.
+- `undoRecord(snapshot, receipt, { at })` returns the same snapshot and counts as `undoImport`. It also returns `source` and a `balances` map from restored inventory IDs to their original import deltas.
+
+Planners can call `confirmed(snapshot, id)` to read a confirmed inventory amount. It returns `null` for an unknown or missing balance and preserves a confirmed zero. Use `troopId`, `heroShardId`, `heroWidgetId`, `widgetChestId` and `masterEmblemId` to construct inventory IDs, and `troopKey` to parse troop IDs.
+
+The read-only `ITEMS`, `HERO_GEAR`, `TROOP_TYPES`, `COMBAT_STATS`, `GOVERNOR`, `HERO`, `MASTER`, `PET`, `REFINE`, `TRAINING`, `GOALS` and `IMPORT_SOURCES` describe fields and allowed values. `snapshotInput` provides predicates for checking changes before editing a draft. For example, `snapshotInput.inventory('bread', null)` accepts clearing a balance, while a negative amount fails. `buildingLevel`, `goal` and `seasonalRecord` check individual field values.
+
+Storage, save slots, inventory history and migration from legacy browser saves remain in the site adapter. Import from `@kingslop/kingshot/ledger` rather than from files inside `ledger/`.
 
 Run `node .dsh/kingshot-ledger-check.mjs` from the site root.

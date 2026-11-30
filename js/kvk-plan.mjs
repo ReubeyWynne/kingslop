@@ -23,16 +23,15 @@ import governor from './governor-engine.mjs';
 import heroSpend from './hero-spend.mjs';
 import masterSpend from './master-spend.mjs';
 import petPlan from './pet-plan.mjs';
-import ledger from './player-ledger.mjs';
+import { confirmed, REFINE } from '../packages/kingshot/ledger.mjs';
 import heroData from '../_data/heroes.json' with { type: 'json' };
 import refineData from '../_data/pet_refinement.json' with { type: 'json' };
 
 var TYPES = ['inf', 'cav', 'arc'];
-var SLOTS = ledger.REFINE;
+var SLOTS = REFINE.slice();
 var MARKS = ['advanced-taming-mark', 'common-taming-mark'];
 var TIERS = [1, 2, 3, 0];
 var REFINE_LEVEL = 10;
-var confirmed = ledger.confirmed;
 
 // The highest rate any day of `event` pays for one of `id`, with the days that pay it.
 function itemRate(event, id) {

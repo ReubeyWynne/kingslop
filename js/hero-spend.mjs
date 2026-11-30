@@ -16,7 +16,7 @@
    chest (`hero-widget-chest-gen{n}`) goes to any owned widget hero of that generation.
    `hero-widget` is only the event item that carries the widget rate. */
 import heroData from '../_data/heroes.json' with { type: 'json' };
-import ledger from './player-ledger.mjs';
+import { confirmed, heroShardId as shardId, heroWidgetId as widgetId, widgetChestId as chestId } from '../packages/kingshot/ledger.mjs';
 const catalogue = heroData.heroes;
 
 var STAR_STEPS = [1, 1, 2, 2, 2, 2, 5, 5, 5, 5, 5, 15, 15, 15, 15, 15, 15, 40, 40, 40, 40, 40, 40, 100, 100, 100, 100, 100, 100, 100];
@@ -26,8 +26,6 @@ var SHARD_ITEM = { legendary: 'mythic-hero-shard', epic: 'epic-hero-shard', rare
 var KEPT = [SHARD_ITEM.legendary];
 var ITEMS = [SHARD_ITEM.legendary, SHARD_ITEM.epic, SHARD_ITEM.rare, WIDGET_ITEM];
 var HEROES = (catalogue || []).map(function (hero) { return { key: hero.key, name: hero.name, rarity: hero.rarity, generation: hero.generation, widget: Boolean(hero.widget) }; });
-var shardId = ledger.heroShardId, widgetId = ledger.heroWidgetId, chestId = ledger.widgetChestId;
-var confirmed = ledger.confirmed;
 // Cumulative cost of the steps still ahead: totals[j] is the price of the next j steps.
 function ahead(steps, from) { var totals = [0]; for (var i = from; i < steps.length; i++) totals.push(totals[totals.length - 1] + steps[i]); return totals; }
 // Whole steps a hero's own pieces pay for alone.

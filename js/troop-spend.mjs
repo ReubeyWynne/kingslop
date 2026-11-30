@@ -23,14 +23,13 @@
    has (all of T11) is listed as unverified and does not limit the plan. Unknown facts or
    balances count as nothing and are listed, so a total is never inflated. */
 import data from '../_data/troops.json' with { type: 'json' };
-import ledger from './player-ledger.mjs';
+import { confirmed } from '../packages/kingshot/ledger.mjs';
 
 var RESOURCES = ['bread', 'wood', 'stone', 'iron'], SPEEDUPS = ['training', 'general'], BUFF = 3, BUFF_GEMS = 3000;
 var BUFFS = (data && data.buffs) || { mobilize: 0, kvk: 0, positions: [] };
 var TYPES = ((data && data.types) || []).map(function (type) { return { id: type.id, name: type.name, camp: type.camp }; });
 var TIERS = {};
 ((data && data.tiers) || []).forEach(function (row) { TIERS[row.tier] = row; });
-var confirmed = ledger.confirmed;
 // Seconds one troop takes at this training speed (Bonus Overview %, so 100 halves the time).
 function seconds(tier, speed) { return TIERS[tier].seconds * 100 / (100 + speed); }
 // Whole troops a number of seconds pays for, without floating-point drift.

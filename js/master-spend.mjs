@@ -23,7 +23,7 @@
      100 is paid first; if it is not, no research is counted.
    Unknown levels or balances count as nothing and are listed, so a total is never inflated. */
 import data from '../_data/masters.json' with { type: 'json' };
-import ledger from './player-ledger.mjs';
+import { confirmed, masterEmblemId as emblemId } from '../packages/kingshot/ledger.mjs';
 import heroSpend from './hero-spend.mjs';
 
 var EMBLEM = 'master-emblem', GENERAL = 'general-master-emblem', MANUSCRIPT = 'masters-manuscript', ITEMS = [EMBLEM, MANUSCRIPT];
@@ -34,8 +34,6 @@ function researchCost(master, level) {
   var page = master.research.find(function (entry) { return level >= entry.levels[0] && level <= entry.levels[1]; });
   return page ? page.emblems : null;
 }
-var emblemId = ledger.masterEmblemId;
-var confirmed = ledger.confirmed;
 function find(id) { return MASTERS.find(function (master) { return master.id === id; }) || null; }
 // The class a master stands in at an affinity level, 0 before level 1 and 11 (Kindred Soul) at 100, one less while
 // that level's class is still pending. The talent level is the same number.
