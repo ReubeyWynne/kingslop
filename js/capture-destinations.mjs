@@ -1,5 +1,4 @@
-import { reviewImport } from '../packages/kingshot/ledger.mjs';
-import { prepareCapture } from '../packages/kingshot/ledger/imports.mjs';
+import { prepareCapture, reviewImport } from '../packages/kingshot/ledger.mjs';
 
 const LABEL_KEY = /^[A-Za-z0-9_.:-]{1,160}$/;
 const ICON = /^\/?(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:png|webp|avif|svg|jpe?g|gif)$/;

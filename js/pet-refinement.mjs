@@ -6,7 +6,7 @@
    shows it (js/pages/pet-den.mjs petRefinement), and js/kvk-plan.mjs scores the marks. */
 import rules from './event-rules.mjs';
 import petPlan from './pet-plan.mjs';
-import { REFINE, confirmed } from '../packages/kingshot/ledger/schema.mjs';
+import { REFINE, confirmed } from '../packages/kingshot/ledger.mjs';
 import refineData from '../_data/pet_refinement.json' with { type: 'json' };
 
 var TYPES = ['inf', 'cav', 'arc'];

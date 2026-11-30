@@ -32,7 +32,7 @@ import heroSpend from './hero-spend.mjs';
 import masterSpend from './master-spend.mjs';
 import heroGear from './hero-gear-engine.mjs';
 import governor from './governor-engine.mjs';
-import ledger from './player-ledger.mjs';
+import { confirmed } from '../packages/kingshot/ledger.mjs';
 const catalogue = heroData.heroes;
 
 var BUILDINGS = (buildingData && buildingData.buildings) || [];
@@ -44,7 +44,6 @@ var RARITY = { legendary: 3, epic: 2, rare: 1 };
 function find(id) { return BUILDINGS.find(function (b) { return b.id === id; }) || null; }
 // A level id on the Town Centre's ladder: -1 not built, null unknown or not a level.
 function rank(level) { if (level === '0') return -1; var at = LADDER.indexOf(level); return at < 0 ? null : at; }
-var confirmed = ledger.confirmed;
 function levels(snapshot) { return (snapshot.buildings && snapshot.buildings.levels) || {}; }
 function stageAt(level) {
   var at = rank(level);

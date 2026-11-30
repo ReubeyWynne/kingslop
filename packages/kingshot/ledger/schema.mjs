@@ -1,3 +1,4 @@
+// This literal is part of the snapshot's migration marker, not a storage lookup.
 const LEGACY = 'bh:hero-gear:v1';
 const ITEMS = { xp: 'hero-gear-xp', hammers: 'forgehammer', mythic: 'spare-mythic-gear', mithril: 'mithril' };
 const PREFS = ['included', 'weights', 'profile', 'reforge', 'hammerReforge', 'troop', 'mode', 'view', 'selected', 'goal', 'target', 'targetMastery'];
@@ -411,4 +412,77 @@ function confirmed(snapshot, id) {
   return entry && entry.status === 'confirmed' ? entry.amount : null;
 }
 
-export { KVK_PLAN, kvkPlan, LEGACY, createSnapshot, validateSnapshot, ITEMS, PREFS, TYPES, OVERVIEW_ROWS, PIECES, GOVERNOR, HERO, MASTER, PET, REFINE, refineSlot, KVK_TIER, researchKey, GOVERNOR_PREFS, TRAINING, TRAINING_PLANS, PRIORITY_ROLES, GOALS, goal, goals, trainingFact, copy, same, valid, object, count, timestamp, id, percent, troopId, heroKey, heroShardId, heroWidgetId, widgetChestId, buildingLevel, hero, gateLevel, masterRecord, petRecord, masterEmblemId, troopKey, PROVENANCE_SOURCES, CAPTURE_IMPORT_ID, provenance, piece, kingdomProfile, seasonalRecord, IMPORT_SOURCES, IMPORT_DELTAS, governorLevel, researchLevel, CAPTURE_SPECS, CAPTURE_BY_DELTA, captureTarget, captureValue, captureChanged, captureEqual, importError, importRecord, confirmed, STATS };
+// Public specifications describe snapshot fields. Do not let callers change the
+// same tables that validation and import review use.
+function freezeSpec(value) {
+  for (const child of Object.values(value)) {
+    if (child && typeof child === 'object') freezeSpec(child);
+  }
+  return Object.freeze(value);
+}
+
+const HERO_GEAR = freezeSpec({ pieces: PIECES, preferences: PREFS });
+for (const spec of [ITEMS, TYPES, STATS, GOVERNOR, HERO, MASTER, PET, REFINE, TRAINING, GOALS, IMPORT_SOURCES]) freezeSpec(spec);
+
+// Validate inputs before a caller edits a draft, including nulls that forget a
+// field and therefore would leave nothing for validateSnapshot to check.
+const snapshotInput = Object.freeze({
+  id,
+  count,
+  timestamp,
+  percentage: percent,
+  inventory(key, amount) { return id(key) && (amount === null || count(amount)); },
+  provenanceSource(source) { return PROVENANCE_SOURCES.includes(source); },
+  combat(stats, overview, troops) {
+    if (![stats, overview].every(function (rows, at) {
+      return Object.keys(rows).every(function (type) {
+        return (at ? OVERVIEW_ROWS : TYPES).includes(type) && object(rows[type]) &&
+          STATS.every(function (key) { return percent(rows[type][key]); });
+      });
+    })) return false;
+    let validTroops = true;
+    troops.forEach(function (row) {
+      validTroops = validTroops && object(row) && troopKey(troopId(row.type, row.tier, row.tg)) !== null &&
+        (row.amount === null || count(row.amount));
+    });
+    return Boolean(validTroops);
+  },
+  heroKey,
+  kvkPlan,
+  hero,
+  master: masterRecord,
+  masterGate: gateLevel,
+  pet: petRecord,
+  petRefinement(key, slots) {
+    return id(key) && (slots === null || object(slots) && Object.keys(slots).every(function (slot) {
+      return REFINE.includes(slot) && (slots[slot] === null || refineSlot(slots[slot]));
+    }));
+  },
+  kvkTier(key, tier) { return KVK_TIER.test(key) && (tier === null || [0, 1, 2, 3].includes(tier)); },
+  researchLevels(levels) {
+    return object(levels) && Object.keys(levels).every(function (key) {
+      return researchKey(key) && (levels[key] === null || researchLevel(levels[key]));
+    });
+  },
+  building(key, level) { return id(key) && (level === null || buildingLevel(level)); },
+  priorityRole(role) { return role === null || PRIORITY_ROLES.includes(role); },
+  goals,
+  kingdom: kingdomProfile,
+  trainingFact(key, fact) { return TRAINING.includes(key) && (fact === null || trainingFact(key, fact)); },
+  trainingPlan(key, plan) { return Object.hasOwn(TRAINING_PLANS, key) && (plan === null || plan === false || TRAINING_PLANS[key].includes(plan)); },
+  governorLevels(spec, levels) {
+    return object(levels) && Object.keys(levels).every(function (key) {
+      return spec.ids.includes(key) && (levels[key] === null || governorLevel(spec, levels[key]));
+    });
+  },
+  governorPreference(key) { return Object.hasOwn(GOVERNOR_PREFS, key); },
+  heroGearPiece: piece
+});
+
+export {
+  createSnapshot, validateSnapshot, snapshotInput, confirmed,
+  ITEMS, HERO_GEAR, TYPES, STATS, GOVERNOR, HERO, MASTER, PET, REFINE, TRAINING, GOALS, IMPORT_SOURCES,
+  troopId, troopKey, heroShardId, heroWidgetId, widgetChestId, masterEmblemId, buildingLevel, goal, seasonalRecord,
+  CAPTURE_BY_DELTA, CAPTURE_SPECS, CAPTURE_IMPORT_ID, IMPORT_DELTAS, captureTarget, captureValue, captureChanged,
+  captureEqual, copy, count, gateLevel, id, importError, importRecord, object, same, timestamp, valid
+};

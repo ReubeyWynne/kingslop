@@ -16,13 +16,12 @@ import gearEngine from './hero-gear-engine.mjs';
 import buildingSpend from './building-spend.mjs';
 import troopSpend from './troop-spend.mjs';
 import masterSpend from './master-spend.mjs';
-import ledger from './player-ledger.mjs';
+import { confirmed } from '../packages/kingshot/ledger.mjs';
 
 // Speedup balances are minutes. General speedups can pay for any timer, so they score wherever a speedup row does.
 var SPEEDUPS = ['general', 'construction', 'research', 'training', 'learning', 'healing'].map(function (kind) { return { id: 'speedup-' + kind, kind: kind }; });
 var RESOURCES = ['bread', 'wood', 'stone', 'iron'];
 var rate = rules.rate, speedupKinds = rules.speedupKinds, governorKind = rules.governorKind;
-var confirmed = ledger.confirmed;
 // Score the bag's governor materials could add, spending them for score. Unknown levels or materials make it unknown.
 function governorGain(snapshot, kind) {
   var section = kind === 'gear' ? snapshot.governorGear : snapshot.governorCharms, field = kind === 'gear' ? 'pieces' : 'slots';

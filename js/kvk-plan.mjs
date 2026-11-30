@@ -9,13 +9,12 @@
    - The account reading (roles, stat values, holds) is js/kvk-account.mjs. Pet refinement is
      js/pet-refinement.mjs, shown on the Pets page. */
 import governor from './governor-engine.mjs';
-import ledger from './player-ledger.mjs';
+import { confirmed } from '../packages/kingshot/ledger.mjs';
 import refine from './pet-refinement.mjs';
 
 var TYPES = ['inf', 'cav', 'arc'];
 var MARKS = refine.MARKS;
 var refinement = refine.refinement, itemRate = refine.itemRate;
-var confirmed = ledger.confirmed;
 function round(n) { return Math.round(n * 100) / 100; }
 
 

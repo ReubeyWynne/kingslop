@@ -1,16 +1,19 @@
 import {
-  LEGACY, createSnapshot, validateSnapshot as validate, ITEMS, PREFS, TYPES, OVERVIEW_ROWS,
-  PIECES, GOVERNOR, HERO, MASTER, PET, REFINE, refineSlot, KVK_TIER, researchKey,
-  GOVERNOR_PREFS, TRAINING, TRAINING_PLANS, PRIORITY_ROLES, GOALS, goal, goals, trainingFact,
-  copy, same, valid, object, count, timestamp, id, percent, troopId, heroKey, heroShardId,
-  heroWidgetId, widgetChestId, buildingLevel, hero, gateLevel, masterRecord, petRecord,
-  masterEmblemId, troopKey, PROVENANCE_SOURCES, provenance, piece, kingdomProfile,
-  seasonalRecord, IMPORT_SOURCES, governorLevel, researchLevel, captureTarget, confirmed, STATS, kvkPlan
-} from '../packages/kingshot/ledger/schema.mjs';
-import { applyRecord, undoRecord, captureObservation } from '../packages/kingshot/ledger/imports.mjs';
+  createSnapshot, validateSnapshot as validate, snapshotInput, ITEMS, HERO_GEAR, TROOP_TYPES as TYPES,
+  GOVERNOR, HERO, MASTER, PET, REFINE, TRAINING, GOALS, goal, troopId, troopKey, heroShardId,
+  heroWidgetId, widgetChestId, buildingLevel, masterEmblemId, seasonalRecord, IMPORT_SOURCES,
+  confirmed, COMBAT_STATS as STATS, applyRecord, undoRecord
+} from '../packages/kingshot/ledger.mjs';
 import { isGuest, slotId, slotKey } from './save-slots.mjs';
 
 const KEY = 'bh:player-ledger:v1';
+const LEGACY = 'bh:hero-gear:v1';
+const { id, count, timestamp } = snapshotInput;
+function copy(value) { return JSON.parse(JSON.stringify(value)); }
+function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+function valid(ok) { if (!ok) throw new Error('Invalid player ledger'); }
+function object(value) { return value && typeof value === 'object' && !Array.isArray(value); }
+
 function empty() { return createSnapshot({ at: new Date().toISOString() }); }
 /* Inventory history: every confirmed balance change, kept beside the save so income can be
    learned and projected later. Each entry is { at, id, before, after, source }; `before` is
@@ -28,7 +31,7 @@ function validHistory(value) {
 }
 function historyEntry(entry) {
   return object(entry) && same(Object.keys(entry).sort(), ['after', 'at', 'before', 'id', 'source']) && timestamp(entry.at) && id(entry.id) && (entry.before === null || count(entry.before)) && count(entry.after) &&
-    (entry.source === null || PROVENANCE_SOURCES.includes(entry.source));
+    (entry.source === null || snapshotInput.provenanceSource(entry.source));
 }
 function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrateLegacy = true, persistLegacy = null } = {}) {
   var listeners = [], current, stored, oldStored;
@@ -45,8 +48,8 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     if (old === null) { stored = null; oldStored = null; return current = empty(); }
     var input = legacy(JSON.parse(old)), next = empty(), facts = { source: 'legacy', at: next.updatedAt };
     Object.keys(ITEMS).forEach(function (key) { next.inventory[ITEMS[key]] = { amount: input.resources[key], status: 'confirmed', provenance: copy(facts) }; });
-    PIECES.forEach(function (key) { next.heroGear.pieces[key] = copy(input.pieces[key]); next.heroGear.provenance[key] = copy(facts); });
-    PREFS.forEach(function (key) { if (input[key] !== undefined) next.preferences.heroGear[key] = copy(input[key]); });
+    HERO_GEAR.pieces.forEach(function (key) { next.heroGear.pieces[key] = copy(input.pieces[key]); next.heroGear.provenance[key] = copy(facts); });
+    HERO_GEAR.preferences.forEach(function (key) { if (input[key] !== undefined) next.preferences.heroGear[key] = copy(input[key]); });
     var xp = input.resources.xp, parts = input.parts;
     next.heroGear.parts = parts && count(parts.ten) && count(parts.hundred) && count(parts.remainder) && parts.remainder < 10 && parts.ten * 10 + parts.hundred * 100 + parts.remainder === xp ? copy(parts) : { ten: Math.floor(xp % 100 / 10), hundred: Math.floor(xp / 100), remainder: xp % 10 };
     next.migration = { from: LEGACY, at: next.updatedAt }; next.revision = 1;
@@ -125,7 +128,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   function balance(key) { var entry = snapshot().inventory[key]; return entry ? copy(entry) : { amount: null, status: 'unknown', provenance: null }; }
   function setBalance(key, amount, source) {
-    valid(id(key) && (amount === null || count(amount)));
+    valid(snapshotInput.inventory(key, amount));
     return transaction(function (next) {
       next.inventory[key] = amount === null ? { amount: null, status: 'unknown', provenance: null } : { amount: amount, status: 'confirmed', provenance: { source: source || 'manual', at: new Date().toISOString() } };
       if (key === ITEMS.xp) next.heroGear.parts = null;
@@ -155,8 +158,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   function setCombat(input, source, expected) {
     input = input || {};
     var stats = input.stats || {}, overview = input.overview || {}, troops = input.troops || [];
-    [stats, overview].forEach(function (rows, at) { Object.keys(rows).forEach(function (type) { valid((at ? OVERVIEW_ROWS : TYPES).includes(type) && object(rows[type]) && STATS.every(function (key) { return percent(rows[type][key]); })); }); });
-    troops.forEach(function (row) { valid(object(row) && troopKey(troopId(row.type, row.tier, row.tg)) && (row.amount === null || count(row.amount))); });
+    valid(snapshotInput.combat(stats, overview, troops));
     return transaction(function (next) {
       var facts = { source: source || 'manual', at: new Date().toISOString() };
       if (!next.combat) next.combat = { stats: {}, provenance: {} };
@@ -186,13 +188,13 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   // A record marks the hero as owned (missing fields stay unread); null forgets it, which is the same as not owned.
   function setHero(key, record, source, expected) {
-    valid(heroKey(key));
+    valid(snapshotInput.heroKey(key));
     var next = null;
     if (record !== null) {
       valid(object(record) && Object.keys(record).every(function (field) { return HERO.fields.includes(field); }));
       next = { level: null, stars: null, widget: null, skills: null };
       HERO.fields.forEach(function (field) { if (record[field] !== undefined) next[field] = copy(record[field]); });
-      valid(hero(next));
+      valid(snapshotInput.hero(next));
     }
     return transaction(function (value) {
       if (!value.heroes) value.heroes = { roster: {}, provenance: {} };
@@ -211,7 +213,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   // A record marks the master as unlocked (missing fields stay unread); null forgets it, which is the same as locked.
   function setMaster(key, record, source, expected) {
-    valid(heroKey(key));
+    valid(snapshotInput.heroKey(key));
     var next = null;
     if (record !== null) {
       valid(object(record) && Object.keys(record).every(function (field) { return MASTER.fields.includes(field); }));
@@ -219,8 +221,8 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
       MASTER.fields.forEach(function (field) { if (record[field] !== undefined) next[field] = copy(record[field]); });
       // A class can only be pending at a gate (10, 20 … 100), so any other level clears it.
       valid(typeof next.ready === 'boolean');
-      if (next.ready && !gateLevel(next.affinity)) next.ready = false;
-      valid(masterRecord(next));
+      if (next.ready && !snapshotInput.masterGate(next.affinity)) next.ready = false;
+      valid(snapshotInput.master(next));
     }
     return transaction(function (value) {
       if (!value.masters) value.masters = { roster: {}, provenance: {} };
@@ -237,7 +239,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
      merged over what is saved; a slot set
      to null is forgotten, and null for the whole record forgets every slot. */
   function setPetRefine(key, slots, source, expected) {
-    valid(id(key) && (slots === null || object(slots) && Object.keys(slots).every(function (slot) { return REFINE.includes(slot) && (slots[slot] === null || refineSlot(slots[slot])); })));
+    valid(snapshotInput.petRefinement(key, slots));
     return transaction(function (value) {
       if (!value.pets) value.pets = { roster: {}, provenance: {} };
       var section = value.pets, next = slots === null ? {} : Object.assign({}, section.refine && section.refine[key]);
@@ -263,14 +265,14 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     return transaction(function (next) {
       var plan = Object.assign({}, next.preferences.kvk && next.preferences.kvk.plan);
       Object.keys(changes).forEach(function (key) { if (changes[key] === null) delete plan[key]; else plan[key] = copy(changes[key]); });
-      valid(!Object.keys(plan).length || kvkPlan(plan));
+      valid(!Object.keys(plan).length || snapshotInput.kvkPlan(plan));
       storeKvk(next, 'plan', plan);
     });
   }
   // One tier: 1 Lead, 2 Keep up (the default, so it is not stored), 3 Spare, 0 Skip; null forgets it.
   function setKvkTier(kind, key, tier) {
     var name = kind + ':' + key;
-    valid(KVK_TIER.test(name) && (tier === null || [0, 1, 2, 3].includes(tier)));
+    valid(snapshotInput.kvkTier(name, tier));
     return transaction(function (next) {
       var tiers = Object.assign({}, next.preferences.kvk && next.preferences.kvk.tiers);
       if (tier === null || tier === 2) delete tiers[name]; else tiers[name] = tier;
@@ -288,7 +290,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
       // The Advance only exists at a level cap, so any other level clears it.
       valid(typeof next.advanced === 'boolean');
       if (next.advanced && (next.level === null || next.level % 10 !== 0)) next.advanced = false;
-      valid(petRecord(next));
+      valid(snapshotInput.pet(next));
     }
     return transaction(function (value) {
       if (!value.pets) value.pets = { roster: {}, provenance: {} };
@@ -307,7 +309,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   // Research levels by key ({ a1001: 3 }); null forgets a level, so it reads as unread again.
   function setResearch(levels, source, expected) {
-    valid(object(levels) && Object.keys(levels).every(function (key) { return researchKey(key) && (levels[key] === null || researchLevel(levels[key])); }));
+    valid(snapshotInput.researchLevels(levels));
     return transaction(function (value) {
       if (!value.research) value.research = { levels: {}, provenance: {} };
       var at = new Date().toISOString();
@@ -320,7 +322,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   // The research speed (%) as the game shows it; null forgets it.
   function setResearchSpeed(speed, expected) {
-    valid(speed === null || percent(speed));
+    valid(speed === null || snapshotInput.percentage(speed));
     return transaction(function (value) {
       if (!value.research) value.research = { levels: {}, provenance: {} };
       if (speed === null) delete value.research.speed; else value.research.speed = speed;
@@ -336,7 +338,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   // A level records the building; null forgets it, which is the same as not counted yet.
   function setBuilding(key, level, source, expected) {
-    valid(id(key) && (level === null || buildingLevel(level)));
+    valid(snapshotInput.building(key, level));
     return transaction(function (value) {
       if (!value.buildings) value.buildings = { levels: {}, provenance: {} };
       if (level === null) { delete value.buildings.levels[key]; delete value.buildings.provenance[key]; return; }
@@ -346,7 +348,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   // Several levels in one write, as when every building is set to the same level.
   function setBuildings(levels, source, expected) {
-    valid(object(levels) && Object.keys(levels).every(function (key) { return id(key) && (levels[key] === null || buildingLevel(levels[key])); }));
+    valid(object(levels) && Object.keys(levels).every(function (key) { return snapshotInput.building(key, levels[key]); }));
     return transaction(function (value) {
       if (!value.buildings) value.buildings = { levels: {}, provenance: {} };
       var facts = { source: source || 'manual', at: new Date().toISOString() };
@@ -375,12 +377,12 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     if (Object.keys(section).length) next.preferences.priority = section; else delete next.preferences.priority;
   }
   function setPriorityRole(role) {
-    valid(role === null || PRIORITY_ROLES.includes(role));
+    valid(snapshotInput.priorityRole(role));
     return transaction(function (next) { writePriority(next, 'role', role); });
   }
   // The whole goal list, in the player's order; an empty list forgets it.
   function setPriorityGoals(list, expected) {
-    valid(goals(list));
+    valid(snapshotInput.goals(list));
     return transaction(function (next) { writePriority(next, 'goals', list.length ? copy(list) : null); }, expected);
   }
   function seasonal(occurrence) {
@@ -399,7 +401,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     return copy(snapshot().preferences.kingdom || { position: null, generation: null, truegold: null, warAcademy: null });
   }
   function setKingdom(profile, expected) {
-    valid(kingdomProfile(profile));
+    valid(snapshotInput.kingdom(profile));
     return transaction(function (value) { value.preferences.kingdom = copy(profile); }, expected);
   }
   function training() {
@@ -409,7 +411,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   // A value records the fact; null forgets it, which is the same as not counted yet.
   function setTraining(key, fact, source, expected) {
-    valid(TRAINING.includes(key) && (fact === null || trainingFact(key, fact)));
+    valid(snapshotInput.trainingFact(key, fact));
     return transaction(function (value) {
       if (!value.training) value.training = { facts: {}, provenance: {} };
       if (fact === null) { delete value.training.facts[key]; delete value.training.provenance[key]; return; }
@@ -419,7 +421,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   // Plans, not facts: the 3,000-gem capacity buff, your castle position, the High King and Mobilize. null or false turns one off.
   function setTrainingPlan(key, plan) {
-    valid(Object.hasOwn(TRAINING_PLANS, key) && (plan === null || plan === false || TRAINING_PLANS[key].includes(plan)));
+    valid(snapshotInput.trainingPlan(key, plan));
     return transaction(function (value) {
       var plans = Object.assign({}, value.preferences.training);
       if (plan === null || plan === false) delete plans[key]; else plans[key] = plan;
@@ -433,7 +435,6 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     spec.ids.forEach(function (id) { levels[id] = section.status === 'tracked' && Object.hasOwn(section[spec.field], id) ? section[spec.field][id].level : null; });
     return levels;
   }
-  function governorLevels(spec, levels) { valid(object(levels) && Object.keys(levels).every(function (id) { return spec.ids.includes(id) && (levels[id] === null || governorLevel(spec, levels[id])); })); }
   function writeGovernor(next, spec, levels, facts) {
     var section = next[spec.section];
     if (section.status !== 'tracked') { section.status = 'tracked'; section[spec.field] = {}; section.provenance = {}; }
@@ -444,15 +445,15 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   function setGovernor(kind, levels, source) {
     var spec = governorSpec(kind);
-    governorLevels(spec, levels);
+    valid(snapshotInput.governorLevels(spec, levels));
     return transaction(function (next) { writeGovernor(next, spec, levels, { source: source || 'manual', at: new Date().toISOString() }); });
   }
   /* Upgrades made in game: the new levels and what the bag holds after them, in one write,
      so the save never shows the levels without the spend. */
   function applyGovernor(kind, levels, balances, source) {
     var spec = governorSpec(kind);
-    governorLevels(spec, levels);
-    valid(object(balances) && Object.keys(balances).every(function (key) { return id(key) && (balances[key] === null || count(balances[key])); }));
+    valid(snapshotInput.governorLevels(spec, levels));
+    valid(object(balances) && Object.keys(balances).every(function (key) { return snapshotInput.inventory(key, balances[key]); }));
     return transaction(function (next) {
       var facts = { source: source || 'plan', at: new Date().toISOString() };
       writeGovernor(next, spec, levels, facts);
@@ -462,7 +463,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     });
   }
   function setGovernorPreference(key, value) {
-    valid(Object.hasOwn(GOVERNOR_PREFS, key));
+    valid(snapshotInput.governorPreference(key));
     return transaction(function (next) { next.preferences.governor = Object.assign({}, next.preferences.governor); if (value === undefined) delete next.preferences.governor[key]; else next.preferences.governor[key] = value; });
   }
   function resetGovernor(expected) {
@@ -473,7 +474,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   }
   function legacy(input, engine) {
     valid(object(input) && input.version === 1 && object(input.pieces) && object(input.resources));
-    PIECES.forEach(function (key) { valid(piece(input.pieces[key]) && input.pieces[key].quality !== null && input.pieces[key].level !== null && input.pieces[key].mastery !== null); });
+    HERO_GEAR.pieces.forEach(function (key) { valid(snapshotInput.heroGearPiece(input.pieces[key]) && input.pieces[key].quality !== null && input.pieces[key].level !== null && input.pieces[key].mastery !== null); });
     Object.keys(ITEMS).forEach(function (key) { valid(count(input.resources[key])); });
     var normal = engine ? engine.normaliseState(input) : copy(input);
     normal.parts = input.parts || null;
@@ -501,10 +502,10 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
       var xp = xpEntry.amount, supplied = input.parts;
       next.heroGear.parts = supplied && count(supplied.ten) && count(supplied.hundred) && count(supplied.remainder) && supplied.remainder < 10 && supplied.ten * 10 + supplied.hundred * 100 + supplied.remainder === xp ? copy(supplied) : { ten: Math.floor(xp % 100 / 10), hundred: Math.floor(xp / 100), remainder: xp % 10 };
     }
-    PIECES.forEach(function (key) {
+    HERO_GEAR.pieces.forEach(function (key) {
       if (options.all || options.piece === key || !same(normal.pieces[key], before.pieces[key])) { next.heroGear.pieces[key] = copy(normal.pieces[key]); next.heroGear.provenance[key] = copy(facts); }
     });
-    PREFS.forEach(function (key) { next.preferences.heroGear[key] = copy(normal[key]); });
+    HERO_GEAR.preferences.forEach(function (key) { next.preferences.heroGear[key] = copy(normal[key]); });
     if (options.records) options.records.forEach(function (record) {
       if (next.imports.some(function (old) { return old.contentHash === record.contentHash; })) throw new Error('Screenshot already confirmed');
       next.imports.push(copy(record));
@@ -593,5 +594,4 @@ export { KEY, LEGACY as LEGACY_KEY, confirmed, exportedITEMS as ITEMS, exportedG
   exportedPET as PET, troopId, masterEmblemId, heroShardId, heroWidgetId, widgetChestId,
   buildingLevel, exportedIMPORT_SOURCES as IMPORT_SOURCES, empty, seasonalRecord, validate,
   validHistory, HISTORY as HISTORY_KEY, exportedGOALS as GOALS, goal, create };
-export { captureTarget, captureObservation };
 export { api as default, api as 'module.exports' };

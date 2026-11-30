@@ -10,7 +10,7 @@
      none above the rally cap. Damage grows with the square root of each troop type's count, so
      extra archers fill each rally's spare room, then push cavalry out.
    - Roles come from the save with the evidence for each, and the player can change them. */
-import { confirmed, troopKey } from '../packages/kingshot/ledger/schema.mjs';
+import { confirmed, troopKey } from '../packages/kingshot/ledger.mjs';
 import heroData from '../_data/heroes.json' with { type: 'json' };
 import { STAR_STEPS } from './hero-spend.mjs';
 import sims from '../_data/kvk_stat_values.json' with { type: 'json' };

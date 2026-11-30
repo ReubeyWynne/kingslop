@@ -98,7 +98,7 @@ function mergeCapture(spec, before, patch) {
       (!before && result.affinity === null || gateLevel(result.affinity) && result.affinity !== (before && before.affinity))) return null;
   return result;
 }
-export function captureObservation(snapshot, kind, key, patch) {
+function captureObservation(snapshot, kind, key, patch) {
   const delta = captureTarget(kind, key);
   if (!delta) return null;
   const maps = importMaps(snapshot, delta, false), [prior, facts] = maps ? importField(maps, key) : [null, null];
