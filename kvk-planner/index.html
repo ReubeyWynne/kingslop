@@ -1,0 +1,125 @@
+---
+layout: page
+self: kvkplan
+---
+<nav class="toc" id="toc" aria-label="Sections" data-i18n-key="nav.aria" data-i18n-attr="aria-label">
+  <a href="#score" data-i18n="kvkp.score">Points</a>
+  <a href="#holds" data-i18n="kvkp.holds">Fix first</a>
+  <a href="#priorities" data-i18n="kvkp.priorities">Priorities</a>
+  <a href="#refinement" data-i18n="kvkp.refinement">Pet refinement</a>
+  <a href="#how" data-i18n="notes.how">How it works</a>
+  <a href="#sources" data-i18n="directory.sources">Sources &amp; confidence</a>
+</nav>
+<main class="kp-page" x-data="kvkPlanner">
+  <section class="section hero" id="top">
+    <h1 data-i18n="kvkp.title">KvK planner</h1>
+    <p class="lede" data-i18n="kvkp.intro">Your save, scored for KvK prep or Strongest Governor.</p>
+    <fieldset class="kp-events">
+      <legend class="visually-hidden" data-i18n="kvkp.eventLegend">Event</legend>
+      <button type="button" data-event="prep" aria-pressed="true" :aria-pressed="pressed('prep')" @click="event = 'prep'"><b data-i18n="kvkp.event.prep">KvK prep</b> <small x-text="when('prep')"></small></button>
+      <button type="button" data-event="sg" aria-pressed="false" :aria-pressed="pressed('sg')" @click="event = 'sg'"><b data-i18n="kvkp.event.sg">Strongest Governor</b> <small x-text="when('sg')"></small></button>
+    </fieldset>
+    {% include page-notes.html part="pointer" checked="2026-11-29" %}
+  </section>
+
+  <section class="section" id="score">
+    <h2 data-i18n="kvkp.score">Points</h2>
+    <p class="kp-total"><output :data-open="view.partial ? '' : null" x-text="view.total">—</output> <small data-i18n="kvkp.total">points from your save</small></p>
+    <ol class="kp-days" aria-hidden="true"><template x-for="d in view.days" :key="d.day"><li :style="d.style"><span x-text="d.label"></span><span class="kp-bar"><span></span></span><b x-text="d.total"></b></li></template></ol>
+    <p class="note" x-show="view.none" x-text="view.none"></p>
+    <table class="kp-table kp-keep" :hidden="!view.routes.length" hidden>
+      <thead><tr><th scope="col" data-i18n="kvkp.col.route">Spent on</th><th scope="col" data-i18n="kvkp.col.points">Points</th><th scope="col" data-i18n="kvkp.col.keep">What stays</th></tr></thead>
+      <tbody><template x-for="route in view.routes" :key="route.id"><tr :data-route="route.id" :style="route.style"><th scope="row"><span x-text="route.name"></span><small x-text="route.days"></small></th><td><span x-text="route.points"></span><span class="kp-bar" aria-hidden="true"><span></span></span></td><td x-text="route.keep"></td></tr></template></tbody>
+    </table>
+    <details class="fold" id="missing" :hidden="!view.missing.length" hidden>
+      <summary x-text="view.missingTitle"></summary>
+      <ul class="unknowns"><template x-for="name in view.missing" :key="name"><li x-text="name"></li></template></ul>
+    </details>
+    <details class="fold" id="items" :hidden="!view.lines.length" hidden>
+      <summary data-i18n="kvkp.items">Each item</summary>
+      <table class="kp-table">
+        <thead><tr><th scope="col" data-i18n="kvkp.col.item">Item</th><th scope="col" data-i18n="kvkp.col.day">Day</th><th scope="col" data-i18n="kvkp.col.points">Points</th></tr></thead>
+        <tbody><template x-for="line in view.lines" :key="line.key"><tr><th scope="row" x-text="line.name"></th><td x-text="line.day"></td><td x-text="line.points"></td></tr></template></tbody>
+      </table>
+    </details>
+    <p><a class="kp-link" href="../town-centre/" data-i18n="kvkp.editCounts">Change the counts on the Town Centre</a></p>
+    <noscript><p data-i18n="kvkp.noJS">Turn on JavaScript to read your save.</p></noscript>
+  </section>
+
+  <section class="section" id="holds">
+    <h2 data-i18n="kvkp.holds">Fix first</h2>
+    <ol class="kp-fix"><template x-for="hold in view.holds" :key="hold.key">
+      <li :data-kind="hold.kind"><b x-text="hold.title"></b> <span x-text="hold.why"></span> <template x-if="hold.link"><a :href="hold.href" x-text="hold.link"></a></template></li>
+    </template></ol>
+    <p class="note" x-show="!view.holds.length" data-i18n="kvkp.hold.none">Nothing to fix yet. Record more of your account to fill this list.</p>
+    <div class="kp-ov">
+      <div class="kp-ov-head"><h3 data-i18n="kvkp.ov.title">Bonus Overview</h3>
+        <label class="kp-field"><span class="sheet-label" data-i18n="kvkp.profile">Priority</span><select data-field="profile" :value="weights" @change="profile = $event.target.value">{% include priority-options.html %}</select></label></div>
+      <table class="kp-table kp-ov-grid" :hidden="!view.overview" hidden>
+        <thead><tr><th scope="col"></th><template x-for="s in view.statNames" :key="s.id"><th scope="col" x-text="s.name"></th></template></tr></thead>
+        <tbody><template x-for="row in (view.overview || [])" :key="row.troop"><tr :data-first="row.first ? '' : null"><th scope="row" x-text="row.name"></th>
+          <template x-for="c in row.cells" :key="c.stat"><td :data-low="c.gain ? '' : null" :style="c.style"><span x-text="c.value"></span><small x-text="c.gain"></small><span class="kp-bar" aria-hidden="true"><span></span></span></td></template></tr></template></tbody>
+      </table>
+      <p class="note" x-show="view.overview" data-i18n="kvkp.ov.note">The lower stat of each pair gains more from +1%. ×1.4 means 1.4 times as much as its partner.</p>
+      <p class="note" x-show="!view.overview"><span data-i18n="kvkp.ov.none">Copy your Bonus Overview into the battle simulator to see it here.</span> <a href="../battle-simulator/" data-i18n="kvkp.link.sim">Open the simulator</a></p>
+    </div>
+  </section>
+
+  <section class="section" id="priorities">
+    <h2 data-i18n="kvkp.priorities">Priorities</h2>
+    <div class="kp-groups"><template x-for="group in view.groups" :key="group.id">
+      <div class="kp-group" :data-group="group.id">
+        <h3 x-text="group.name"></h3>
+        <p class="note" x-show="group.empty" x-text="group.empty"></p>
+        <ul class="kp-rows"><template x-for="row in group.rows" :key="row.key">
+          <li class="kp-row" :data-tier="row.tier"><img :src="row.art" width="40" height="40" alt=""><span class="kp-name"><span><b lang="en" x-text="row.name"></b> <span x-text="row.standing"></span></span><small x-text="row.next"></small></span>
+            <select :aria-label="row.label" :disabled="!writable" @change="setTier(row.kind, row.id, $el.value)"><template x-for="tier in tiers" :key="tier.id"><option :value="tier.id" :selected="tier.id === row.tier" x-text="tier.name"></option></template></select></li>
+        </template></ul>
+      </div>
+    </template></div>
+    <p class="note"><output class="seal" role="status" :data-state="sealState" x-text="sealText"></output></p>
+  </section>
+
+  <section class="section" id="refinement">
+    <h2 data-i18n="kvkp.refinement">Pet refinement</h2>
+    <p data-i18n="kvkp.refineIntro">Copy each slot from the pet's Refine screen.</p>
+    <div class="kp-marks"><template x-for="m in view.refine.marks" :key="m.id">
+      <label class="kp-mark"><img :src="'../img/items/' + (m.id === 'advanced-taming-mark' ? 'taming-mark-advanced' : 'taming-mark-common') + '.webp'" width="40" height="40" alt=""><span class="kp-name"><b x-text="m.name"></b><small x-text="m.points"></small></span>
+        <input type="number" min="0" step="1" inputmode="numeric" placeholder="?" :data-tally="m.unknown ? 'unknown' : null" :value="m.have" :aria-label="m.name" :disabled="!writable" @change="setMarks(m.id, $el)"></label>
+    </template></div>
+    <p class="note" x-show="view.refine.none" x-text="view.refine.none"></p>
+    <div class="kp-pets"><template x-for="pet in view.refine.pets" :key="pet.id">
+      <div class="kp-pet" role="group" :aria-labelledby="'refine-' + pet.id + '-name'" :data-open="pet.open ? '' : null" :id="'refine-' + pet.id">
+        <p class="kp-pet-head"><img :src="pet.art" width="40" height="40" alt=""><span :id="'refine-' + pet.id + '-name'" x-text="pet.title"></span></p>
+        <p class="note" x-show="!pet.open" x-text="say('refine.closed')"></p>
+        <div class="kp-slots" x-show="pet.open">
+          <span></span><span class="sheet-label" x-text="say('Troop.inf')"></span><span class="sheet-label" x-text="say('Troop.cav')"></span><span class="sheet-label" x-text="say('Troop.arc')"></span>
+          <span class="sheet-label" x-text="say('refine.lethality')"></span>
+          <template x-for="cell in pet.cells.filter(c => c.slot.endsWith('lethality'))" :key="cell.slot"><input type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="?" :value="cell.value" :aria-label="cell.label" :disabled="!writable" @change="setSlot(pet.id, cell.slot, $el)"></template>
+          <span class="sheet-label" x-text="say('refine.health')"></span>
+          <template x-for="cell in pet.cells.filter(c => c.slot.endsWith('health'))" :key="cell.slot"><input type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="?" :value="cell.value" :aria-label="cell.label" :disabled="!writable" @change="setSlot(pet.id, cell.slot, $el)"></template>
+        </div>
+      </div>
+    </template></div>
+    <table class="kp-table kp-refine-total" :hidden="!view.refine.read" hidden>
+      <caption data-i18n="kvkp.refine.total">All pets</caption>
+      <thead><tr><th scope="col"></th><th scope="col" data-i18n="kvkp.refine.lethality">Lethality</th><th scope="col" data-i18n="kvkp.refine.health">Health</th></tr></thead>
+      <tbody><template x-for="row in view.refine.totals" :key="row.troop"><tr><th scope="row" x-text="row.name"></th><td x-text="row.lethality"></td><td x-text="row.health"></td></tr></template></tbody>
+    </table>
+    <p class="note"><output class="seal" role="status" :data-state="sealState" x-text="sealText"></output></p>
+  </section>
+
+  {% capture own %}<details id="maths">
+      <summary data-i18n="notes.maths">The maths</summary>
+      <p data-i18n="kvkp.how.points">Points match the Town Centre. Each item counts once, on the day that it scores most.</p>
+      <p data-i18n="kvkp.how.stats">On a stat at T%, +1% raises its pair by 1 ÷ (100 + T). The priority weighs the troops, as on the Research plan.</p>
+      <p data-i18n="kvkp.how.tiers">You set Lead, Keep up, Spare or Skip. Fix first lists a Spare or Skip pick that is ahead of your lowest Lead one.</p>
+    </details>
+    <details id="how-refinement">
+      <summary data-i18n="kvkp.how.refineTitle">Refinement and Taming Marks</summary>
+      <p data-i18n="kvkp.how.refine">From level 10, each pet has six slots: lethality and health for each troop. Every slot is already in your Bonus Overview. Each roll uses one mark, and only kept refines score.</p>
+      <p data-i18n="kvkp.how.refineCaps">Roll odds are not published, so the page does not plan marks per slot.</p>
+    </details>{% endcapture %}
+  {% include page-notes.html part="how" own=own %}
+  {% include page-notes.html part="sources" sources=site.data.pets.sources checked="2026-11-29" note="kvkp.sourceNote" note_en="Event points come from the in-game event lists, checked on 2 Nov 2026. Refinement is what you copy from the Refine screen." %}
+</main>

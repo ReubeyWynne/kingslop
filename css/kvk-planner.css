@@ -1,0 +1,97 @@
+/* KvK planner: Herald's Brass. The event switch, the day and route bars, the fix list, the
+   Bonus Overview bars, the priority rows and each pet's refinement slots. */
+html[data-page="kvkplan"] {
+  --void: #13130c;
+  --void-2: #1c1b13;
+  --amber: #e2d46e;
+  --amber-dim: #b0a44e;
+  --signal-line: rgba(226, 212, 110, 0.35);
+  --signal-tint: rgba(226, 212, 110, 0.07);
+}
+.kp-page .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* The event switch: two margin prompts with a hairline above, the chosen one in signal. */
+.kp-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0 var(--space-m); border: 0; padding: 0; margin: var(--space-m) 0 0; }
+.kp-events button { display: grid; gap: 0.1rem; min-height: 44px; padding: 0.4rem 0; border: 0; border-top: 1px solid var(--ink-muted); background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.kp-events button small { color: var(--ink-muted); font-size: var(--step--1); }
+.kp-events button[aria-pressed="true"] { border-top: 3px solid var(--amber); }
+.kp-events button[aria-pressed="true"] b { color: var(--amber); }
+.kp-events button:hover, .kp-events button:focus-visible { outline: none; color: var(--amber); }
+
+/* The total, the day bars and the routes, each with its share as a bar. */
+.kp-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; margin: 0 0 0.4rem; }
+.kp-total output { font: 600 var(--step-2)/1.15 var(--display-2); color: var(--amber); font-variant-numeric: tabular-nums; }
+.kp-total small { color: var(--ink-muted); font-size: var(--step--1); }
+.kp-days { list-style: none; display: grid; gap: 0.35rem; margin: var(--space-s) 0; padding: 0; }
+.kp-days li { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) 7.5rem; gap: 0.6rem; align-items: center; font-size: var(--step--1); color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.kp-days b { color: var(--ink); text-align: end; font-weight: 700; }
+.kp-bar { height: 0.5rem; background: var(--signal-tint); }
+.kp-bar span { display: block; height: 100%; width: calc(var(--share, 0) * 100%); background: var(--amber-dim); }
+
+/* Ruled tables: a hairline under each row, figures in tabular numerals. */
+.kp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; margin: var(--space-s) 0; }
+.kp-table caption { text-align: start; font-weight: 700; padding-block-end: 0.3rem; color: var(--ink); }
+.kp-table th, .kp-table td { padding: 0.45rem 0.5rem 0.45rem 0; border-bottom: 1px solid var(--signal-tint); vertical-align: top; text-align: start; }
+.kp-table thead th { font: 700 0.72rem/1.2 var(--body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted); border-bottom-color: var(--signal-line); }
+.kp-table tbody th { font-weight: 400; color: var(--ink); }
+.kp-table td:nth-child(2) { white-space: nowrap; color: var(--amber); }
+.kp-keep td:nth-child(3) { color: var(--ink-dim); }
+.kp-keep th small { display: block; font-weight: 400; color: var(--ink-muted); font-size: 0.78rem; }
+.kp-refine-total td:nth-child(2), .kp-refine-total td:nth-child(3) { color: var(--amber); }
+.kp-link { display: inline-block; min-height: 44px; padding-block: 0.6rem; color: var(--amber); }
+
+/* Fix first: one ruled line per fix, its number in the margin; then the Bonus Overview as bars. */
+.kp-fix { list-style: none; counter-reset: fix; margin: var(--space-s) 0; padding: 0; }
+.kp-fix li { counter-increment: fix; position: relative; padding: 0.55rem 0 0.55rem 2.2rem; border-bottom: 1px solid var(--signal-tint); color: var(--ink-dim); font-size: var(--step--1); }
+.kp-fix li::before { content: counter(fix); position: absolute; inset-inline-start: 0; top: 0.4rem; width: 1.6rem; font: 600 1.2rem/1.2 var(--display-2); color: var(--amber); text-align: center; font-variant-numeric: tabular-nums; }
+.kp-fix b { color: var(--ink); font-weight: 600; font-size: 1rem; }
+.kp-fix a { display: inline-block; padding-block: 0.6rem; margin-block: -0.6rem; color: var(--amber); white-space: nowrap; }
+.kp-ov { margin-top: var(--space-m); }
+.kp-ov-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0 var(--space-m); }
+.kp-ov-head h3 { font-size: 1.3rem; margin: 0; }
+.kp-ov-head .kp-field { margin: 0; min-width: 11rem; }
+.kp-ov-grid td { color: var(--ink-dim); white-space: nowrap; }
+.kp-ov-grid td:nth-child(2) { color: var(--ink-dim); }
+.kp-ov-grid td small { margin-inline-start: 0.25rem; font-size: 0.72rem; }
+.kp-ov-grid td[data-low] { color: var(--amber); }
+.kp-ov-grid td[data-low] .kp-bar span { background: var(--amber); }
+.kp-ov-grid td .kp-bar, .kp-keep td .kp-bar { display: block; height: 0.3rem; margin-top: 0.25rem; }
+.kp-ov-grid tr[data-first] th { color: var(--amber); }
+.kp-ov-grid tr[data-first] th::before { content: "❧ "; }
+.kp-field { display: grid; gap: 0.1rem; max-width: 16rem; margin: var(--space-s) 0; }
+.kp-field select, .kp-row select { min-height: 44px; padding: 0.2rem 1.4rem 0.2rem 0; border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; appearance: none; color: var(--ink); font: inherit;
+  background: linear-gradient(45deg, transparent 50%, var(--amber) 50%) right 0.55rem center / 0.35rem 0.35rem no-repeat, linear-gradient(-45deg, transparent 50%, var(--amber) 50%) right 0.2rem center / 0.35rem 0.35rem no-repeat; cursor: pointer; }
+.kp-field select option, .kp-row select option { background: var(--void-2); color: var(--ink); }
+.kp-field select:focus-visible, .kp-row select:focus-visible { outline: none; border-bottom-color: var(--amber); }
+
+/* Priorities: the three groups side by side where the measure allows, one tight row each. */
+.kp-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 var(--space-m); }
+.kp-group { margin-block: var(--space-s); min-width: 0; }
+.kp-group h3 { font-size: 1.3rem; margin: 0 0 0.2rem; }
+.kp-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.kp-row { display: grid; grid-template-columns: var(--icon-tile, 40px) minmax(0, 1fr) 5.8rem; gap: 0.6rem; align-items: center; padding-block: 0.2rem; border-bottom: 1px solid var(--signal-tint); }
+.kp-row img, .kp-mark img, .kp-pet-head img { width: var(--icon-tile, 40px); height: var(--icon-tile, 40px); object-fit: cover; border: 1px solid var(--ink-muted); border-radius: 2px; background: var(--void-2); }
+.kp-row[data-tier="1"] img { border-color: var(--amber); }
+.kp-row[data-tier="1"] b { color: var(--amber); }
+.kp-row[data-tier="0"] { color: var(--ink-muted); }
+.kp-row[data-tier="0"] img { opacity: 0.55; }
+.kp-name { display: grid; min-width: 0; }
+.kp-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-dim); font-size: var(--step--1); }
+.kp-name > span b { font-size: 1rem; }
+.kp-name small { color: var(--ink-muted); font-size: 0.8rem; line-height: 1.3; }
+.kp-row select { width: 100%; }
+
+/* Refinement: the marks held, then each pet's slots as a troop-by-stat grid of ink-line fields. */
+.kp-marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.4rem var(--space-m); margin: var(--space-s) 0; }
+.kp-mark { display: grid; grid-template-columns: var(--icon-tile, 40px) minmax(0, 1fr) 5rem; gap: 0.6rem; align-items: center; }
+.kp-mark input, .kp-slots input { min-width: 0; width: 100%; min-height: 44px; padding: 0.2rem 0; border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; background: transparent; color: var(--ink); font: 1.05rem/1.2 var(--display-2); font-variant-numeric: tabular-nums; text-align: end; }
+.kp-mark input:focus-visible, .kp-slots input:focus-visible { outline: none; border-bottom-color: var(--amber); }
+.kp-pets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: var(--space-m); margin-block: var(--space-m) 0; }
+.kp-pet { min-width: 0; border-top: 1px solid var(--ink-muted); }
+.kp-pet[data-open] { border-top-color: var(--signal-line); }
+.kp-pet-head { display: flex; align-items: center; gap: 0.6rem; margin: 0.5rem 0 0; font-weight: 700; }
+.kp-slots { display: grid; grid-template-columns: 5.4rem repeat(3, minmax(0, 1fr)); gap: 0.2rem 0.7rem; align-items: end; margin-top: 0.4rem; }
+.kp-slots .sheet-label { font-size: 0.7rem; letter-spacing: 0.12em; color: var(--ink-muted); align-self: center; }
+.kp-slots > span:nth-child(-n+4) { text-align: end; align-self: end; }
+.kp-mark .kp-name b { white-space: normal; }
+.kp-pets + .kp-refine-total { margin-top: var(--space-m); }
