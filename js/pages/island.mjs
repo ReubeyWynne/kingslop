@@ -25,8 +25,14 @@ const fmt = new Intl.NumberFormat('en-GB').format;
 const fmtBuff = new Intl.NumberFormat('en-GB', { style: 'percent', maximumFractionDigits: 2 }).format;
 const dateFmt = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const capText = d => !d.limit ? '' : d.limit === 1 ? 'One per island.' : 'Up to ' + fmt(d.limit) + ' per island.';
-const ownKey = d => 'island-piece-' + d.id;
-const decorations = DATA.pieces.filter(d => !d.archived && d.slug !== FOUNTAIN);
+const wonders = [
+  { id: 8511, slug: 'golden-sunset', name: 'Golden Sunset Lighthouse', kind: 'wonder' },
+  { id: 8512, slug: 'harbor-of-hope', name: 'Harbor of Hope', kind: 'wonder' }
+];
+const ownKey = d => (d.kind === 'wonder' ? 'island-wonder-' : 'island-piece-') + d.id;
+const decorations = [...DATA.pieces.filter(d => !d.archived && d.slug !== FOUNTAIN), ...wonders];
+const WONDER_BY_ID = new Map(wonders.map(d => [d.id, d]));
+const DECORATION_BY_SLUG = new Map(decorations.map(d => [d.slug, d]));
 const byAuthored = (a, b) => (b.authored ? 1 : 0) - (a.authored ? 1 : 0);
 
 function readPlan(model) {
@@ -56,7 +62,7 @@ function observedStock(evidence) {
 }
 
 function sourceLabel({ kind, id, level, points }) {
-  const name = kind === 'building' ? BY_ID.get(id)?.name || `Piece #${id}` : `Island skin #${id}`;
+  const name = kind === 'building' ? BY_ID.get(id)?.name || `Piece #${id}` : WONDER_BY_ID.get(id)?.name || `Island skin #${id}`;
   return `${name} · Lv ${fmt(level)} · +${fmtBuff(points / islandBuffs.scale / 100)}`;
 }
 
@@ -77,8 +83,8 @@ Alpine.data('island', (artBase, examplesSrc) => {
 
   return {
     rev: 0, owns: {}, hasStore: !!store,
-    collectionOpen: false, collectionQuery: '', collectionOwned: false, collectionPage: 0, collectionStatus: '',
-    owner: { mine: true }, full: true, deckOpen: false, jump: false, examples: [],
+    collectionQuery: '', collectionOwned: false, collectionStatus: '',
+    owner: { mine: true }, full: false, deckOpen: false, jump: false, examples: [],
     brush: null, pending: null, lifted: null, cardId: null, ground: null,
     islandInfoOpen: false,
     hint: '', hintShown: false, status: '', guarded: false,
@@ -177,7 +183,13 @@ Alpine.data('island', (artBase, examplesSrc) => {
     /* ---- yours ---- */
     readOwns() {
       const owns = {};
-      if (store) try { const inv = store.snapshot().inventory; DATA.pieces.forEach(d => { const e = inv[ownKey(d)]; if (e && e.status === 'confirmed') owns[d.slug] = e.amount; }); } catch (e) { /* unreadable: nothing marked */ }
+      if (store) try {
+        const inv = store.snapshot().inventory;
+        for (const d of decorations) {
+          const entry = inv[ownKey(d)];
+          if (entry?.status === 'confirmed') owns[d.slug] = entry.amount;
+        }
+      } catch { /* Unreadable: nothing marked. */ }
       this.owns = owns;
     },
     owned(slug) {
@@ -192,26 +204,31 @@ Alpine.data('island', (artBase, examplesSrc) => {
       const query = this.collectionQuery.trim().toLowerCase();
       return decorations.filter(d => d.name.toLowerCase().includes(query)).map(d => {
         const observed = stock.get(d.id), manual = this.owner.capture ? null : this.owns[d.slug];
-        const amount = manual ?? (observed ? observed.placed + observed.stored : null);
+        const wonder = d.kind === 'wonder';
+        const capturedSkin = wonder && evidence?.ownedSkins?.find(skin => skin.id === d.id);
+        const amount = manual ?? (wonder ? capturedSkin?.level ?? null : observed ? observed.placed + observed.stored : null);
         return {
-          id: d.id, slug: d.slug, name: d.name, img: d.icon ? `${artBase}${d.id}.webp` : null,
-          amount, manual: manual ?? '', placeholder: observed ? String(observed.placed + observed.stored) : 'Unknown',
-          source: observed ? `Last capture: ${fmt(observed.placed)} placed · ${fmt(observed.stored)} in warehouse` : '',
+          id: d.id, slug: d.slug, kind: d.kind, name: d.name, img: d.icon ? `${artBase}${d.id}.webp` : null,
+          amount, manual: manual ?? '', wonder, owned: amount > 0 || manual == null && !!capturedSkin,
+          max: wonder ? Math.max(...Object.keys(islandBuffs.skins[d.id]).map(Number)) : 1e15,
+          placeholder: wonder ? capturedSkin?.level ?? 'Unknown' : observed ? observed.placed + observed.stored : 'Unknown',
+          source: wonder ? (capturedSkin ? 'Owned in the last capture' : '') :
+            (observed ? `Last capture: ${fmt(observed.placed)} placed · ${fmt(observed.stored)} in warehouse` : ''),
           buffs: [...(buffSources || [])].flatMap(([id, source]) => source.contributors
-            .filter(entry => entry.kind === 'building' && entry.id === d.id)
+            .filter(entry => entry.kind === (wonder ? 'skin' : 'building') && entry.id === d.id)
             .map(entry => `${islandBuffs.attributes[id]?.[0] || `Buff #${id}`} · Lv ${fmt(entry.level)} · +${fmtBuff(entry.points / islandBuffs.scale / 100)}`)),
         };
-      }).filter(row => !this.collectionOwned || row.amount > 0);
+      }).filter(row => !this.collectionOwned || row.owned);
     },
-    get collectionView() {
-      const rows = this.collection, pages = Math.max(1, Math.ceil(rows.length / 8));
-      const page = Math.min(this.collectionPage, pages - 1);
-      return { page, pages, rows: rows.slice(page * 8, page * 8 + 8) };
+    get collectionGroups() {
+      const rows = this.collection;
+      return [{ kind: 'wonder', label: 'Wonders' }, ...KINDS].map(({ kind, label }) => ({ kind, label, rows: rows.filter(row => row.kind === kind) }))
+        .filter(group => group.rows.length);
     },
     setOwned(slug, input) {
       const value = input.value === '' ? null : input.valueAsNumber;
       if (!input.reportValidity()) return;
-      this.writeOwned(def(slug), value);
+      this.writeOwned(DECORATION_BY_SLUG.get(slug), value);
     },
     writeOwned(d, value) {
       if (!store || !d || this.owner.capture || !slotIsCurrent()) return;
@@ -503,7 +520,7 @@ Alpine.data('island', (artBase, examplesSrc) => {
     closeDeck() { this.deckOpen = false; },
     browse() { if (this.deckOpen) this.closeDeck(); else this.openDeck(); },
 
-    /* ---- full screen: the default. The board covers the page, so the carousel can't open. ---- */
+    /* Fullscreen is an explicit board view. */
     setFull(on, fit) {
       this.full = on;
       if (!on) window.scrollTo(0, 0);

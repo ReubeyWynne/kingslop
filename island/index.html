@@ -2,12 +2,10 @@
 layout: page
 self: island
 ---
-<main class="island-page" lang="en" dir="ltr" data-full x-data="island($el.dataset.art, $el.dataset.examples)" :data-full="full ? '' : null" @keydown.window.capture="holdArrows($event)" data-art="../img/island/" data-examples="../js/island-examples.js?v={{ site.time | date: '%s' }}">
-  <section class="island-intro" id="top">
+<main class="island-page" lang="en" dir="ltr" x-data="island($el.dataset.art, $el.dataset.examples)" :data-full="full ? '' : null" @keydown.window.capture="holdArrows($event)" data-art="../img/island/" data-examples="../js/island-examples.js?v={{ site.time | date: '%s' }}">
+  <header class="island-intro" id="top">
     <h1>The Island</h1>
-    <a href="#island-owned">Owned decorations</a>
-  </section>
-
+  </header>
 
   <section class="island-work" id="plan" aria-label="Your island plan">
     <div class="island-board" x-ref="board" data-swipe-ignore>
@@ -23,7 +21,7 @@ self: island
         </div>
         <div class="island-corner">
           <button type="button" class="island-import" :aria-expanded="String($store.importInbox.expanded)" aria-controls="screenshot-import" data-screen-import="toggle">Import</button>
-          <button type="button" class="island-full" :aria-pressed="String(full)" :aria-label="full ? 'Leave full screen and show the page' : 'Fill the screen with the board'" @click="setFull(!full, true)"><span aria-hidden="true" x-text="full ? '⤡' : '⤢'">⤡</span></button>
+          <button type="button" class="island-full" aria-pressed="false" aria-label="Fill the screen with the board" :aria-pressed="String(full)" :aria-label="full ? 'Leave full screen and show the page' : 'Fill the screen with the board'" @click="setFull(!full, true)"><span aria-hidden="true" x-text="full ? '⤡' : '⤢'">⤢</span></button>
         </div>
       </div>
       <p class="island-hint" :hidden="!hintShown" x-text="hint" hidden></p>
@@ -139,11 +137,6 @@ self: island
     </div>
   </dialog>
 
-  <section class="island-more" id="presets" aria-labelledby="presets-title">
-    <h2 id="presets-title">Start from a preset</h2>
-    <ul class="island-presets"><template x-for="ex in examples" :key="ex.slug"><li><button type="button" class="island-preset" @click="preset(ex.slug)"><canvas width="380" height="240" x-init="thumb($el, ex.slug)"></canvas><span class="island-tag" :class="ex.authored && 'is-ours'" x-text="ex.authored ? 'Ours' : 'Game layout'"></span><b x-text="ex.name"></b><small x-text="ex.note"></small></button></li></template></ul>
-  </section>
-
   <section class="island-more" id="island-owned" aria-labelledby="owned-title">
     <h2 id="owned-title">Owned decorations</h2>
     <p>Mark the decorations you own without placing them on the board. An adopted capture lists pieces placed and in the warehouse. A count that you enter takes precedence.</p>
@@ -156,43 +149,41 @@ self: island
         </template>
       </dl>
     </details>
-    <details @toggle="collectionOpen = $el.open">
-      <summary>Manage decorations</summary>
-      <template x-if="collectionOpen">
-        <div>
-          <div class="island-collection-filter">
-            <label>Find a decoration <input type="search" autocomplete="off" x-model="collectionQuery" @input="collectionPage = 0"></label>
-            <label><input type="checkbox" x-model="collectionOwned" @change="collectionPage = 0"> Owned only</label>
-          </div>
-          <p class="note" x-show="owner.capture">Adopt this copy to use its captured counts for your plan.</p>
-          <p role="status" :hidden="!collectionStatus" x-text="collectionStatus"></p>
-          <ul class="island-collection">
-            <template x-for="row in collectionView.rows" :key="row.id">
-              <li :data-decoration="row.slug">
-                <details name="island-decoration">
-                  <summary>
-                    <template x-if="row.img"><img :src="row.img" alt="" width="40" height="40" loading="lazy" decoding="async"></template>
-                    <strong x-text="row.name"></strong>
-                    <small x-text="row.amount === null ? 'Not recorded' : fmtCount(row.amount) + ' owned'"></small>
-                  </summary>
-                  <div class="island-decoration-detail">
-                    <label>Owned count <input type="number" inputmode="numeric" min="0" max="1000000000000000" step="1" :aria-label="'Owned count: ' + row.name" :placeholder="row.placeholder" :value="row.manual" :disabled="!hasStore || !!owner.capture" @change="setOwned(row.slug, $el)"></label>
-                    <p :hidden="!row.source" x-text="row.source"></p>
-                    <p :hidden="!row.buffs.length"><strong>Buffs at capture</strong><br><span x-text="row.buffs.join(' · ')"></span></p>
-                  </div>
-                </details>
-              </li>
-            </template>
-          </ul>
-          <nav class="island-collection-filter" aria-label="Decoration pages" :hidden="collectionView.pages < 2">
-            <button type="button" class="island-act" :disabled="collectionView.page === 0" @click="collectionPage = collectionView.page - 1">Previous</button>
-            <output aria-live="polite" x-text="`${collectionView.page + 1} / ${collectionView.pages}`"></output>
-            <button type="button" class="island-act" :disabled="collectionView.page + 1 >= collectionView.pages" @click="collectionPage = collectionView.page + 1">Next</button>
-          </nav>
-          <p class="note" :hidden="collection.length">No decorations match.</p>
-        </div>
-      </template>
-    </details>
+    <div class="island-collection-filter">
+      <label>Find a decoration <input type="search" autocomplete="off" x-model="collectionQuery"></label>
+      <label><input type="checkbox" x-model="collectionOwned"> Owned only</label>
+    </div>
+    <p class="note" x-show="owner.capture">Adopt this copy to use its captured counts for your plan.</p>
+    <p role="status" :hidden="!collectionStatus" x-text="collectionStatus"></p>
+    <template x-for="group in collectionGroups" :key="group.kind">
+      <section class="island-decoration-band" :aria-labelledby="'decoration-' + group.kind">
+        <h3 :id="'decoration-' + group.kind" x-text="group.label"></h3>
+        <ul class="island-collection">
+          <template x-for="row in group.rows" :key="row.id">
+            <li :data-decoration="row.slug" :data-owned="String(row.owned)">
+              <details name="island-decoration">
+                <summary>
+                  <span class="island-decoration-art" :data-art="row.img ? 'image' : 'missing'" aria-hidden="true"><template x-if="row.img"><img :src="row.img" alt="" width="56" height="56" loading="lazy" decoding="async"></template></span>
+                  <strong x-text="row.name"></strong>
+                  <small x-text="row.wonder ? (row.amount === null ? (row.owned ? 'Owned · level unknown' : 'Not recorded') : row.amount === 0 ? 'Not owned' : 'Level ' + fmtCount(row.amount)) : row.amount === null ? 'Not recorded' : fmtCount(row.amount) + ' owned'"></small>
+                </summary>
+                <div class="island-decoration-detail">
+                  <label><span x-text="row.wonder ? 'Level (0 if not owned)' : 'Owned count'"></span><input type="number" inputmode="numeric" min="0" :max="row.max" step="1" :aria-label="(row.wonder ? 'Wonder level: ' : 'Owned count: ') + row.name" :placeholder="row.placeholder" :value="row.manual" :disabled="!hasStore || !!owner.capture" @change="setOwned(row.slug, $el)"></label>
+                  <p :hidden="!row.source" x-text="row.source"></p>
+                  <p :hidden="!row.buffs.length"><strong>Buffs at capture</strong><br><span x-text="row.buffs.join(' · ')"></span></p>
+                </div>
+              </details>
+            </li>
+          </template>
+        </ul>
+      </section>
+    </template>
+    <p class="note" :hidden="collectionGroups.length > 0">No decorations match.</p>
+  </section>
+
+  <section class="island-more" id="presets" aria-labelledby="presets-title">
+    <h2 id="presets-title">Start from a preset</h2>
+    <ul class="island-presets"><template x-for="ex in examples" :key="ex.slug"><li><button type="button" class="island-preset" @click="preset(ex.slug)"><canvas width="380" height="240" x-init="thumb($el, ex.slug)"></canvas><span class="island-tag" :class="ex.authored && 'is-ours'" x-text="ex.authored ? 'Ours' : 'Game layout'"></span><b x-text="ex.name"></b><small x-text="ex.note"></small></button></li></template></ul>
   </section>
 
   <section class="island-more" id="island-sources" aria-labelledby="sources-title">
