@@ -1,40 +1,23 @@
-/* ─── Masters — eight tiles, one dossier open at a time ── */
-/* Shares the band gutter and points table with the hero directory (heroes.css);
-   the portrait glow follows the page's lapis signal (events.css). */
+/* Masters by unlock wave; the shared layout is in roster.css. */
 
 /* Your bag — general emblems and manuscripts, shared with the event inventory. */
-.master-bag { display: grid; grid-template-columns: auto repeat(2, minmax(0, 1fr)); align-items: end; gap: .2rem .9rem; margin-top: var(--space-s); padding: .3rem 0 .4rem; border-block: 1px solid var(--signal-line); }
-.master-bag-title { margin: 0; align-self: center; font-size: .78rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
-.master-bag label { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: end; column-gap: .5rem; min-width: 0; }
+.master-bag { grid-template-columns: auto repeat(2, minmax(0, 1fr)); margin-top: var(--space-s); border-block: 1px solid var(--signal-line); }
+.master-bag label { grid-template-columns: 2rem minmax(0, 1fr); align-items: end; column-gap: .5rem; }
 .master-bag img { grid-row: 1 / 3; width: var(--icon-tile); height: var(--icon-tile); object-fit: contain; align-self: center; }
-.master-bag label > span { font-size: .72rem; line-height: 1.2; color: var(--ink-muted); overflow-wrap: anywhere; }
-.master-bag-caption { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: .7rem; margin: 0; color: var(--ink-muted); font-size: .72rem; font-style: italic; }
-:is(.master-bag, .master-mine) :is(input, select) { width: 100%; min-width: 0; min-height: 40px; padding: .2rem 0; font: inherit; font-size: max(1rem, 16px); color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; }
-:is(.master-bag, .master-mine) :is(input, select):focus { border-bottom-color: var(--amber); }
-/* Blank, zero and unknown ink (css/motifs.css), kept over the solid rule above. */
+/* Preserve the tally states over the solid field border in roster.css. */
 :is(.master-bag, .master-mine) [data-tally="blank"] { border-bottom-style: dotted; }
 :is(.master-bag, .master-mine) [data-tally="unknown"] { color: var(--ink-muted); font-style: italic; }
 :is(.master-bag, .master-mine) [data-tally="zero"] { font-weight: 700; }
-:is(.master-bag, .master-mine) option { background: var(--void); color: var(--ink); }
-:is(.master-bag, .master-mine) :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 .master-mine :is(input, select):disabled { opacity: .45; }
 
 .master-count { margin: 0; padding-block: .35rem; color: var(--amber); font-family: var(--display-2); font-size: var(--step--1); font-variant-numeric: tabular-nums; }
 
-/* The roster — one band per unlock wave, the server day in the gutter. */
-.master-roster { --band-label: 2.9rem; --band-gap: .6rem; display: grid; gap: .9rem; margin-top: .5rem; }
-.master-band { display: grid; grid-template-columns: var(--band-label) minmax(0, 1fr); gap: var(--band-gap); align-items: start; }
-.master-band .band-gen b { font-size: var(--step-1); }
 /* Three across: the largest wave is three masters, so every wave is one row on a phone. */
-.master-catalogue { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem .5rem; }
-.master-card { position: relative; min-width: 0; container-type: inline-size; scroll-margin-top: calc(var(--topbar-h) + 4rem); }
+.master-roster { --band-label: 2.9rem; --band-columns: 3; margin-top: .5rem; }
+.master-band .band-gen b { font-size: var(--step-1); }
+.master-card { position: relative; container-type: inline-size; }
 .master-card > .hero-upcoming { position: absolute; inset-block-start: -.15rem; inset-inline: 0; z-index: 1; text-align: center; font-size: .62rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; pointer-events: none; }
-.master-dossier { margin: 0; }
-.master-dossier > summary.master-heading { display: flex; flex-direction: column; align-items: center; gap: .3rem; width: 100%; padding: 0; color: var(--ink); font: inherit; letter-spacing: 0; text-transform: none; text-align: center; }
-.master-dossier > summary::before { content: none; }
-.master-dossier > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
-.master-portrait { position: relative; display: block; width: 100%; max-width: 5.5rem; }
-.master-portrait > img:first-child { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--amber-dim); border-radius: 2px; background: radial-gradient(circle at 50% 38%, var(--signal-glow), var(--void-2) 70%); box-shadow: inset 0 0 0 1px var(--signal-glow), 0 6px 18px rgba(0, 0, 0, .45); transition: box-shadow .3s cubic-bezier(.16, 1, .3, 1); }
+.master-portrait > img:first-child { background: radial-gradient(circle at 50% 38%, var(--signal-glow), var(--void-2) 70%); transition: box-shadow .3s cubic-bezier(.16, 1, .3, 1); }
 .master-emblem-mark { position: absolute; inset-block-start: 2px; inset-inline-start: 2px; width: 1.35rem; height: 1.35rem; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
 .master-portrait-level { position: absolute; inset-block-end: 3px; inset-inline-end: 3px; min-width: 1.2rem; padding: 0 3px; font: 700 .7rem/1.4 var(--body); font-variant-numeric: tabular-nums; text-align: center; color: var(--amber); background: rgba(0, 0, 0, .7); border-radius: 2px; }
 .master-portrait-soul { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; width: 1.25rem; height: 1.25rem; }
@@ -47,25 +30,16 @@
 /* Once you record a master, the ones you have not unlocked step back. */
 [data-collection] .master-card[data-owned="false"] .master-dossier:not([open]) .master-portrait > img:first-child { filter: grayscale(.85) brightness(.6); }
 [data-collection] .master-card[data-owned="false"] .master-dossier:not([open]) h3 { color: var(--ink-muted); }
-.master-name { display: grid; gap: .05rem; min-width: 0; width: 100%; }
 .master-heading h3 { margin: 0; font: 600 min(.74rem, 13.5cqi)/1.2 var(--display-2); letter-spacing: .03em; text-transform: uppercase; color: var(--ink); }
-.master-dossier > summary:hover h3 { color: var(--amber); }
 .master-title { font-size: .72rem; line-height: 1.25; color: var(--ink-muted); hyphens: auto; }
 .master-scope { justify-self: center; margin-top: .15rem; padding: .05rem .4rem; font-size: .66rem; line-height: 1.35; letter-spacing: .02em; color: var(--amber); border: 1px solid var(--signal-line); border-radius: 2px; }
 .master-dossier[open] > summary .master-scope { justify-self: start; font-size: .75rem; }
-.master-mine-line { white-space: pre-line; font-size: .68rem; line-height: 1.25; color: var(--amber); font-variant-numeric: tabular-nums; }
-.master-mine-line:empty { display: none; }
+.master-mine-line { white-space: pre-line; }
 
-/* An open master takes the whole roster width, its band's day gutter included. */
-.master-card:has(> .master-dossier[open]) { grid-column: 1 / -1; padding: 1rem var(--space-s) var(--space-s); margin-inline-start: calc(-1 * (var(--band-label) + var(--band-gap))); background: var(--void-2); border-block: 1px solid var(--signal-line); }
-.master-dossier[open] > summary.master-heading { flex-direction: row; align-items: center; gap: .9rem; text-align: start; }
+/* Include the day's gutter when a master opens. */
+.master-card:has(> .master-dossier[open]) { margin-inline-start: calc(-1 * (var(--band-label) + var(--band-gap))); }
 .master-dossier[open] .master-portrait { width: 5rem; flex: none; }
-.master-dossier[open] > summary h3 { font-size: var(--step-1); letter-spacing: .06em; }
 .master-dossier[open] > summary :is(.master-title, .master-mine-line) { font-size: var(--step--1); }
-.master-dossier[open] > summary::after { content: "×"; align-self: start; margin-inline-start: auto; font: 400 1.6rem/1 var(--body); color: var(--amber); }
-.master-dossier[open] > summary:hover::after { color: var(--ink); }
-.master-dossier:not([open]) > .master-dossier-body { display: none; }
-.master-dossier-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 2rem; margin-top: 1rem; padding-top: .25rem; border-top: 1px solid var(--signal-line); color: var(--ink-dim); }
 
 /* Your master — what you have of this one, saved with the rest of your inventory. */
 /* What the master is for comes first. Until you have the master, its form is only the "unlocked" box. */
@@ -74,15 +48,10 @@
 .master-who { margin: .45rem 0 0; font-size: var(--step--1); line-height: 1.45; }
 .master-who b { margin-inline-end: .3rem; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
 .master-card:not([data-owned="true"]) .master-mine > :is(label:not(:has([data-field="owned"])), .master-mine-note) { display: none; }
-.master-mine { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .3rem 1rem; margin: .5rem 0 0; padding: 0 0 .6rem; border: 0; border-bottom: 1px solid var(--signal-line); }
-.master-mine legend { padding: 0; margin-bottom: .2rem; font-size: var(--step--1); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
-.master-mine label { display: grid; align-content: end; min-width: 0; }
-.master-mine label > span { font-size: .75rem; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.master-mine .master-own { grid-column: 1 / -1; display: flex; align-items: center; gap: .6rem; min-height: 40px; }
+.master-mine { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+.master-mine label { align-content: end; }
 .master-mine :is(.master-own, [data-roster="research"])[hidden] { display: none; }
-.master-mine .master-own input { width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; accent-color: var(--amber); flex: none; }
-.master-mine .master-own span { font-size: var(--step--1); color: var(--ink); white-space: normal; }
-.master-mine-note { grid-column: 1 / -1; margin: .2rem 0 0; font-size: .75rem; font-style: italic; color: var(--ink-muted); }
+.master-mine .master-own input { flex: none; }
 
 .master-brief > p { display: flex; gap: .7rem; align-items: center; margin-block: .75rem; font-size: var(--step--1); line-height: 1.45; }
 .master-brief > p > img { flex: none; width: 2.5rem; height: 2.5rem; object-fit: contain; }
@@ -142,25 +111,20 @@
    day over the tiles. A wave with a master open takes the full width, so the dossier has
    the measure. Measured on the roster's own width, since on Masters it sits in the
    planner's half beside the answer. */
-[x-data="masterRoster"] { container: master-directory / inline-size; }
-@container master-directory (min-width: 36rem) {
+@container roster (min-width: 36rem) {
   /* Tracks sized so every tile matches across waves: ten tiles, four band gaps, five tile gaps. */
   .master-roster { --tile: calc((100% - 6.5rem) / 10); grid-template-columns: calc(3 * var(--tile) + 1rem) var(--tile) calc(2 * var(--tile) + .5rem) calc(2 * var(--tile) + .5rem) calc(2 * var(--tile) + .5rem); column-gap: 1rem; }
   .master-band { grid-template-columns: minmax(0, 1fr); --band-label: 0px; --band-gap: .4rem; }
   .master-band .band-label { display: flex; justify-content: flex-start; padding-top: .3rem; }
   .master-band .band-gen { display: flex; gap: .4rem; align-items: baseline; }
-  .master-band[data-day="113"] .master-catalogue { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .master-band[data-day="155"] .master-catalogue { grid-template-columns: minmax(0, 1fr); }
-  .master-band:is([data-day="197"], [data-day="281"], [data-day="365"]) .master-catalogue { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .master-band[data-day="155"] { --band-columns: 1; }
+  .master-band:is([data-day="197"], [data-day="281"], [data-day="365"]) { --band-columns: 2; }
   .master-roster:has(.master-dossier[open]) { grid-template-columns: minmax(0, 1fr); }
-  .master-roster:has(.master-dossier[open]) .master-catalogue { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+  .master-roster:has(.master-dossier[open]) .master-catalogue { --band-columns: 6; }
 }
-@container master-directory (max-width: 35.98rem) {
-  .master-dossier-body { grid-template-columns: minmax(0, 1fr); }
+@container roster (max-width: 35.98rem) {
   .master-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 651px) { .master-bag-caption { grid-column: 2 / -1; } }
 @media (max-width: 650px) {
   .master-bag { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .master-bag-title { grid-column: 1 / -1; }
 }

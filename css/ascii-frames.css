@@ -35,7 +35,6 @@
 .ascii-forge .bar::before{content:"\A \A \A \A \A \A \A            =**=";animation:ascii-forge-bar 2.4s steps(1,end) infinite}
 
 .ascii-forge .anvil::before{content:"\A \A \A \A \A \A \A \A       .-----------------.\A    -==|_________________|\A           \\_________/\A           _|#######|_\A         _|___________|_"}
-/* emblems */
 .ascii-mini--charm::before{content:"              |\A        .------+------.\A        |# # # # # # #|\A        | # # # # # # |\A        |# # # # # # #|\A  ,_    '------+------'    _,\A (o \\__________|__________/ o)\A   \\ (@)(@)(@)(@)(@)(@)(@) /\A    \\_____________________/";animation:ascii-mini-charm 6.4s steps(1,end) infinite}
 
 .ascii-mini--charm::after{content:"\A \A \A \A \A \A \A \A ~                           ~\A  ~^~~   ~~^~~   ~~^~~   ~~^~";animation:ascii-charm-swell 5.6s steps(1,end) infinite}
@@ -154,22 +153,13 @@
 
 .ascii-mini--pet:is([data-react="pet"], [data-react="feed"], [data-sniff])[data-mood] > .ascii-mini--portrait[data-pet="gray-wolf"] > [data-ink="6"]::before{content:"\A \A \A \A \A \A \A \A \A \A                               ^              ^\A \A \A \A                     @        @";animation:ascii-portrait-gray-wolf-happy-6 1.0s steps(1,end) infinite}
 
-/* march */
 .ascii-march::before{content:"  o\A ^\\|-__.-       /^\\             /^\\             /\A o)|-__.        (o)             (o)             (\A |\\|          [#]|\\           [#]|\\             /\A | |             |               |\A  \\             / \\             / \\             /\A   \\           /   \\           /   \\           /\A      .      _        .      _        .      _";animation:ascii-march 12.0s steps(1,end) infinite}
-
-.ascii-march--hunt::before{content:"  o\A -.|-__.-       .-.             .-.             .\A o)|-__.        (o)             (o)             (\A |\\|        <---/|\\         <---/|\\             /\A | |             |               |\A  \\             / \\             / \\             /\A   \\           /   \\           /   \\           /\A      .      _        .      _        .      _";animation:ascii-hunt-march 12.0s steps(1,end) infinite}
-
 .ascii-march--raid::after{content:"\A \A \A \A  - ._   _.-''''- .._                         _.-\A      '''            '-.____.-'' - ______...-'";animation:ascii-raid-skyline 12.0s steps(1,end) infinite}
-
-/* constellations */
+.ascii-march--hunt::before{content:"  o\A -.|-__.-       .-.             .-.             .\A o)|-__.        (o)             (o)             (\A |\\|        <---/|\\         <---/|\\             /\A | |             |               |\A  \\             / \\             / \\             /\A   \\           /   \\           /   \\           /\A      .      _        .      _        .      _";animation:ascii-hunt-march 12.0s steps(1,end) infinite}
 .ascii-mini--ursa::before{content:"                   -   -\A                ----     ----\A           -   -             -\A        ---                      \\\A       -\A      |                                \\\A      |\A       |                               /\A       |\A          ----                   /\A        |     ----   --------\A       |                       |\A       |                       |";animation:ascii-ursa-lines 12.0s steps(1,end) infinite}
-
 .ascii-mini--ursa::after{content:"                     *            .\A \A             *                 *       .\A .                 . +  +\A     *         +            .       *\A                    +\A              . +      +          +       *\A           .\A                 + .               *\A        *\A                   *          *        .  .\A                                    .\A          .\A       *                    .   *\A                     .";animation:ascii-ursa-stars 12.0s steps(1,end) infinite}
-
 .ascii-march--sky::before{content:"\A                 -\A          .       -   -   -    -\A           ...                -  |\A              .    |        |    |        \\\A                 | |          --           \\\A                 ||";animation:ascii-sky-lines 36.0s steps(1,end) infinite}
-
 .ascii-march--sky::after{content:"                              * .  .\A               *\A        +           *   *        *\A                   .        *            *\A                +                 .\A                            *    *\A                             +              .\A                  *";animation:ascii-sky-stars 36.0s steps(1,end) infinite}
-
 /* aurora */
 .ascii-mini--aurora .aurora-stars::before{content:"        .       .                             .\A                  .\A \A \A \A                                           '\A   .   .        .  .                .\A             .     .\A     .\A       .                            .           .\A     .\A      +   +                           .\A           '                   .\A         .            .\A                                        .";animation:ascii-aurora-stars 7.4s steps(1,end) infinite}
 

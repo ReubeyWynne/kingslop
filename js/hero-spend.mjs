@@ -17,6 +17,8 @@
    `hero-widget` is only the event item that carries the widget rate. */
 import heroData from '../_data/heroes.json' with { type: 'json' };
 import { confirmed, heroShardId as shardId, heroWidgetId as widgetId, widgetChestId as chestId } from '../packages/kingshot/ledger.mjs';
+import { bestItemRate } from '../packages/kingshot/event-rates.mjs';
+import { allocateSharedSteps } from '../packages/kingshot/step-allocation.mjs';
 const catalogue = heroData.heroes;
 
 var STAR_STEPS = [1, 1, 2, 2, 2, 2, 5, 5, 5, 5, 5, 15, 15, 15, 15, 15, 15, 40, 40, 40, 40, 40, 40, 100, 100, 100, 100, 100, 100, 100];
@@ -28,47 +30,6 @@ var ITEMS = [SHARD_ITEM.legendary, SHARD_ITEM.epic, SHARD_ITEM.rare, WIDGET_ITEM
 var HEROES = (catalogue || []).map(function (hero) { return { key: hero.key, name: hero.name, rarity: hero.rarity, generation: hero.generation, widget: Boolean(hero.widget) }; });
 // Cumulative cost of the steps still ahead: totals[j] is the price of the next j steps.
 function ahead(steps, from) { var totals = [0]; for (var i = from; i < steps.length; i++) totals.push(totals[totals.length - 1] + steps[i]); return totals; }
-// Whole steps a hero's own pieces pay for alone.
-function ownOnly(totals, own) { var j = 0; while (j + 1 < totals.length && totals[j + 1] <= own) j++; return j; }
-/* Share a pool of general pieces between heroes so the most pieces are consumed; on a tie
-   the fewest general pieces are used. Each hero picks how many steps to take, paying with
-   its own pieces first, so this is a small grouped knapsack over the pool. */
-function allocate(pool, candidates) {
-  var picks = candidates.map(function (c) { return { steps: ownOnly(c.totals, c.own), general: 0 }; });
-  var open = candidates.map(function (c, at) {
-    var options = [];
-    if (!c.shared) return options;
-    for (var j = picks[at].steps + 1; j < c.totals.length; j++) options.push({ steps: j, general: c.totals[j] - c.own, gain: c.totals[j] - c.totals[picks[at].steps] });
-    return options;
-  });
-  var need = open.reduce(function (sum, options) { return sum + (options.length ? options[options.length - 1].general : 0); }, 0);
-  var cap = Math.min(pool, need);
-  if (cap <= 0) return picks;
-  if (cap === need) {
-    open.forEach(function (options, at) { if (options.length) { var last = options[options.length - 1]; picks[at] = { steps: last.steps, general: last.general }; } });
-    return picks;
-  }
-  // best[g]: most extra pieces consumed using exactly g general pieces (-1: unreachable).
-  var best = new Float64Array(cap + 1).fill(-1), choice = [];
-  best[0] = 0;
-  open.forEach(function (options) {
-    var next = best.slice(), pick = new Int16Array(cap + 1).fill(-1);
-    for (var g = 0; g <= cap; g++) {
-      if (best[g] < 0) continue;
-      for (var o = 0; o < options.length; o++) {
-        var spent = g + options[o].general; if (spent > cap) break;
-        if (best[g] + options[o].gain > next[spent]) { next[spent] = best[g] + options[o].gain; pick[spent] = o; }
-      }
-    }
-    choice.push(pick); best = next;
-  });
-  var at = 0; for (var g = 1; g <= cap; g++) if (best[g] > best[at]) at = g;
-  for (var h = open.length - 1; h >= 0; h--) {
-    var o = choice[h][at];
-    if (o >= 0) { picks[h] = { steps: open[h][o].steps, general: open[h][o].general }; at -= open[h][o].general; }
-  }
-  return picks;
-}
 /* The whole plan: every owned hero's spendable shards and widgets, the general pieces each
    takes, and per event item the pieces that would be consumed. Unknown stars, widget levels
    or counts are listed and counted as nothing, so a total is never inflated. */
@@ -84,7 +45,7 @@ function plan(snapshot, options) {
   if (!owned.length) note('heroes');
   function spend(item, pool, steps, list, pieces) {
     var groups = list.map(function (entry) { return { totals: ahead(steps, pieces.from(entry)), own: pieces.own(entry), shared: pieces.shared(entry) }; });
-    var picks = allocate(pool || 0, groups), used = 0;
+    var picks = allocateSharedSteps(pool || 0, groups), used = 0;
     list.forEach(function (entry, at) {
       var totals = groups[at].totals, take = picks[at];
       pieces.write(entry, { from: pieces.from(entry), to: pieces.from(entry) + take.steps, spend: totals[take.steps], own: groups[at].own, ownUsed: totals[take.steps] - take.general, general: take.general, toMax: totals[totals.length - 1] });
@@ -136,15 +97,9 @@ function budget(snapshot, known, options) {
   ITEMS.forEach(function (id) { inventory[id] = { amount: result.items[id].amount, status: 'confirmed', provenance: null }; });
   return Object.assign({}, snapshot, { inventory: inventory });
 }
-// The best rate an event pays for one piece of an item, on any of its days.
-function rate(rules, event, id) {
-  var out = null;
-  rules.days(event).forEach(function (entry) { entry.rows.forEach(function (row) { (row.items || []).forEach(function (item) { if (item.id === id && (!out || item.rate > out.rate)) out = { day: entry.day, rate: item.rate }; }); }); });
-  return out;
-}
 // Points one hero's spendable pieces score in an event, each kind on its best day.
 function points(rules, event, hero) {
-  var shard = rate(rules, event, hero.item), widget = rate(rules, event, WIDGET_ITEM);
+  var days = rules.days(event), shard = bestItemRate(days, hero.item), widget = bestItemRate(days, WIDGET_ITEM);
   var fromShards = hero.shards && shard ? hero.shards.spend * shard.rate : 0, fromWidget = hero.widget && widget ? hero.widget.spend * widget.rate : 0;
   return { shards: fromShards, widget: fromWidget, total: fromShards + fromWidget, shardDay: shard && shard.day, widgetDay: widget && widget.day };
 }
@@ -160,7 +115,7 @@ function missing(id) {
 
 // The exports as one object: the default export, what the page's classic scripts read as
 // window.HeroSpend and what require() returns to the CommonJS checks.
-const api = { STAR_STEPS: STAR_STEPS.slice(), WIDGET_STEPS: WIDGET_STEPS.slice(), EXCLUSIVE: EXCLUSIVE.slice(), KEPT: KEPT.slice(), SHARD_ITEM: Object.assign({}, SHARD_ITEM), WIDGET_ITEM: WIDGET_ITEM, ITEMS: ITEMS.slice(), HEROES: HEROES, shardId: shardId, widgetId: widgetId, chestId: chestId, allocate: allocate, plan: plan, budget: budget, rate: rate, points: points, missing: missing };
+const api = { STAR_STEPS: STAR_STEPS.slice(), WIDGET_STEPS: WIDGET_STEPS.slice(), EXCLUSIVE: EXCLUSIVE.slice(), KEPT: KEPT.slice(), SHARD_ITEM: Object.assign({}, SHARD_ITEM), WIDGET_ITEM: WIDGET_ITEM, ITEMS: ITEMS.slice(), HEROES: HEROES, shardId: shardId, widgetId: widgetId, chestId: chestId, plan: plan, budget: budget, points: points, missing: missing };
 const exportedSTAR_STEPS = api.STAR_STEPS;
 const exportedWIDGET_STEPS = api.WIDGET_STEPS;
 const exportedEXCLUSIVE = api.EXCLUSIVE;
@@ -169,6 +124,5 @@ const exportedSHARD_ITEM = api.SHARD_ITEM;
 const exportedITEMS = api.ITEMS;
 export { exportedSTAR_STEPS as STAR_STEPS, exportedWIDGET_STEPS as WIDGET_STEPS,
   exportedEXCLUSIVE as EXCLUSIVE, exportedKEPT as KEPT, exportedSHARD_ITEM as SHARD_ITEM,
-  WIDGET_ITEM, exportedITEMS as ITEMS, HEROES, shardId, widgetId, chestId, allocate, plan, budget,
-  rate, points, missing };
+  WIDGET_ITEM, exportedITEMS as ITEMS, HEROES, shardId, widgetId, chestId, plan, budget, points, missing };
 export { api as default, api as 'module.exports' };

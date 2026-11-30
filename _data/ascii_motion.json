@@ -1,20 +1,79 @@
 {
-  "shared": [
-    "css/ascii-frames-motion-1.css",
-    "css/ascii-frames-motion-2.css",
-    "css/ascii-frames-motion-3.css",
-    "css/ascii-frames-motion-4.css",
-    "css/ascii-frames-motion-5.css",
-    "css/ascii-frames-motion-6.css",
-    "css/ascii-frames-motion-7.css",
-    "css/ascii-frames-motion-8.css",
-    "css/ascii-frames-motion-9.css",
-    "css/ascii-frames-motion-10.css",
-    "css/ascii-frames-motion-11.css",
-    "css/ascii-frames-motion-12.css",
-    "css/ascii-frames-motion-13.css",
-    "css/ascii-frames-motion-14.css"
-  ],
+  "shared": {
+    ".ascii-campfire": [
+      "css/ascii-frames-motion-campfire-1.css"
+    ],
+    ".ascii-hearth": [
+      "css/ascii-frames-motion-hearth-1.css"
+    ],
+    ".ascii-forge": [
+      "css/ascii-frames-motion-forge-1.css"
+    ],
+    ".ascii-mini--charm": [
+      "css/ascii-frames-motion-charm-1.css"
+    ],
+    ".ascii-mini--crown": [
+      "css/ascii-frames-motion-crown-1.css"
+    ],
+    ".ascii-mini--dice": [
+      "css/ascii-frames-motion-dice-1.css"
+    ],
+    ".ascii-mini--banner": [
+      "css/ascii-frames-motion-banner-1.css"
+    ],
+    ".ascii-mini--moon": [
+      "css/ascii-frames-motion-moon-1.css"
+    ],
+    ".ascii-mini--helm": [
+      "css/ascii-frames-motion-helm-1.css"
+    ],
+    ".ascii-mini--seal": [
+      "css/ascii-frames-motion-seal-1.css"
+    ],
+    ".ascii-mini--tome": [
+      "css/ascii-frames-motion-tome-1.css"
+    ],
+    ".ascii-mini--keep": [
+      "css/ascii-frames-motion-keep-1.css"
+    ],
+    ".ascii-mini--flask": [
+      "css/ascii-frames-motion-flask-1.css"
+    ],
+    ".ascii-mini--castle": [
+      "css/ascii-frames-motion-castle-1.css"
+    ],
+    ".ascii-mini--pet[data-pet=\"gray-wolf\"]": [
+      "css/ascii-frames-motion-wolf-1.css"
+    ],
+    ".ascii-march--raid": [
+      "css/ascii-frames-motion-march-raid-1.css"
+    ],
+    ".ascii-march--hunt": [
+      "css/ascii-frames-motion-march-hunt-1.css"
+    ],
+    ".ascii-mini--ursa": [
+      "css/ascii-frames-motion-ursa-1.css"
+    ],
+    ".ascii-march--sky": [
+      "css/ascii-frames-motion-march-sky-1.css",
+      "css/ascii-frames-motion-march-sky-2.css"
+    ],
+    ".ascii-mini--aurora": [
+      "css/ascii-frames-motion-aurora-1.css",
+      "css/ascii-frames-motion-aurora-2.css",
+      "css/ascii-frames-motion-aurora-3.css",
+      "css/ascii-frames-motion-aurora-4.css",
+      "css/ascii-frames-motion-aurora-5.css",
+      "css/ascii-frames-motion-aurora-6.css",
+      "css/ascii-frames-motion-aurora-7.css"
+    ],
+    ".ascii-mini--swipe": [
+      "css/ascii-frames-motion-swipe-1.css"
+    ],
+    ".ascii-ambient": [
+      "css/ascii-frames-motion-ambient-1.css"
+    ]
+  },
   "pets": [
     "css/ascii-frames-pets-motion-1.css",
     "css/ascii-frames-pets-motion-2.css",

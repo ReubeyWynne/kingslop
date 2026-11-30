@@ -25,6 +25,9 @@
    finds files beside itself (workers, dictionaries) reads its own URL, and every bundle sits
    in js/ with them, so those paths are unchanged. A bundle's ?v= is a hash of its contents.
 
+   The import launcher loads its dock module only on demand. It reads shared modules through
+   the same globals as the page's modules and has its own content hash.
+
    Workers written as modules (js/*-worker.mjs) are bundled into the classic worker script
    the page starts (js/*-worker.js). */
 import fs from 'node:fs';
@@ -90,10 +93,10 @@ function pageGlobalsPlugin(root, { provided, later, ran }, first) {
   };
 }
 
-async function esbuild(root, contents, minify, plugins = []) {
+async function esbuild(root, contents, minify, plugins = [], format = 'iife') {
   const result = await build({
     stdin: { contents, resolveDir: root, sourcefile: 'entry.mjs', loader: 'js' },
-    bundle: true, format: 'iife', minify, write: false, legalComments: 'none', charset: 'utf8', logLevel: 'silent', plugins
+    bundle: true, format, minify, write: false, legalComments: 'none', charset: 'utf8', logLevel: 'silent', plugins
   });
   return result.outputFiles[0].text;
 }
@@ -133,7 +136,8 @@ export async function bundleModules({ root, boot, mods, before = [], minify = fa
 }
 
 /** Builds every bundle. Returns { scripts: { token: [root-relative src, …] }, late: { token: […] },
-    files: { path: text }, workers: { stem: versionedPath } }; `late` is what a page loads after paint (pages.json lateScripts).
+    files: { path: text }, workers: { stem: versionedPath }, screenImport: versionedPath }.
+    `late` holds the scripts for after paint, and `screenImport` is the on-demand dock module.
     `stamp` versions the unbundled classic scripts, as before. */
 export async function buildScripts({ root, data, bundle, stamp }) {
   const liquid = createLiquid(root);
@@ -205,6 +209,12 @@ export async function buildScripts({ root, data, bundle, stamp }) {
     }
   }
 
+  const dock = 'js/pages/screen-import.mjs';
+  const dockFile = 'js/screen-import.' + (bundle ? 'bundle' : 'modules') + '.js';
+  const dockGlobals = pageGlobalsPlugin(root, pageGlobals(root, boot, sharedList, sharedMods), dock);
+  files[dockFile] = await esbuild(root, `export { mountScreenImport } from './${dock}';`, bundle, [dockGlobals], 'esm');
+  const screenImport = dockFile + '?v=' + hash(files[dockFile]);
+
   // Workers written as modules, bundled into the classic scripts the pages start.
   const workers = {};
   for (const name of fs.readdirSync(path.join(root, 'js')).filter(n => /-worker\.mjs$/.test(n)).sort()) {
@@ -212,5 +222,5 @@ export async function buildScripts({ root, data, bundle, stamp }) {
     files[file] = await esbuild(root, "import './js/" + name + "';\n", bundle);
     workers[stem] = file + '?v=' + hash(files[file]);
   }
-  return { scripts, late, files, workers };
+  return { scripts, late, files, workers, screenImport };
 }

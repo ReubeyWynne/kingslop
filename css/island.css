@@ -21,7 +21,6 @@ html[data-page="island"] {
   --island-tap: 2.75rem;
 }
 
-.island-page .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .island-page .note { color: var(--ink-dim); font-style: italic; font-size: var(--step--1); }
 
 .island-intro { padding: var(--space-l) 0 var(--space-m); }

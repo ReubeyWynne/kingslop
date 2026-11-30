@@ -1,4 +1,4 @@
-# Kingshot capture reader
+# Kingshot capture, ledger and game rules
 
 `@kingslop/kingshot/capture` reads existing Kingshot `.pcap` and `.pcapng` files without a server, runtime dependencies or platform-specific APIs. This package is private while the public API and redistribution terms are reviewed.
 
@@ -50,3 +50,20 @@ The read-only `ITEMS`, `HERO_GEAR`, `TROOP_TYPES`, `COMBAT_STATS`, `GOVERNOR`, `
 Storage, save slots, inventory history and migration from legacy browser saves remain in the site adapter. Import from `@kingslop/kingshot/ledger` rather than from files inside `ledger/`.
 
 Run `node .dsh/kingshot-ledger-check.mjs` from the site root.
+
+## Game rules work without a ledger or a catalogue
+
+`@kingslop/kingshot/building-levels` exports `buildingLevelRank(level)`. It puts `0`, normal levels, `30-1` through `30-4`, and Truegold levels on one scale. `TG 6`, `TG6` and `TG 6-2` have ranks 60, 60 and 62. Unrecognised labels return `null`. Pass `{ legacy: true }` only for paths that still accept other one-digit substeps. Ranking a label does not validate it for the ledger or check whether a building has that level.
+
+`@kingslop/kingshot/event-rates` reads rate rows from a table supplied by the caller:
+
+- `bestItemRate(days, id)` returns `{ day, rate }` for the first highest-rate item day, or `null`.
+- `bestItemRateDays(days, id)` returns `{ rate, days }` with every tied day in table order. It returns `{ rate: 0, days: [] }` for an item that the event does not score.
+- `topItemRate(events, id)` returns `{ event, day, rate }` across events, or `null`. It also checks published rates per minute for `speedup-*` IDs. Ties keep the first event and day in table order.
+- `scoringRate(row)` returns the published positive integer rate for a score row, or `null`.
+
+Rate queries do not read balances, apply inventory aliases or decide which upgrades a player can afford.
+
+`@kingslop/kingshot/step-allocation` exports `allocateSharedSteps(pool, candidates)`. Each candidate supplies cumulative whole-step costs in `totals` starting at zero, an `own` balance and a `shared` flag. It returns one `{ steps, general }` pick per candidate without changing the inputs. The allocation spends each candidate's own pieces first and maximises total pieces spent. If several allocations spend the same total, it uses the fewest general pieces.
+
+Run `node .dsh/building-paths-check.cjs` and `node .dsh/hero-spend-check.cjs` from the site root to check these rules.

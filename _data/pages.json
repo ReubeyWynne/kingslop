@@ -614,6 +614,7 @@
     "css": [
       "../css/styles.css",
       "../css/events.css",
+      "../css/roster.css",
       "../css/heroes.css",
       "../css/sheet.css",
       "../css/page-sheet.css",
@@ -696,7 +697,7 @@
     "css": [
       "../css/styles.css",
       "../css/events.css",
-      "../css/heroes.css",
+      "../css/roster.css",
       "../css/masters.css",
       "../css/sheet.css",
       "../css/page-sheet.css",
@@ -714,7 +715,6 @@
       "../js/master-data.js",
       "../js/building-data.js",
       "../js/event-rules.mjs",
-      "../js/hero-spend.mjs",
       "../js/master-spend.mjs",
       "../js/page-sheet.js",
       "../js/roster-sheets.js",
@@ -761,6 +761,7 @@
       "../css/equipment.css",
       "../css/styles.css",
       "../css/events.css",
+      "../css/roster.css",
       "../css/heroes.css",
       "../css/masters.css",
       "../css/town.css",
@@ -912,7 +913,7 @@
     "css": [
       "../css/styles.css",
       "../css/events.css",
-      "../css/heroes.css",
+      "../css/roster.css",
       "../css/pets.css",
       "../css/sheet.css",
       "../css/page-sheet.css",
@@ -1200,7 +1201,7 @@
       "../js/event-rules.mjs",
       "../js/event-points.js",
       "../js/building-paths-data.js",
-      "../js/building-paths.js",
+      "../js/building-paths.mjs",
       "../js/page-sheet.js",
       "../js/building-paths-sheet.js",
       "../js/pages/building-paths.mjs"

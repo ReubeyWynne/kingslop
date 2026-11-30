@@ -18,6 +18,7 @@
    take: the maximum points. Unknown levels or balances count as nothing and are listed, so
    a total is never inflated. */
 import data from '../_data/buildings.json' with { type: 'json' };
+import { buildingLevelRank } from '../packages/kingshot/building-levels.mjs';
 import { confirmed } from '../packages/kingshot/ledger.mjs';
 
 var ITEMS = ['truegold', 'tempered-truegold'], RESOURCES = ['bread', 'wood', 'stone', 'iron'], COSTS = RESOURCES.concat(ITEMS);
@@ -25,11 +26,16 @@ var BUILDINGS = ((data && data.buildings) || []).map(function (building) { retur
 // Priority tiers: 1 Lead, 2 Keep up, 3 Spare, 0 Skip.
 var TIERS = [1, 2, 3, 0], KEEP_UP = 5;
 var DEFAULT_TIERS = { 'town-center': 1, embassy: 1, barracks: 1, range: 1, stable: 1, 'command-center': 2, 'war-academy': 2, infirmary: 3, academy: 3 };
-var AT = {};
-BUILDINGS.forEach(function (building) { AT[building.id] = {}; building.rows.forEach(function (row, at) { AT[building.id][row.id] = at; }); });
+var AT = {}, ROWS = {}, RANKS = Object.create(null);
+BUILDINGS.forEach(function (building) {
+  AT[building.id] = {};
+  ROWS[building.id] = building.rows;
+  building.rows.forEach(function (row, at) { AT[building.id][row.id] = at; });
+});
+Object.keys(AT['town-center'] || {}).forEach(function (level) { RANKS[level] = buildingLevelRank(level); });
 // A ledger level as an index into the building's rows; -1 is not built, undefined is not a level of this building.
 function index(id, level) { return level === '0' ? -1 : Object.hasOwn(AT[id] || {}, level) ? AT[id][level] : undefined; }
-function level(id, at) { return at < 0 ? '0' : BUILDINGS.find(function (b) { return b.id === id; }).rows[at].id; }
+function level(id, at) { return at < 0 ? '0' : ROWS[id][at].id; }
 // The levels a page can offer: not built (except the Town Centre, which every account has) and then every step.
 function options(id) { var building = BUILDINGS.find(function (b) { return b.id === id; }); return building ? (id === 'town-center' ? [] : ['0']).concat(building.rows.map(function (row) { return row.id; })) : []; }
 // The player's priorities, filled in with the defaults: { tiers: {id: tier}, order: [ids] }.
@@ -40,15 +46,15 @@ function priorities(snapshot) {
   BUILDINGS.forEach(function (b) { if (!order.includes(b.id)) order.push(b.id); });
   return { tiers: tiers, order: order };
 }
-// Every building's level on one ladder (the Town Centre's), so a War Academy at TG 1 and a Town Centre at TG 1 compare equal.
-function rank(id, at) { return at < 0 ? -1 : AT['town-center'][BUILDINGS.find(function (b) { return b.id === id; }).rows[at].id]; }
+// Compare buildings on the shared ladder, even if their first level differs.
+function rank(id, at) { return at < 0 ? 0 : RANKS[level(id, at)]; }
 /* The level picked for every building at once: the same id where the building has it,
    else its top level when the pick is above it, else not built. */
 function clamp(id, level) {
   var list = options(id);
   if (list.includes(level)) return level;
-  var want = level === '0' ? -1 : AT['town-center'][level], top = list[list.length - 1];
-  return want > AT['town-center'][top] ? top : list[0];
+  var want = level === '0' ? 0 : RANKS[level], top = list[list.length - 1];
+  return want > RANKS[top] ? top : list[0];
 }
 function plan(snapshot, settings) {
   var goal = settings && settings.goal === 'points' ? 'points' : 'priority', prefs = priorities(snapshot), sequence = [];
@@ -65,7 +71,6 @@ function plan(snapshot, settings) {
   COSTS.forEach(function (id) { have[id] = confirmed(snapshot, id) || 0; spent[id] = 0; });
   function met(row) { return (row.requires || []).every(function (need) { return Object.hasOwn(at, need.building) && at[need.building] >= AT[need.building][need.level]; }); }
   function affordable(row) { return Object.keys(row.cost).every(function (id) { return row.cost[id] <= have[id] - spent[id]; }); }
-  var ROWS = {}; BUILDINGS.forEach(function (b) { ROWS[b.id] = b.rows; });
   // The step a building wants next, or the prerequisite step it is waiting on.
   function chain(id, seen) {
     var row = ROWS[id][at[id] + 1];

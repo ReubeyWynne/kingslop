@@ -11,6 +11,7 @@
    - A level waits on its Academy or War Academy level and on other researches; `blocker` names the
      first one not met. An unread building level or research does not block, but is not met either. */
 import data from '../_data/research.json' with { type: 'json' };
+import { buildingLevelRank as rank } from '../packages/kingshot/building-levels.mjs';
 
 var RESOURCES = data.resources.slice();
 var TREES = data.trees.map(function (tree) { return Object.assign({}, tree); });
@@ -55,14 +56,6 @@ function implied(key, at, levels) {
   }
   return out;
 }
-// Building levels as one number: 1–30, 30-1…30-4 as 31–34, TG n as 30 + 5n, TGn-k as 30 + 5n + k.
-function rank(label) {
-  if (label === null || label === undefined) return null;
-  var m = /^(\d+)$/.exec(label); if (m) return Number(m[1]);
-  m = /^30-([1-4])$/.exec(label); if (m) return 30 + Number(m[1]);
-  m = /^TG ?(\d+)(?:-([1-4]))?$/.exec(label); if (m) return 30 + 5 * Number(m[1]) + (m[2] ? Number(m[2]) : 0);
-  return null;
-}
 function level(levels, key) { return levels && Object.hasOwn(levels, key) ? levels[key] : null; }
 function valueAt(tech, at) { return at > 0 ? tech.levels[Math.min(at, tech.max) - 1].value : 0; }
 function powerAt(tech, at) { return at > 0 ? tech.levels[Math.min(at, tech.max) - 1].power : 0; }
@@ -81,8 +74,8 @@ function climb(tech, from, to) {
    War Academy is lower, { kind: 'tech', key, level } when another research is, or null. */
 function blocker(tech, at, buildings, levels) {
   if (at >= tech.max) return null;
-  var step = tech.levels[at], tree = TREES.find(function (t) { return t.id === tech.tree; }), have = buildings ? buildings[tree.building] : undefined;
-  if (have !== undefined && have !== null && rank(have) !== null && rank(have) < rank(step.building)) return { kind: 'building', building: tree.building, level: step.building };
+  var step = tech.levels[at], tree = TREES.find(function (t) { return t.id === tech.tree; }), have = rank(buildings ? buildings[tree.building] : undefined);
+  if (have !== null && have < rank(step.building)) return { kind: 'building', building: tree.building, level: step.building };
   for (var i = 0; i < step.after.length; i++) {
     var need = step.after[i], got = level(levels, need[0]);
     if (got !== null && got < need[1]) return { kind: 'tech', key: need[0], level: need[1] };

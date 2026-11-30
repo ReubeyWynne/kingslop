@@ -178,10 +178,11 @@ assert.equal(pages.masters.swipePrev.page, 'heroes'); assert.equal(pages.masters
 assert.equal(pages.heroes.swipeNext.page, 'masters'); assert.equal(pages.gear.swipePrev.page, 'masters');
 for (const page of ['masters', 'town']) {
   const scripts = pages[page].scripts.map(s => s.replace('../js/', ''));
-  for (const need of ['hero-spend.mjs', 'master-data.js', 'master-spend.mjs', 'pages/master-roster.mjs']) assert(scripts.includes(need), page + ' loads ' + need);
-  assert(scripts.indexOf('master-spend.mjs') > scripts.indexOf('master-data.js') && scripts.indexOf('master-spend.mjs') > scripts.indexOf('hero-spend.mjs'), page + ' script order');
+  for (const need of ['master-data.js', 'master-spend.mjs', 'pages/master-roster.mjs']) assert(scripts.includes(need), page + ' loads ' + need);
+  assert(scripts.indexOf('master-spend.mjs') > scripts.indexOf('master-data.js'), page + ' script order');
   assert(pages[page].css.includes('../css/masters.css'), page + ' css');
 }
+assert(!pages.masters.scripts.includes('../js/hero-spend.mjs'), 'Masters loads the allocator without HeroSpend');
 const town = pages.town.scripts.map(s => s.replace('../js/', ''));
 assert(town.indexOf('master-spend.mjs') < town.indexOf('town-centre-engine.mjs'));
 assert(town.indexOf('master-points.js') < town.indexOf('pages/town-centre.mjs'));

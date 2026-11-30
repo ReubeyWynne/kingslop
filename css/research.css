@@ -1,7 +1,6 @@
 /* Research: the planner frame (css/sheet.css) with the tree picker and the tree's families on the
    left, what the tree or building still takes on the right, and one level sheet for the tier you
    tap. A family is one row: the game's icon, its name and stat, and a strip of tier cells. */
-html[data-page="research"] .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 /* The tree picker: each building's trees as one boxed row of tabs, with the levels done beneath. */
 .rs-trees { display: grid; gap: .25rem; margin: 0 0 .6rem; }

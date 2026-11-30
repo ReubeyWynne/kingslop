@@ -1,4 +1,5 @@
-.gear-main { max-width: 74rem; padding-bottom: 1rem; }
+/* The toast inside main must stay above the footer when the page is scrolled to the end. */
+.gear-main { max-width: 74rem; padding-bottom: 1rem; z-index: 2; }
 
 .gear-main .section { padding: .75rem 0; }
 .gear-main .gear-section-title { font-size: 1.3rem; line-height: 1.25; margin: 0 0 .75rem; }
@@ -12,16 +13,12 @@
 .gear-main :focus-visible, .gear-dialog :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 .gear-main details { margin: .45rem 0; padding: 0; border: 0; }
 .gear-main summary { font-size: .85rem; padding: .25rem 0; }
-.gear-bag { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .8rem; border-block: 1px solid var(--signal-line); padding: .65rem 0; }
-.gear-bag label { display: grid; grid-template-columns: 2.5rem minmax(0,1fr); column-gap: .6rem; row-gap: 0; align-items: center; }
-.gear-bag img { grid-row: 1 / 3; width: var(--icon-tile); height: var(--icon-tile); object-fit: contain; }
-.gear-bag label > span { font-size: .85rem; }
-.gear-bag input[type="number"] { font: 1.2rem var(--display-2); border-bottom-color: transparent; }
-.gear-bag input[type="number"]:focus { border-bottom-color: var(--amber); }
-.gear-resource-total { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); column-gap: .6rem; align-items: center; }
-.gear-resource-total img { grid-row: 1 / 3; width: 2.5rem; height: 2.5rem; object-fit: contain; }
-.gear-resource-total span { font-size: .85rem; }
-.gear-resource-total output { font: 1.2rem var(--display-2); font-variant-numeric: tabular-nums; }
+/* Materials sit under the gear as one strip: icon, name and count. */
+.gear-bag { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .4rem; margin-top: .9rem; border-block: 1px solid var(--signal-line); padding: .6rem 0 .3rem; }
+.gear-main .gear-bag label { display: flex; flex-direction: column; gap: .1rem; align-items: center; text-align: center; }
+.gear-bag img { width: var(--icon-tile); height: var(--icon-tile); object-fit: contain; }
+.gear-bag label > span { max-width: 100%; font-size: .75rem; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gear-main .gear-bag input[type="number"] { font: 1.2rem var(--display-2); text-align: center; border-bottom-color: var(--signal-line); }
 .gear-heading { display: flex; justify-content: space-between; gap: .75rem; align-items: center; }
 .gear-heading h2 { font-size: 1.3rem; margin: 0; }
 .gear-heading h2::before { display: none; }
@@ -31,7 +28,7 @@
 .gear-main .gear-include { flex-direction: row; align-items: center; gap: .5rem; margin: .4rem 0; font-size: .8rem; }
 .gear-include input { accent-color: var(--amber); width: 1rem; height: 1rem; flex-shrink: 0; }
 .gear-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .4rem 1rem; }
-.gear-main .gear-row { display: grid; grid-template-columns: minmax(0,6rem) minmax(0,1fr); gap: .8rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--signal-line); text-align: start; color: var(--ink-dim); }
+.gear-main .gear-row { align-items: center; border-bottom: 1px solid var(--signal-line); text-align: start; color: var(--ink-dim); }
 .gear-main .gear-row[data-selected="true"] { border-bottom-color: var(--amber); }
 .gear-art { width: 100%; max-width: 6rem; height: auto; aspect-ratio: 1; object-fit: contain; }
 .gear-item { --item-frame: var(--amber-dim); --item-band: #634416; position: relative; display: block; width: 100%; max-width: 6rem; aspect-ratio: 1; border: 2px solid var(--item-frame); border-radius: .4rem; background: var(--item-band); overflow: hidden; }
@@ -135,7 +132,7 @@
 .gear-result-summary > small { margin-inline-start: auto; color: var(--ink-muted); font-size: .75rem; }
 .gear-result-troops small { font: .75rem var(--body); }
 .gear-result-grid { display: grid; }
-.gear-main .gear-row.gear-change { grid-template-columns: 9rem minmax(0,1fr); gap: .7rem; padding: .55rem .35rem; }
+.gear-main .gear-row.gear-change { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: .7rem; padding: .55rem .35rem; }
 .gear-before-after { display: grid; grid-template-columns: minmax(0,1fr) .7rem minmax(0,1fr); gap: .2rem; align-items: center; text-align: center; }
 .gear-state { display: flex; flex-direction: column; align-items: center; gap: .15rem; min-width: 0; }
 .gear-state > small { font-size: .65rem; color: var(--ink-muted); }
@@ -181,9 +178,6 @@
    while it says something, so a reset made from the notes below still shows its undo. */
 .gear-toast { position: fixed; inset-inline: 0; bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 20; margin-inline: auto; font-size: .9rem; }
 .gear-toast:not(:has(> :not([hidden]))) { display: none; }
-/* The toast lives inside main, whose stacking layer ties the footer's (both z-index 1), so the
-   footer would paint over it once the page is scrolled to the end. Lift main one layer. */
-.gear-main { z-index: 2; }
 .gear-main .gear-route .inkwell { justify-self: start; padding: 0; font-weight: 700; }
 /* A guest or link sheet is a loose leaf (css/motifs.css). The planner keeps its own line height,
    and on a phone the leaf keeps its torn edge and ruling but gives up the margin, since the
@@ -195,17 +189,9 @@
 [hidden] { display: none !important; }
 @media (max-width: 780px) {
   .gear-main { padding-inline: 1rem; }
-  .gear-bag { gap: .6rem; padding-block: .5rem; }
-  .gear-bag { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .3rem; }
-  .gear-bag label { display: flex; gap: .15rem; align-items: center; }
-  .gear-bag label > span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .gear-bag input[type="number"] { font-size: max(1rem,16px); text-align: center; }
-  .gear-resource-total { grid-template-columns: var(--icon-tile) minmax(0,1fr); column-gap: .15rem; }
-  .gear-resource-total img { width: var(--icon-tile); height: var(--icon-tile); }
-  .gear-resource-total span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .gear-resource-total output { font-size: 1rem; text-align: center; }
+  .gear-bag label > span { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); }
+  .gear-main .gear-bag input[type="number"] { font-size: max(1rem, 16px); }
   .gear-route-detail { margin-top: .5rem; padding-block: .4rem; }
-  .gear-bag { padding-block: .15rem; }
   .gear-main .gear-preview-button { display: flex; align-items: center; gap: .7rem; text-align: start; border-bottom: 1px solid var(--signal-line); width: 100%; padding-block: .4rem; }
   .gear-preview-art { width: 2.75rem; height: 2.75rem; object-fit: contain; }
   .gear-preview-button > span { display: flex; flex-direction: column; gap: .15rem; font-size: .9rem; }
@@ -223,13 +209,11 @@
   .gear-route .gear-item-level { font-size: .75rem; }
   .gear-route .gear-item-mastery { font-size: .6rem; }
   .gear-route .gear-item-rarity { font-size: .55rem; }
-  .gear-main .gear-row { grid-template-columns: minmax(0,4.5rem) minmax(0,1fr); gap: .5rem; padding-block: .5rem; }
   .gear-level { font-size: 1.6rem; }
   .gear-rail { gap: .2rem; }
 }
 @media (max-width: 380px) {
   .gear-grid { gap: .35rem .65rem; }
-  .gear-main .gear-row { grid-template-columns: minmax(0,3.4rem) minmax(0,1fr); gap: .4rem; }
   .gear-main .gear-row.gear-change { grid-template-columns: 7rem minmax(0,1fr); gap: .4rem; }
   .gear-piece-info small, .gear-rarity { font-size: .7rem; }
   .gear-slot { font-size: .9rem; }
@@ -258,17 +242,15 @@
 .gear-main .gear-theory-link { display: inline-block; margin: .35rem 0; font-size: .85rem; color: var(--amber); }
 .gear-roles { margin: .3rem 0; padding-inline-start: 1.1rem; color: var(--ink-muted); font-size: .88rem; }
 .gear-piece-select { margin: .4rem 0; }
-.gear-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 /* The page's frame (bar, upload box, workspace, tabs, folds) is css/sheet.css, shared with Governor gear. */
 .gear-editor .gear-rail { margin-top: 0; }
 .gear-editor .gear-edit-hint { margin: .3rem 0 0; }
-.gear-editor .gear-bag { margin-top: .9rem; }
 .gear-main .gear-profile { flex-direction: row; align-items: center; gap: .8rem; margin: 0; }
 .gear-profile select { max-width: 18rem; }
 .gear-weights { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .2rem .8rem; }
 .gear-weight-grid { display: grid; grid-template-columns: auto repeat(3, minmax(0, 4.2rem)); gap: 0 .8rem; align-items: end; }
-.gear-weight-grid > span { font-size: .75rem; color: var(--ink-muted); text-align: center; }
+.gear-weight-grid > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; color: var(--ink-muted); text-align: center; }
 .gear-weight-grid > .gear-weight-stat { text-align: start; }
 .gear-main .gear-weight-grid input[type="number"] { font: 1.15rem var(--display-2); text-align: center; border-bottom-color: var(--signal-line); }
 .gear-main .gear-reforge-option { margin: 0; }
@@ -280,22 +262,15 @@
   .gear-profile select { max-width: none; min-height: 2.75rem; font-size: max(1rem, 16px); }
   .gear-main .gear-weight-grid input[type="number"] { font-size: max(1rem, 16px); }
 }
-/* Materials sit under the gear as one strip, as on Governor gear: icon, name, count. */
-.gear-editor .gear-bag { gap: .4rem; padding: .6rem 0 .3rem; }
-.gear-main .gear-editor .gear-bag label { display: flex; flex-direction: column; gap: .1rem; align-items: center; text-align: center; }
-.gear-editor .gear-bag label > span { max-width: 100%; font-size: .75rem; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gear-main .gear-editor .gear-bag input[type="number"] { text-align: center; border-bottom-color: var(--signal-line); }
-.gear-weight-grid > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 380px) {
   .gear-weights { grid-template-columns: minmax(0, 1fr); }
   .gear-weight-grid { grid-template-columns: auto repeat(3, minmax(0, 1fr)); }
 }
 
-/* Your gear — one card per troop, its four pieces in a 2×2 grid. */
-.gear-cards { display: grid; gap: .8rem; }
-.gear-card, .gear-answer-card { border: 1px solid var(--signal-line); padding: .45rem .6rem .6rem; }
-/* A set with red milestones has a longer stat line; the pieces sit at the foot so the three grids line up. */
-.gear-card, .gear-answer-card { display: flex; flex-direction: column; }
+/* Three troop cards in a row, with four pieces in each. Pin the pieces to the bottom
+   so that a longer line of stats does not move one grid out of line with the others. */
+.gear-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+.gear-card, .gear-answer-card { display: flex; flex-direction: column; border: 1px solid var(--signal-line); padding: .45rem .6rem .6rem; }
 .gear-card > .gear-card-grid, .gear-answer-card > .gear-card-grid { margin-top: auto; }
 .gear-card[data-included="false"] { opacity: .6; }
 .gear-card-head { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
@@ -343,16 +318,6 @@
 .gear-chest-alone tr + tr > * { border-top: 1px solid var(--signal-line); }
 .gear-main .gear-saving .gear-route { grid-template-columns: 3.5rem minmax(0, 1fr) 5rem; }
 .gear-saving .gear-route .gear-item { max-width: 3.5rem; }
-@media (max-width: 780px) {
-  .gear-card-grid .gear-item { max-width: 4.2rem; }
-  .gear-board { gap: .3rem; padding: .4rem; }
-  .gear-board .gear-item { max-width: 4.5rem; }
-  .gear-board-centre strong { font-size: 2rem; }
-  .gear-headline strong { font-size: 2.4rem; }
-  .gear-main .gear-saving .gear-route { grid-template-columns: 3rem minmax(0, 1fr) 4.5rem; }
-}
-@media (min-width: 1100px) { .gear-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 781px) and (max-width: 1099px) { .gear-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gear-card-grid .gear-tile-name { display: none; } }
 /* Before → after with the bag counted; the priority and XP reforge sit just above Spend now. */
 .gear-before-after-share { gap: .5rem; }
 .gear-before-after-share > span { color: var(--ink-muted); font-size: 1.6rem; }
@@ -388,6 +353,7 @@
 
 /* Two tabs on a phone: Your gear, The answer. On wider screens both columns show. */
 .gear-main .gear-views { display: none; scroll-margin-top: 4.5rem; }
+@media (width < 1100px) { .gear-card-grid .gear-tile-name { display: none; } }
 @media (max-width: 780px) {
   .gear-main .gear-views { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 .6rem; border: 1px solid var(--signal-line); background: var(--void); }
   .gear-main .gear-views button { min-height: 2.6rem; color: var(--ink-muted); font-weight: 700; border-bottom: 2px solid transparent; }
@@ -396,24 +362,24 @@
   #gear-forge[data-view="gear"] .gear-answer, #gear-forge[data-view="plan"] .gear-editor { display: none; }
   #gear-forge .sheet-answer { margin-top: 0; padding-top: 0; border-top: 0; }
   .gear-main .sheet-side > h2, .gear-main .sheet-answer > h2 { display: none; }
-  .gear-main .gear-editor .sheet-drop { padding: .4rem .6rem; margin-bottom: .5rem; }
-  .gear-main .gear-editor .sheet-drop span { display: none; }
+  .gear-main .gear-import-group .sheet-drop { padding: .4rem .6rem; }
   .gear-editor .gear-optimal .gear-headline strong, .gear-headline strong { font-size: 2rem; }
   .gear-optimal .gear-gloss { margin: .2rem 0; font-size: .8rem; }
   .gear-main .gear-switch { margin: .1rem 0 .3rem; }
-  /* The three troops side by side, each still a 2×2 grid, so all twelve pieces fit one screen. */
-  .gear-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+  .gear-cards { gap: .35rem; }
   .gear-card, .gear-answer-card { padding: .15rem .25rem .3rem; }
-  .gear-card-head { flex-direction: column; align-items: flex-start; gap: 0; }
   .gear-main .gear-card-open { min-height: 2rem; font-size: .9rem; }
   .gear-card-grid { gap: .15rem; }
   .gear-card-grid .gear-item { max-width: 3.4rem; }
   .gear-main .gear-card-grid .gear-row { padding: .05rem; gap: 0; }
-  .gear-card-grid .gear-tile-name { display: none; }
   .gear-card-grid .gear-item-level { font-size: .75rem; }
   .gear-card-grid .gear-item-mastery { font-size: .58rem; inset-block-end: .7rem; }
   .gear-card-grid .gear-item-rarity { font-size: .5rem; }
   .gear-card-grid .gear-tile-was { font-size: .58rem; }
+  .gear-board { gap: .3rem; padding: .4rem; }
+  .gear-board .gear-item { max-width: 4.5rem; }
+  .gear-board-centre strong { font-size: 2rem; }
+  .gear-main .gear-saving .gear-route { grid-template-columns: 3rem minmax(0, 1fr) 4.5rem; }
   .gear-main .gear-row.gear-step-row { grid-template-columns: 1rem 5.4rem minmax(0, 1fr); gap: .4rem; padding: .3rem 0; }
   .gear-step-art .gear-item { max-width: 2.5rem; }
   .gear-settings { margin-top: .4rem; padding-top: .3rem; }
@@ -446,7 +412,6 @@
 #gear-step-dialog .gear-tile-impact { color: var(--gain); }
 #gear-step-dialog [data-sign="down"] .gear-tile-impact { color: var(--ink-dim); }
 @media (max-width: 780px) {
-  .gear-answer-cards .gear-card-grid .gear-tile-name { display: none; }
   /* On a phone the "?" stands alone; its words stay for screen readers. */
   .gear-main .gear-import-group .explain { font-size: 0; gap: 0; padding: 0 .9rem; }
   .gear-import-group .explain::before { width: 1.5rem; height: 1.5rem; font-size: .9rem; }

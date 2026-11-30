@@ -32,18 +32,19 @@ import heroSpend from './hero-spend.mjs';
 import masterSpend from './master-spend.mjs';
 import heroGear from './hero-gear-engine.mjs';
 import governor from './governor-engine.mjs';
+import { buildingLevelRank } from '../packages/kingshot/building-levels.mjs';
 import { confirmed } from '../packages/kingshot/ledger.mjs';
 const catalogue = heroData.heroes;
 
 var BUILDINGS = (buildingData && buildingData.buildings) || [];
-var LADDER = [];
 var TC = BUILDINGS.find(function (b) { return b.id === 'town-center'; });
-if (TC) TC.levels.forEach(function (row) { LADDER.push(row.id); });
+var TOWN_RANKS = new Map();
+if (TC) TC.levels.forEach(function (row) { TOWN_RANKS.set(row.id, buildingLevelRank(row.id) - 1); });
 var TYPES = ['inf', 'arc', 'cav'], TROOP_BUILDING = { inf: 'barracks', arc: 'range', cav: 'stable' };
 var RARITY = { legendary: 3, epic: 2, rare: 1 };
 function find(id) { return BUILDINGS.find(function (b) { return b.id === id; }) || null; }
 // A level id on the Town Centre's ladder: -1 not built, null unknown or not a level.
-function rank(level) { if (level === '0') return -1; var at = LADDER.indexOf(level); return at < 0 ? null : at; }
+function rank(level) { return level === '0' ? -1 : TOWN_RANKS.get(level) ?? null; }
 function levels(snapshot) { return (snapshot.buildings && snapshot.buildings.levels) || {}; }
 function stageAt(level) {
   var at = rank(level);
@@ -62,7 +63,7 @@ function buildingSteps(snapshot, add) {
   var have = levels(snapshot), tc = have['town-center'];
   var at = tc === undefined ? null : rank(tc);
   if (at === null) { add('record', { what: 'town-center' }, 'town-centre/#town-buildings'); return; }
-  var next = TC.levels[at + 1], blocked = [];
+  var next = TC.levels[TC.levels.findIndex(function (row) { return row.id === tc; }) + 1], blocked = [];
   if (next) {
     var blockers = [];
     (next.requires || []).forEach(function (need) {

@@ -8,9 +8,8 @@
     "js/pages/kingdom.mjs",
     "js/pages/widgets.mjs",
     "js/unit-input.js",
-    "js/import-queue.js",
+    "js/pages/screen-import-launch.mjs",
     "js/simulator-draft.mjs",
-    "js/pages/screen-import.mjs",
     "js/server-age.js",
     "js/pages/site-guide.mjs"
   ],
@@ -23,7 +22,7 @@
   "after": [
     "js/deep-link.js"
   ],
-  "_globalsNote": "Modules (js/*.mjs) whose exports the page's classic scripts still read as a global. Remove an entry once nothing reads that global.",
+  "_globalsNote": "Modules whose exports classic scripts or separately bundled modules read as globals. Remove an entry once nothing reads that global.",
   "globals": {
     "js/alpine.mjs": "SiteAlpine",
     "js/battle-engine.mjs": "BattleEngine",
@@ -39,10 +38,12 @@
     "js/lead-account.mjs": "LeadAccount",
     "js/save-slots.mjs": "SiteSaveSlots",
     "js/simulator-draft.mjs": "SimulatorDraft",
+    "js/pages/screen-import-launch.mjs": "ScreenImportLaunch",
     "js/player-ledger.mjs": "PlayerLedger",
     "js/event-rules.mjs": "EventRules",
     "js/governor-engine.mjs": "Governor",
     "js/building-spend.mjs": "BuildingSpend",
+    "js/building-paths.mjs": "BuildingPathsEngine",
     "js/hero-spend.mjs": "HeroSpend",
     "js/master-spend.mjs": "MasterSpend",
     "js/troop-spend.mjs": "TroopSpend",

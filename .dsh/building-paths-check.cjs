@@ -2,7 +2,9 @@
 // Run: node .dsh/building-paths-check.cjs
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const E = require(path.join(root, 'js/building-paths.js'));
+const E = require(path.join(root, 'js/building-paths.mjs'));
+const ruleExports = require('../packages/kingshot/package.json').exports;
+const { buildingLevelRank } = require('../packages/kingshot/' + ruleExports['./building-levels']);
 const D = JSON.parse(fs.readFileSync(path.join(root, '_data/building_paths.json'), 'utf8'));
 
 // Data: 20 buildings, every prerequisite names a known building and one of its levels.
@@ -20,6 +22,12 @@ for (const b of planner.buildings) for (const l of b.levels) if (l.cost) for (co
 
 // Ranks follow the game's order.
 assert.deepEqual(['0', '1', '30', '30-1', '30-4', 'TG 1', 'TG1-1', 'TG 2', 'TG 10'].map(E.rank), [0, 1, 30, 31, 34, 35, 36, 40, 80]);
+assert.deepEqual(['TG1', 'TG 1-1', 24, '24-2', 'TG2-9'].map(E.rank), [35, 36, 24, 26, 49]);
+assert.deepEqual([undefined, null, '', '?'].map(E.rank), [0, 0, 0, NaN]);
+assert.deepEqual(['TG1', 'TG 1-1', 24, '24-2', 'TG2-9', null].map(level => buildingLevelRank(level)), [35, 36, 24, null, null, null]);
+for (const [at, level] of planner.buildings.find(b => b.id === 'town-center').levels.entries()) {
+  assert.equal(buildingLevelRank(level.id), at + 1, level.id);
+}
 
 // The question that started it: Town Center 2 → 3 needs House 1 at 2.
 let p = E.plan(D, { building: 'town-center', level: '3' }, { 'town-center': '2', 'house-1': '1' });
@@ -119,7 +127,9 @@ assert.equal(E.plan(D, [{ building: 'academy', level: '5' }, { building: 'embass
 const page = fs.readFileSync(path.join(root, 'buildings/index.html'), 'utf8');
 const script = fs.readFileSync(path.join(root, 'js/pages/building-paths.mjs'), 'utf8');
 const pages = JSON.parse(fs.readFileSync(path.join(root, '_data/pages.json'), 'utf8'));
-assert.ok(pages.buildings.scripts.indexOf('../js/building-paths-sheet.js') > pages.buildings.scripts.indexOf('../js/building-paths.js'));
+const engine = pages.buildings.scripts.indexOf('../js/building-paths.mjs');
+assert.ok(engine >= 0 && pages.buildings.scripts.indexOf('../js/building-paths-sheet.js') > engine);
+assert.equal(require('../_data/boot.json').globals['js/building-paths.mjs'], 'BuildingPathsEngine');
 assert.ok(pages.buildings.scripts.indexOf('../js/building-paths-sheet.js') > pages.buildings.scripts.indexOf('../js/page-sheet.js'));
 assert.ok(pages.buildings.scripts.includes('../js/pages/building-paths.mjs'));
 assert.ok(!pages.home.scripts.some(s => s.includes('building-paths')), 'home never loads the paths');

@@ -16,6 +16,7 @@ import gearEngine from './hero-gear-engine.mjs';
 import buildingSpend from './building-spend.mjs';
 import troopSpend from './troop-spend.mjs';
 import masterSpend from './master-spend.mjs';
+import { bestItemRate, topItemRate } from '../packages/kingshot/event-rates.mjs';
 import { confirmed } from '../packages/kingshot/ledger.mjs';
 
 // Speedup balances are minutes. General speedups can pay for any timer, so they score wherever a speedup row does.
@@ -52,11 +53,10 @@ function context(snapshot) { return { score: { gear: governorGain(snapshot, 'gea
 /* Points a building plan's Truegold and Tempered Truegold score in an event, each on its
    best day. Totals follow the player's priorities; the points-only plan is the ceiling. */
 function buildingPoints(plan, event) {
-  var total = 0;
+  var total = 0, days = rules.days(event);
   buildingSpend.ITEMS.forEach(function (id) {
-    var amount = plan.items[id].amount, best = 0;
-    rules.days(event).forEach(function (entry) { entry.rows.forEach(function (row) { (row.items || []).forEach(function (item) { if (item.id === id && item.rate > best) best = item.rate; }); }); });
-    total += (amount || 0) * best;
+    var amount = plan.items[id].amount, best = bestItemRate(days, id);
+    total += (amount || 0) * (best?.rate ?? 0);
   });
   return total;
 }
@@ -134,18 +134,7 @@ function troopDay(days) { return days.reduce(function (found, result) { return r
 function topRate(id) {
   if (/^hero-widget-chest-gen[1-7]$/.test(id)) id = heroes.WIDGET_ITEM;
   if (id === masterSpend.GENERAL) id = masterSpend.EMBLEM;
-  var out = null;
-  Object.keys(data.events).forEach(function (event) {
-    data.events[event].forEach(function (entry) {
-      entry.rows.forEach(function (row) {
-        var each = null;
-        if (row.items) row.items.forEach(function (item) { if (item.id === id) each = item.rate; });
-        else if (/^speedup-/.test(id) && (speedupKinds(row) || []).includes(id.slice(8))) each = rate(row);
-        if (each && (!out || each > out.rate)) out = { event: event, day: entry.day, rate: each };
-      });
-    });
-  });
-  return out;
+  return topItemRate(data.events, id);
 }
 var calculators = new WeakMap();
 function forLedger(store) {

@@ -5,8 +5,10 @@ import { destinationOf, applyDestination, undoDestination } from '../import-dest
 import { applyCapture, reviewCapture } from '../capture-destinations.mjs';
 import { openIslandCopy } from '../island-handoff.mjs';
 import { slotId, slotIsCurrent, slotKey } from '../save-slots.mjs';
+import { importKind } from './screen-import-launch.mjs';
+import '../import-queue.js';
 
-const script = new URL(document.currentScript.src);
+const script = new URL(import.meta.url);
 const site = new URL('../', script);
 const readerUrl = new URL('screen-import-reader.mjs', script);
 readerUrl.search = script.search;
@@ -31,20 +33,12 @@ function restoreView(key, scope) {
   } catch (_) { /* Storage is optional. */ }
   return { id: null, views: {}, edits: {}, undo: null };
 }
-const imageFile = file => file && (/^image\//.test(file.type) ||
-  (!file.type && /\.(avif|bmp|gif|heic|heif|jpe?g|png|tiff?|webp)$/i.test(file.name)));
-const captureType = type => /^application\/(?:vnd\.tcpdump\.pcap|x-pcap(?:ng)?)$/i.test(type);
-const captureFile = file => file && (/\.(?:pcap|pcapng)$/i.test(file.name) || captureType(file.type));
-const importFile = file => captureFile(file) || imageFile(file);
 const isCapture = entry => entry?.kind === 'capture';
-const isEditor = target => target?.closest?.('input, textarea, [contenteditable]:not([contenteditable="false"])');
 const waiting = entry => entry.status === 'queued' || entry.status === 'reading';
 const byTime = (a, b) => a.lastModified - b.lastModified || a.added - b.added;
 const uncertain = p => p.value == null || !(p.confidence >= 0.75);
 const ledger = () => Alpine.store('ledger').store;
 const guest = () => Alpine.store('ledger').guest;
-
-Alpine.store('importInbox', { expanded: false, count: '', reading: false });
 
   // Every number in the dock is written the way the page's language writes
   // it: 805,510,000 · 805.510.000 · 805 510 000.
@@ -211,12 +205,11 @@ function needsCheck(entry, p, conflicts) {
   return uncertain(p) || conflicts.has(p.id) || entry.edits[p.id]?.invalid === true;
 }
 
-Alpine.data('screenImport', () => {
+function createController(close) {
   const scope = { slotId: slotId(), kind: guest() ? 'guest' : 'save' };
   const viewKey = slotKey(VIEW_KEY), database = slotKey(QUEUE_DB);
   const view = restoreView(viewKey, scope), urls = new Map();
-  let self, queue, queueReady, reader, reading = false, opener = null, done = 0, download = null;
-  let focusOnOpen = false;
+  let self, queue, queueReady, reader, reading = false, done = 0, download = null;
   let entries = [], activeId = view.id, conflicts = new Map(), added = 0;
   const active = () => entries.find(entry => entry.id === activeId);
   const inbox = () => Alpine.store('importInbox');
@@ -355,7 +348,7 @@ Alpine.data('screenImport', () => {
     const id = activeId;
     self.$nextTick(() => {
       const entry = active();
-      if (id === activeId && self.expanded) self.$refs.body.scrollTop = (isCapture(entry) ? entry.capture?.top : view.views[id]?.top) || 0;
+      if (id && id === activeId && self.expanded) self.$refs.body.scrollTop = (isCapture(entry) ? entry.capture?.top : view.views[id]?.top) || 0;
     });
   }
   function select(id, keepScroll = false) {
@@ -368,13 +361,6 @@ Alpine.data('screenImport', () => {
     conflicts = laterValues(entry);
     persistView();
     refresh();
-    scrollToSelection();
-  }
-  function open(trigger, focus = true) {
-    if (self.expanded) return;
-    opener = trigger || document.getElementById('import-launch');
-    focusOnOpen = focus;
-    inbox().expanded = true;
     scrollToSelection();
   }
   async function forget(entry) {
@@ -396,15 +382,12 @@ Alpine.data('screenImport', () => {
     await queue.remove(entry.id);
   }
 
-  function add(files) {
-    const inputs = Array.from(files || []).filter(importFile);
-    if (!inputs.length) return;
-    open(null, false);
+  function addFiles(inputs) {
     self.msg = null;
     const now = Date.now();
     const batch = inputs.map(file => ({
       id: crypto.randomUUID(), hash: null, name: file.name || tr('import.pasted', 'Pasted screenshot'),
-      kind: captureFile(file) ? 'capture' : 'image',
+      kind: importKind(file),
       added: added = Math.max(now, added + 1), lastModified: file.lastModified || now,
       blob: file, status: 'queued', proposals: [], edits: {}
     }));
@@ -520,48 +503,6 @@ Alpine.data('screenImport', () => {
 
     init() {
       self = this;
-      document.addEventListener('click', event => {
-        const trigger = event.target.closest?.('[data-screen-import]');
-        if (!trigger) return;
-        event.preventDefault();
-        if (trigger.dataset.screenImport === 'toggle' && this.expanded) { this.close(); return; }
-        open(trigger, trigger.dataset.screenImport !== 'pick');
-        if (trigger.dataset.screenImport === 'pick') this.pick();
-      });
-      let dragZone = null;
-      const endDrag = () => {
-        delete document.documentElement.dataset.screenImportDrag;
-        if (dragZone) { delete dragZone.dataset.dragging; dragZone = null; }
-      };
-      document.addEventListener('dragover', event => {
-        const transfer = event.dataTransfer;
-        if (event.defaultPrevented || isEditor(event.target) || !transfer?.types.includes('Files')) return;
-        if (transfer.items.length && !Array.from(transfer.items).some(item => item.kind === 'file' &&
-          (!item.type || item.type.startsWith('image/') || item.type === 'application/octet-stream' || captureType(item.type)))) return;
-        event.preventDefault();
-        transfer.dropEffect = 'copy';
-        const zone = event.target.closest?.('[data-screen-import-drop]');
-        if (zone !== dragZone) { endDrag(); dragZone = zone; }
-        document.documentElement.dataset.screenImportDrag = '';
-        if (dragZone) dragZone.dataset.dragging = 'true';
-      });
-      document.addEventListener('dragleave', event => { if (!event.relatedTarget) endDrag(); });
-      document.addEventListener('dragend', endDrag);
-      document.addEventListener('drop', event => {
-        endDrag();
-        if (event.defaultPrevented || isEditor(event.target)) return;
-        const files = Array.from(event.dataTransfer?.files || []).filter(importFile);
-        if (!files.length) return;
-        event.preventDefault();
-        add(files);
-      });
-      document.addEventListener('paste', event => {
-        if (event.defaultPrevented || isEditor(event.target)) return;
-        const files = Array.from(event.clipboardData?.files || []).filter(imageFile);
-        if (!files.length) return;
-        event.preventDefault();
-        add(files);
-      });
       window.addEventListener('pagehide', () => {
         this.rememberScroll();
         // A page can be kept alive in the back-forward cache after navigation.
@@ -602,13 +543,6 @@ Alpine.data('screenImport', () => {
       const url = new URL(location.href);
       url.searchParams.delete('guest');
       location.assign(url.href);
-    },
-    syncDock(dock) {
-      dock.hidden = !this.expanded;
-      if (!dock.hidden && focusOnOpen) {
-        focusOnOpen = false;
-        this.$refs.heading.focus({ preventScroll: true });
-      }
     },
     get hasFiles() { this.queueRev; return entries.length > 0; },
     get reading() { this.queueRev; return entries.some(waiting); },
@@ -814,13 +748,13 @@ Alpine.data('screenImport', () => {
       return rows;
     },
 
-    close() {
-      if (!this.expanded) return;
+    close,
+    scrollToSelection,
+    addFiles,
+    beforeClose() {
       this.rememberScroll();
       persistView();
-      inbox().expanded = false;
       this.replacing = false;
-      opener?.focus({ preventScroll: true });
     },
     rememberScroll() {
       if (!this.expanded || !activeId || !this.$refs.body) return;
@@ -829,8 +763,6 @@ Alpine.data('screenImport', () => {
         if (entry.capture) entry.capture.top = top;
       } else if (entry) viewOf(activeId).top = top;
     },
-    pick() { this.$refs.files.click(); },
-    add(input) { const files = Array.from(input.files || []); input.value = ''; add(files); },
     select,
     toggleFilter() {
       if (!activeId) return;
@@ -932,4 +864,15 @@ Alpine.data('screenImport', () => {
       } catch (err) { say(...(ERRORS[err?.code] || ERRORS.changed)); }
     }
   };
-});
+}
+
+export function mountScreenImport(dock, close) {
+  Alpine.data('screenImport', () => createController(close));
+  Alpine.mutateDom(() => {
+    // Clear the ignored tree before initialising its bindings.
+    Alpine.destroyTree(dock);
+    dock.removeAttribute('x-ignore');
+    Alpine.initTree(dock);
+  });
+  return Alpine.$data(dock);
+}
