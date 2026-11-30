@@ -19,7 +19,7 @@ function shade(hex, k) {
 // A preset's or a saved plan's small picture, for the carousel and the preset list.
 export function thumb(cv, ex, def) {
   var x = cv.getContext("2d"), w = cv.width / (N * 2 + 16), h = w / 2, ox = cv.width / 2, oy = (cv.height - N * 2 * h) / 2;
-  function cell(r, c, col) { var px = ox + (c - r) * w, py = oy + (c + r) * h; x.fillStyle = col; x.beginPath(); x.moveTo(px, py); x.lineTo(px + w, py + h); x.lineTo(px, py + 2 * h); x.lineTo(px - w, py + h); x.fill(); }
+  function cell(r, c, col) { var px = ox + (c - r) * w, py = oy + (2 * N - c - r - 2) * h; x.fillStyle = col; x.beginPath(); x.moveTo(px, py); x.lineTo(px + w, py + h); x.lineTo(px, py + 2 * h); x.lineTo(px - w, py + h); x.fill(); }
   function diamond(m, col) { x.fillStyle = col; x.beginPath(); x.moveTo(ox + 0 * w, oy - 2 * m * h); x.lineTo(ox + (N + 2 * m) * w, oy + N * h); x.lineTo(ox, oy + (2 * N + 2 * m) * h); x.lineTo(ox - (N + 2 * m) * w, oy + N * h); x.fill(); }
   x.fillStyle = SEA_MID; x.fillRect(0, 0, cv.width, cv.height);
   diamond(6, LAGOON); diamond(3, SAND);
@@ -53,11 +53,12 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
     var deck = parts.deck;
 
     function gx(r, c) { return (c - r) * TW / 2; }
-    function gy(r, c) { return (c + r) * TH / 2; }
+    // Game coordinates increase towards the far corner. Keep the saved grid unchanged.
+    function gy(r, c) { return (2 * N - c - r) * TH / 2; }
     function toScreen(x, y) { return [(x - cam.x) * cam.s + vw / 2, (y - cam.y) * cam.s + vh / 2]; }
     function toWorld(sx, sy) { return [(sx - vw / 2) / cam.s + cam.x, (sy - vh / 2) / cam.s + cam.y]; }
     function cellAt(sx, sy) {
-      var w = toWorld(sx, sy), a = w[0] / (TW / 2), b = w[1] / (TH / 2);
+      var w = toWorld(sx, sy), a = w[0] / (TW / 2), b = 2 * N - w[1] / (TH / 2);
       return [Math.floor((b - a) / 2), Math.floor((b + a) / 2)];
     }
     function corners(r, c, h, w) {
@@ -74,7 +75,7 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
       ctx.closePath();
     }
     function visible(x, y, w, h) { return x + w >= left && x <= right && y + h >= top && y <= bottom; }
-    function byDepth(a, b) { return (a.r + a.h + a.c + a.w) - (b.r + b.h + b.c + b.w) || a.c - b.c; }
+    function byDepth(a, b) { return (b.r + b.c) - (a.r + a.c) || a.c - b.c; }
     function clampScale(s) { return Math.max(0.2, Math.min(4, s)); }
 
     function resize() {
@@ -151,11 +152,11 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
       for (var marker of model.unmapped) {
         if (marker.cell == null) continue;
         var r = Math.floor(marker.cell / N), c = marker.cell % N;
-        var x = gx(r, c), y = gy(r, c);
-        if (!visible(x - TW / 2, y, TW, TH)) continue;
+        var x = gx(r + 0.5, c + 0.5), y = gy(r + 0.5, c + 0.5);
+        if (!visible(x - TW / 2, y - TH / 2, TW, TH)) continue;
         outline(r, c, 1, 1, 'rgba(225,169,87,0.32)', '#FFE0A2');
         ctx.fillStyle = '#5E381A';
-        ctx.beginPath(); ctx.arc(x, y + TH / 2, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
       }
       if (ui.cardId != null && model.pieces.has(ui.cardId)) {
         var sp = model.pieces.get(ui.cardId);
@@ -320,7 +321,7 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
       if (f) ctx.drawImage(image, f[0], f[1], f[2], f[3], x + f[4], y + f[5], f[2] / 2, f[3] / 2);
     }
     function drawTileFamily(d, r, c, deferWaterEdge) {
-      var frames = tileFrames(d.tileType, connectedMask(model, r, c, d), r * N + c);
+      var frames = tileFrames(d.tileType, connectedMask(model, r, c, d, true), r * N + c);
       if (!frames) return false;
       var image = art.image('board-tiles.webp');
       if (!image) return false;
@@ -391,7 +392,7 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
         }
       }
       if (ui.pending && !confirmBox.hidden) {
-        var e = toScreen(gx(ui.pending.r + ui.pending.h, ui.pending.c + ui.pending.w), gy(ui.pending.r + ui.pending.h, ui.pending.c + ui.pending.w));
+        var p = ui.pending, e = toScreen(gx(p.r + p.h / 2, p.c + p.w / 2), gy(p.r, p.c));
         var cw = confirmBox.offsetWidth;
         confirmBox.style.left = Math.max(8, Math.min(vw - cw - 8, e[0] - cw / 2)) + 'px';
         confirmBox.style.top = Math.min(vh - 140, e[1] + 10) + 'px';
