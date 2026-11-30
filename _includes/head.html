@@ -34,12 +34,12 @@ window.__bhAfterPaint = (function () {
 <link rel="stylesheet" href="{{ p.depth }}css/ascii-frames.css?v={{ site.time | date: '%s' }}">
 <script>
 /* The shared stills paint first. Fetch a scene's motion only when the scene
-   enters the viewport, or when opening the deck makes its covers available. */
+   enters the viewport, or when the contents page opens on the current page's scene. */
 window.__bhAfterPaint(function () {
   if (!window.matchMedia) return;
   var media = '(prefers-reduced-motion: no-preference)', motion = matchMedia(media);
   var scenes = {{ site.data.ascii_motion.shared | jsonify }}, selectors = Object.keys(scenes);
-  var deck = document.getElementById('page-deck'), deckLoaded = false;
+  var deck = document.getElementById('page-contents'), deckLoaded = false;
   var loaded = Object.create(null), targets, observer;
 
   function load(selector) {
@@ -135,12 +135,6 @@ window.__BH_BUILD = '{{ site.time | date: "%s" }}';
 (function () {
   var root = document.documentElement;
   var here = location.href.split(/[?#]/)[0];
-  var deckTarget = '';
-  try {
-    deckTarget = sessionStorage.getItem('bh:deck') || '';
-    sessionStorage.removeItem('bh:deck');
-  } catch (e) {}
-  if (deckTarget === location.pathname) { root.setAttribute('data-entry', 'deck'); return; }
   var from = '';
   try {
     from = sessionStorage.getItem('bh:fold') || '';

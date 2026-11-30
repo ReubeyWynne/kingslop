@@ -250,7 +250,7 @@
 .ascii-ambient > span:nth-child(16)::before { animation-delay: -11s; }
 .ascii-ambient > span:nth-child(17)::before { animation-delay: -1.5s; }
 .ascii-ambient > span:nth-child(18)::before { animation-delay: -9.5s; }
-html.deck-open .dust .ascii-ambient > span::before { animation-play-state: paused; }
+html.contents-open .dust .ascii-ambient > span::before { animation-play-state: paused; }
 
 /* ─── Placement in the page ───────────────────────────── */
 /* Illustrations live in the margin of the manuscript, not in the text flow. */
@@ -285,7 +285,7 @@ html.deck-open .dust .ascii-ambient > span::before { animation-play-state: pause
   }
 }
 
-/* ─── Page deck covers ────────────────────────────────── */
+/* ─── The contents page's cover: the current page's scene ─ */
 .deck-ascii {
   position: absolute;
   top: 50%;
@@ -312,20 +312,13 @@ html.deck-open .dust .ascii-ambient > span::before { animation-play-state: pause
    the stars and the bear dim on their own instead. */
 .deck-ascii .ascii-mini--aurora .aurora-dim { display: none; }
 .deck-ascii .ascii-mini--aurora :is(.aurora-stars, .aurora-bear, .aurora-trace) { opacity: .45; }
-.deck-atmosphere { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
 
-/* Only the cover in front animates; the rest hold their frame. The ring's
-   copies of that cover run with it, so settling back from a copy onto the
-   real cover shows the same frame. */
+/* The scene runs only while the contents page shows; closed, it holds its
+   frame, so a closed dialog never steps a scene nobody can see. */
 .deck-ascii *, .deck-ascii *::before, .deck-ascii *::after { animation-play-state: paused !important; }
-.page-deck[open] .deck-card.is-running .deck-ascii *,
-.page-deck[open] .deck-card.is-running .deck-ascii *::before,
-.page-deck[open] .deck-card.is-running .deck-ascii *::after { animation-play-state: running !important; }
-/* While the sheet slides, its scenes hold their frame, so the moving layer
-   is drawn once rather than at every step of a scene. */
-.page-deck[open].is-moving .deck-card.is-running .deck-ascii *,
-.page-deck[open].is-moving .deck-card.is-running .deck-ascii *::before,
-.page-deck[open].is-moving .deck-card.is-running .deck-ascii *::after { animation-play-state: paused !important; }
+.page-contents.is-on .deck-ascii *,
+.page-contents.is-on .deck-ascii *::before,
+.page-contents.is-on .deck-ascii *::after { animation-play-state: running !important; }
 
 /* ─── Reduced motion: every scene rests on its first frame ─ */
 @media (prefers-reduced-motion: reduce) {

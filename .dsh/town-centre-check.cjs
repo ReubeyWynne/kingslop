@@ -212,10 +212,10 @@ assert.deepEqual(R.missing('troops-t11-rate'), { kind: 'rate', tier: 11 });
 
 // Page wiring: navigation, scripts, deck scene, dictionaries and copy keys.
 const nav = require('../_data/nav.json'), pages = require('../_data/pages.json');
-// The Town Centre sits outside the page ring: a fixed button in the deck and a ledger link, never a card.
+// The Town Centre sits outside the page ring: the first row of the contents page and a ledger link.
 assert.equal(nav.filter(n => n.self === 'town').length, 0);
 assert.ok(!pages.town.swipePrev && !pages.town.swipeNext);
-assert.ok(fs.readFileSync('_includes/page-deck.html', 'utf8').includes('class="deck-town" href="{{ p.depth }}town-centre/"'));
+assert.equal(require('../_data/contents.json').groups[0].pages[0].self, 'town');
 assert.ok(!fs.readFileSync('_includes/ascii/deck-scene.html', 'utf8').includes("'town'"));
 for (const script of ['event-data.js', 'governor-data.js', 'event-rules.mjs', 'governor-engine.mjs', 'hero-gear-engine.mjs', 'hero-data.js', 'hero-spend.mjs', 'building-data.js', 'building-spend.mjs', 'troop-data.js', 'troop-spend.mjs', 'town-centre-engine.mjs', 'hero-points.js', 'pages/town-centre.mjs']) assert.ok(pages.town.scripts.includes('../js/' + script), script);
 assert.ok(pages.town.scripts.indexOf('../js/town-centre-engine.mjs') < pages.town.scripts.indexOf('../js/pages/town-centre.mjs'));

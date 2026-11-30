@@ -43,9 +43,9 @@ function motionRequests(page) {
 }
 
 async function openDeck(page) {
-  await page.waitForFunction(() => document.querySelector('#ledger-btn').getAttribute('aria-controls') === 'page-deck');
+  await page.waitForFunction(() => document.querySelector('#ledger-btn').getAttribute('aria-controls') === 'page-contents');
   await page.locator('#ledger-btn').click();
-  await page.locator('#page-deck[open]').waitFor();
+  await page.locator('#page-contents.is-on').waitFor();
 }
 
 async function checkDelivery(browser, base) {
@@ -90,11 +90,11 @@ async function checkDelivery(browser, base) {
   assert.deepEqual([...requests].sort(), [...firstView, ...hearth].sort(), 'scrolling fetches the hearth and nothing else');
 
   await openDeck(page);
-  const deckFiles = await page.locator('#page-deck').evaluate((deck, shared) =>
+  const deckFiles = await page.locator('#page-contents').evaluate((deck, shared) =>
     Object.entries(shared).flatMap(([selector, files]) => deck.querySelector(selector) ? files : []), shared);
   await waitForMotion(page, deckFiles);
   assert.deepEqual([...requests].sort(), [...new Set([...firstView, ...hearth, ...deckFiles])].sort(),
-    'opening the deck fetches its covers without downloading any sheet twice');
+    'opening the contents page fetches its cover without downloading any sheet twice');
   await page.close();
 
   const reduced = await browser.newPage({ viewport, reducedMotion: 'reduce' });
@@ -103,8 +103,8 @@ async function checkDelivery(browser, base) {
   await reduced.locator('.ascii-hearth').scrollIntoViewIfNeeded();
   await openDeck(reduced);
   await reduced.evaluate(() => new Promise(resolve => window.__bhAfterPaint(() => requestAnimationFrame(resolve))));
-  assert.deepEqual(reducedRequests, [], 'reduced motion never fetches keyframes, even on scroll or deck open');
-  const content = await reduced.locator('.deck-card.is-selected .ascii-campfire .flame')
+  assert.deepEqual(reducedRequests, [], 'reduced motion never fetches keyframes, even on scroll or when the contents page opens');
+  const content = await reduced.locator('#page-contents .contents-cover .ascii-campfire .flame')
     .evaluate(el => getComputedStyle(el, '::before').content);
   assert.ok(content.length > 2 && content !== 'none', 'the reduced-motion cover retains its still');
   await reduced.close();
@@ -120,7 +120,7 @@ async function checkDelivery(browser, base) {
   await helm.scrollIntoViewIfNeeded();
   await waitForMotion(narrow, shared['.ascii-mini--helm']);
   await narrow.close();
-  console.log('ASCII delivery: first-paint still, visible and hidden scenes, deck loading, and reduced motion');
+  console.log('ASCII delivery: first-paint still, visible and hidden scenes, the contents-page cover, and reduced motion');
 }
 
 // [name, page, selector, seconds per authored frame, frames in one loop, widths]
@@ -135,11 +135,11 @@ const scenes = [
   ['march', '/vikings-vengeance/guide/', '.ascii-march-band', 1 / 8, 96],
   ['banner', '/swordland-showdown/', '.ascii-mini--banner', 0.15, 24],
   ['castle', '/castle-battle/', '.castle-heading .ascii-mini--castle', 1 / 12, 733],
-  ['castle-card', '/castle-battle/', '.deck-card.is-selected .ascii-mini--castle', 1 / 12, 733],
+  ['castle-card', '/castle-battle/', '#page-contents .contents-cover .ascii-mini--castle', 1 / 12, 733],
   ['crown', '/vip-calculator/', '.ascii-mini--crown', 0.25, 32],
   ['dice', '/battle-simulator/', '.ascii-mini--dice', 0.224, 25],
   ['moon', '/events/', '.ascii-mini--moon', 19.6 / 112, 112],
-  ['moon-card', '/events/', '.deck-card.is-selected .ascii-mini--moon', 19.6 / 112, 112],
+  ['moon-card', '/events/', '#page-contents .contents-cover .ascii-mini--moon', 19.6 / 112, 112],
   ['helm', '/heroes/', '.ascii-mini--helm', 0.25, 32, [1024]],
   ['seal', '/governor-gear/', '.ascii-mini--seal', 0.25, 32, [1024]],
   ['tome', '/masters/', '.ascii-mini--tome', 1 / 6, 48, [1024]],
@@ -165,9 +165,7 @@ withBrowser({ root }, async ({ browser, origin: base }) => {
       await page.goto(destination.href, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
       if (name.endsWith('-card')) {
-        await page.waitForFunction(() => document.querySelector('#ledger-btn').getAttribute('aria-controls') === 'page-deck');
-        await page.locator('#ledger-btn').click();
-        await page.waitForFunction(token => document.querySelector('.deck-card.is-selected')?.dataset.page === token, name === 'castle-card' ? 'castle' : 'kvksg');
+        await openDeck(page);
       }
       await page.addStyleTag({ content: '.topbar, .toc { visibility: hidden !important; }' });
       // Open the collapsed section the scene sits in.

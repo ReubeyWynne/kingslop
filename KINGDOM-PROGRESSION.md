@@ -22,7 +22,7 @@ Ledger subscriptions keep the context indicator, timeline and existing hero cont
 
 ## UI scope
 
-The shared layout includes a compact link to the progression editor on every page. The timeline is also linked from the ledger drawer. It is deliberately outside the page-deck ring, like the Town Centre, to avoid adding another item to the desktop strip.
+The shared layout includes a compact link to the progression editor on every page. The timeline is also linked from the ledger drawer. It is deliberately outside the ring that the pill steps through, like the Town Centre, and the contents page lists it in the kingdom group.
 
 Both the Heroes page and Town Centre use the existing shared hero directory. They default to the saved generation. Selecting a specific generation in the existing Generation filter temporarily browses that generation, including upcoming heroes, without changing saved progression. Clearing or resetting the filter restores the saved kingdom cutoff. Upcoming heroes are labelled. Resetting the ordinary directory filters retains the kingdom setting. Existing calculators, spending totals, saved heroes and building levels are unchanged in this slice. Future consumers should use `availability()` rather than derive every feature from hero generation.
 
