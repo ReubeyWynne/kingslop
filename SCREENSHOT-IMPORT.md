@@ -56,9 +56,10 @@ The lazily loaded `js/capture-import-worker.mjs` streams the file into the [port
 
 Use **Open Island copy** to inspect the layout, warehouse and buff sources without changing the saved plan. Opening it from another page carries only the Island snapshot in a one-time handoff to the same save slot. Save any account facts that you want to keep before leaving the inbox. Use **Replace saved plan** in the Island details to adopt this copy, or **Back to mine** to return without saving it. Guests must use **Load mine** before opening an adoptable copy.
 
-Saved percentages appear under **Saved Island buffs** when you exit the full-screen board. The details show the buildings and owned skins that contributed to the adopted capture. The importer skips totals if it cannot identify a contributor or read its level. It can still open the layout. Warehouse stacks do not grant buffs. Flat bonuses such as deployment capacity do not enter the percentage list.
+Saved percentages appear under **Saved Island buffs** in the normal page view. The details show the buildings and owned wonders that contributed to the adopted capture. The importer skips totals if it cannot identify a contributor or read its level. It can still open the layout. Warehouse stacks do not grant buffs. Flat bonuses such as deployment capacity do not enter the percentage list.
 
-**Owned decorations** groups saved buffs with a searchable, paged roster. Open a decoration to see its count and its contribution in the adopted capture. An adopted capture distinguishes placed copies from warehouse stock. A manual count takes precedence, and editing the plan does not change the captured counts.
+**Owned decorations** groups saved buffs with a searchable tile grid. Open a decoration to see its count and its contribution in the adopted capture. An adopted capture distinguishes placed copies from warehouse stock. A manual count takes precedence, and editing the plan does not change the captured counts.
+The Wonders group includes Golden Sunset Lighthouse and Harbor of Hope. You can record their levels without changing the saved capture totals.
 The board and its previews match the game's near and far corners without changing saved grid coordinates.
 
 `js/capture-proposals.mjs` uses `_data/capture-catalogue.json`. Regenerate it with `python .dsh/build-capture-data.py` and the sibling `game-of-kingshot-re/data` tables, or pass that directory as an argument. The catalogue contains selected mined IDs, labels and level bounds, not the full client tables or any observed player data.

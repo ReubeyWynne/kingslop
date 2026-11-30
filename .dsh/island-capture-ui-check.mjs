@@ -136,10 +136,10 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await details.locator('summary', { hasText: 'Warehouse' }).click();
     await details.locator('[data-island-stock]').filter({ hasText: 'Reservoir' }).waitFor();
     await details.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: 'Fill the screen with the board' }).press('Enter');
     await page.getByRole('button', { name: 'Leave full screen and show the page' }).press('Enter');
     await page.getByRole('button', { name: 'Fill the screen with the board' }).waitFor();
     assert.equal(await page.locator('.island-corner .island-full').count(), 1);
-    await page.getByText('Manage decorations', { exact: true }).click();
     await page.getByRole('searchbox', { name: 'Find a decoration' }).fill('Reservoir');
     await page.locator('[data-decoration="build_7001"] summary').click();
     const reservoir = page.getByRole('spinbutton', { name: 'Owned count: Reservoir' });
@@ -173,6 +173,7 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await imported.click();
     await details.locator('[data-island-buff-sources] summary').click();
     assert.match(await details.locator('[data-island-source="10101"]').innerText(), /Windmill · Lv 3 · \+1\.5%/);
+    assert.match(await details.locator('[data-island-source="10115"]').innerText(), /Golden Sunset Lighthouse · Lv 2 · \+2%/);
     await details.getByRole('button', { name: 'Close' }).click();
     assert.deepEqual(await buffs(), {}, 'opening a calculable copy does not save its buffs');
     assert.equal(await readPlan(), null);
@@ -199,7 +200,6 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await savedBuffs.waitFor({ state: 'hidden' });
     assert.deepEqual(await buffs(), {}, 'undo clears first-time Island buffs from the ledger and page');
     assert.equal(await readPlan(), null);
-    await page.getByText('Manage decorations', { exact: true }).click();
     await page.getByRole('searchbox', { name: 'Find a decoration' }).fill('Noel Go Round');
     await page.locator('[data-decoration="build_7114"] summary').click();
     const seasonal = page.getByRole('spinbutton', { name: 'Owned count: Noel Go Round' });
@@ -207,8 +207,6 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await seasonal.press('Tab');
     await page.waitForFunction(() => PlayerLedger.shared().balance('island-piece-7114').amount === 2);
     await page.reload();
-    await showPage();
-    await page.getByText('Manage decorations', { exact: true }).click();
     await page.getByRole('searchbox', { name: 'Find a decoration' }).fill('Noel Go Round');
     await page.locator('[data-decoration="build_7114"] summary').click();
     assert.equal(await seasonal.inputValue(), '2');
