@@ -7,7 +7,7 @@ const expected = {
   accounts: [{ id: '1', name: 'Synthetic 1', kingdom: 9001, sections: {
     backpack: { at, rows: [{ id: 500240, count: 17 }, { id: 200101, count: 2 }, { id: 200102, count: 3 }] },
     heroGear: { at, rows: [{ id: 1011501, heroId: 50011, slot: 1, enhancement: 12, mastery: 3 }] },
-    heroes: { at, rows: [{ id: 50011, level: 75, stars: 26, widget: 3, skills: [{ id: 500114, level: 4 }] }] },
+    heroes: { at, rows: [{ id: 50011, level: 75, stars: 26, widget: 3, training: 99, skills: [{ id: 500114, level: 4 }] }] },
     governor: { at, rows: [{ id: 1010, slot: 1, charms: [{ id: 204, slot: 1 }] }] },
     masters: { at, rows: [{ id: 7001, level: 10, classLevel: 1, research: 2, skills: [{ id: 70011, level: 2 }] }] },
     academy: { at, rows: [{ id: 3092, level: 1 }] }, warAcademy: { at, rows: [{ id: 7001, level: 1 }] },

@@ -252,7 +252,23 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     }, expected);
   }
   // KvK priorities: { tiers: { 'hero:amadeus': 1 } }, every absent key Keep up.
-  function kvk() { var saved = snapshot().preferences.kvk; return { tiers: copy(saved ? saved.tiers : {}) }; }
+  function kvk() { var saved = snapshot().preferences.kvk; return { tiers: copy(saved && saved.tiers ? saved.tiers : {}), plan: copy(saved && saved.plan ? saved.plan : {}) }; }
+  function storeKvk(next, part, value) {
+    var saved = Object.assign({}, next.preferences.kvk);
+    if (value && Object.keys(value).length) saved[part] = value; else delete saved[part];
+    if (Object.keys(saved).length) next.preferences.kvk = saved; else delete next.preferences.kvk;
+  }
+  /* The KvK planner's account settings ({ roles, focus, spending, rallies }); a null field goes
+     back to what the save suggests. */
+  function setKvkPlan(changes) {
+    valid(object(changes));
+    return transaction(function (next) {
+      var plan = Object.assign({}, next.preferences.kvk && next.preferences.kvk.plan);
+      Object.keys(changes).forEach(function (key) { if (changes[key] === null) delete plan[key]; else plan[key] = copy(changes[key]); });
+      valid(!Object.keys(plan).length || snapshotInput.kvkPlan(plan));
+      storeKvk(next, 'plan', plan);
+    });
+  }
   // One tier: 1 Lead, 2 Keep up (the default, so it is not stored), 3 Spare, 0 Skip; null forgets it.
   function setKvkTier(kind, key, tier) {
     var name = kind + ':' + key;
@@ -260,7 +276,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     return transaction(function (next) {
       var tiers = Object.assign({}, next.preferences.kvk && next.preferences.kvk.tiers);
       if (tier === null || tier === 2) delete tiers[name]; else tiers[name] = tier;
-      if (Object.keys(tiers).length) next.preferences.kvk = { tiers: tiers }; else delete next.preferences.kvk;
+      storeKvk(next, 'tiers', tiers);
     });
   }
   // A record marks the pet as tamed (missing fields stay unread); null forgets it.
@@ -540,7 +556,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   if (events && events.addEventListener) events.addEventListener('storage', function (event) {
     if (event.key === ledgerKey && (!event.storageArea || event.storageArea === storage)) { try { current = read(); notify(); } catch (error) { if (events.dispatchEvent && typeof CustomEvent === 'function') events.dispatchEvent(new CustomEvent('player-ledger:error', { detail: error.message })); } }
   });
-  return { seasonal: seasonal, setSeasonal: setSeasonal, kingdom: kingdom, setKingdom: setKingdom, snapshot: snapshot, balance: balance, setBalance: setBalance, setHeroGearPart: setHeroGearPart, combat: combat, setCombat: setCombat, heroes: heroes, setHero: setHero, masters: masters, setMaster: setMaster, pets: pets, setPet: setPet, setPetRefine: setPetRefine, kvk: kvk, setKvkTier: setKvkTier, research: research, setResearch: setResearch, setResearchSpeed: setResearchSpeed, islandBuffs: islandBuffs, buildings: buildings, setBuilding: setBuilding, setBuildings: setBuildings, setBuildingPriorities: setBuildingPriorities, priority: priority, setPriorityRole: setPriorityRole, setPriorityGoals: setPriorityGoals, training: training, setTraining: setTraining, setTrainingPlan: setTrainingPlan, setTrainingBuff: setTrainingBuff, governor: governor, setGovernor: setGovernor, applyGovernor: applyGovernor, setGovernorPreference: setGovernorPreference, resetGovernor: resetGovernor, subscribe: function (listener) { listeners.push(listener); return function () { listeners = listeners.filter(function (item) { return item !== listener; }); }; }, migrate: migrate, heroGear: function (engine) { return project(snapshot(), engine); }, writeHeroGear: writeHeroGear, applyImport: applyImport, undoImport: undoImport, importJSON: importJSON, history: history, backup: backup, exportJSON: function () { return JSON.stringify(backup(), null, 2); } };
+  return { seasonal: seasonal, setSeasonal: setSeasonal, kingdom: kingdom, setKingdom: setKingdom, snapshot: snapshot, balance: balance, setBalance: setBalance, setHeroGearPart: setHeroGearPart, combat: combat, setCombat: setCombat, heroes: heroes, setHero: setHero, masters: masters, setMaster: setMaster, pets: pets, setPet: setPet, setPetRefine: setPetRefine, kvk: kvk, setKvkTier: setKvkTier, setKvkPlan: setKvkPlan, research: research, setResearch: setResearch, setResearchSpeed: setResearchSpeed, islandBuffs: islandBuffs, buildings: buildings, setBuilding: setBuilding, setBuildings: setBuildings, setBuildingPriorities: setBuildingPriorities, priority: priority, setPriorityRole: setPriorityRole, setPriorityGoals: setPriorityGoals, training: training, setTraining: setTraining, setTrainingPlan: setTrainingPlan, setTrainingBuff: setTrainingBuff, governor: governor, setGovernor: setGovernor, applyGovernor: applyGovernor, setGovernorPreference: setGovernorPreference, resetGovernor: resetGovernor, subscribe: function (listener) { listeners.push(listener); return function () { listeners = listeners.filter(function (item) { return item !== listener; }); }; }, migrate: migrate, heroGear: function (engine) { return project(snapshot(), engine); }, writeHeroGear: writeHeroGear, applyImport: applyImport, undoImport: undoImport, importJSON: importJSON, history: history, backup: backup, exportJSON: function () { return JSON.stringify(backup(), null, 2); } };
 }
 
 // The exports as one object: the default export, what the page's classic scripts read as

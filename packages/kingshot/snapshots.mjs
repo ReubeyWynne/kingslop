@@ -131,16 +131,27 @@ function islandSection(at, snapshot) {
   };
 }
 
+const soldiers = list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && nonnegative(row.count));
 // 20060 is the owner notification. Visit responses and all Island delta tags stay outside this allowlist.
 const snapshots = new Map([
   [1101, snapshot('backpack', list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && row.count >= 0))],
   [1901, snapshot('resources', list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && row.count >= 0))],
+  [1301, snapshot('currencies', list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && row.count >= 0))],
   [8651, snapshot('heroGear', list({ 1: num('id'), 2: num('enhancement'), 4: num('mastery'), 5: num('slot'), 6: num('heroId') }, validId))],
-  [1801, snapshot('heroes', list({ 0: num('id'), 1: num('level'), 3: num('stars'), 4: ['skills', skillList], 7: num('widget') }, validId))],
+  [1801, snapshot('heroes', list({ 0: num('id'), 1: num('level'), 3: num('stars'), 4: ['skills', skillList], 7: num('widget'), 8: num('training') }, validId))],
   [10476, snapshot('governor', list({ 0: num('slot'), 1: nested('equipment', {
     0: num('id'), 1: ['charms', list({ 0: num('slot'), 1: num('id') })],
   }) }, (row) => positive(row.slot) && row.equipment !== undefined))],
   [30461, snapshot('masters', list({ 0: num('id'), 2: num('level'), 3: num('classLevel'), 7: num('research'), 8: ['skills', skillList] }, validId))],
+  // notify_pet_info: level, advances done, the refinement in effect (1/10000 of a %) and whether tamed.
+  [15351, snapshot('pets', list({ 0: num('id'), 1: num('level'), 2: num('breaks'),
+    3: ['refine', list({ 0: num('id'), 1: num('value') }, (row) => validId(row) && row.value >= 0)], 5: num('tamed') }, validId))],
+  // notify_soldier_init: troops at home (1) and out on marches (0); the infirmary (2301) and the
+  // camps' building levels (2750), which set each troop type's Truegold level, come separately.
+  [4001, ['troops', { 0: ['formations', list({ 0: num('id'), 1: ['soldiers', list({ 0: num('id'), 1: num('count'), 2: num('minor') },
+    (row) => validId(row) && nonnegative(row.count) && optionalNumber(row.minor))] }, validId)], 1: ['rows', soldiers] }]],
+  [2301, ['hospital', { 1: ['rows', soldiers] }]],
+  [2750, ['camps', { 0: ['rows', list({ 0: num('id'), 1: nested('base', { 0: num('level') }) }, validId, 4096)] }]],
   [4151, snapshot('academy', researchList)],
   [12731, snapshot('warAcademy', researchList)],
   [20060, ['island', islandSchema]],
@@ -168,7 +179,16 @@ function cipher(key) {
   };
 }
 
-function snapshotRows(kind, rows) {
+const CAMPS = [321, 322, 323];
+function snapshotRows(kind, rows, snapshot) {
+  if (kind === 'troops') {
+    const total = new Map();
+    const add = (id, count) => total.set(id, (total.get(id) ?? 0) + count);
+    for (const row of rows) add(row.id, row.count);
+    for (const march of snapshot.formations ?? []) for (const row of march.soldiers ?? []) add(row.id, row.count + (row.minor ?? 0));
+    return [...total].map(([id, count]) => ({ id, count }));
+  }
+  if (kind === 'camps') return rows.filter((row) => CAMPS.includes(row.id) && positive(row.base?.level)).map((row) => ({ id: row.id, level: row.base.level }));
   if (kind === 'governor') return rows.flatMap(({ slot, equipment }) => positive(equipment.id) ? [{
     id: equipment.id, slot, charms: (equipment.charms ?? []).filter((charm) => validId(charm) && positive(charm.slot)),
   }] : []);
@@ -250,7 +270,7 @@ export function snapshotDecoder(accountFor, warn) {
     if (!snapshot.rows) return;
     const prior = account.sections[kind];
     if (!prior || prior.at === null || (at !== null && at >= prior.at)) {
-      account.sections[kind] = { at, rows: snapshotRows(kind, snapshot.rows) };
+      account.sections[kind] = { at, rows: snapshotRows(kind, snapshot.rows, snapshot) };
     }
   };
 }

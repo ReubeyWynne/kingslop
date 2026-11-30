@@ -48,6 +48,19 @@ const TRAINING = ['speed', 'capacity', 'inf', 'cav', 'arc'];
    Mobilize on event days. Each is absent when off. */
 const TRAINING_PLANS = { buff: [true], position: ['advisor', 'minister'], highKing: [true], mobilize: [true] };
 const PRIORITY_ROLES = ['lead', 'joiner', 'farm'];
+/* The KvK planner's account settings, each absent until the player changes it from what the save
+   suggests: the roles they play, a focus (more Bear, as the save reads, or back towards PvP), how
+   spending will change, and how many Bear rallies they split their troops over. */
+const KVK_PLAN = { roles: ['bear', 'rally', 'garrison', 'joiner'], focus: ['bear', 'save', 'pvp'], spending: ['less', 'same', 'more'] };
+function kvkPlan(plan) {
+  return object(plan) && Object.keys(plan).length > 0 && Object.keys(plan).every(function (key) {
+    const value = plan[key];
+    if (key === 'roles') return Array.isArray(value) && new Set(value).size === value.length && value.every(function (role) { return KVK_PLAN.roles.includes(role); });
+    if (key === 'focus' || key === 'spending') return KVK_PLAN[key].includes(value);
+    if (key === 'rallies') return Number.isInteger(value) && value >= 1 && value <= 20;
+    return false;
+  });
+}
 /* Upgrade goals the player sets: a kind, the thing it targets and the level wanted. Building
    targets use the game's level ids; heroes the star index (6 × stars + tier); hero gear its
    enhancement level; governor gear and charms their level index; pets their level; masters
@@ -154,7 +167,7 @@ function createSnapshot({ at }) {
 }
 // An import records the before/after values of the facts that it supplied.
 const IMPORT_SOURCES = ['hero-gear', 'backpack', 'pets', 'governor', 'bonus-overview', 'capture'];
-const IMPORT_DELTAS = ['inventoryDelta', 'itemDelta', 'petDelta', 'governorGearDelta', 'governorCharmsDelta', 'overviewDelta', 'heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta'];
+const IMPORT_DELTAS = ['inventoryDelta', 'itemDelta', 'petDelta', 'petRefineDelta', 'governorGearDelta', 'governorCharmsDelta', 'overviewDelta', 'heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta'];
 const GEAR_FIELDS = ['quality', 'level', 'mastery'];
 function governorLevel(spec, value) { return count(value) && value <= spec.max; }
 function researchLevel(value) { return count(value) && value <= RESEARCH.level; }
@@ -180,6 +193,11 @@ const CAPTURE_SPECS = {
     delta: 'mastersDelta', key: heroKey, value: masterRecord, fields: MASTER.fields,
     blank: { affinity: null, ready: false, skills: Array(MASTER.skills).fill(null) }, slots: MASTER.skills
   },
+  pets: {
+    delta: 'petDelta', key: id, value: petRecord, fields: PET.fields, blank: { level: null, advanced: false }
+  },
+  // Refinement in effect, slot by slot; a capture carries the percentages without the band caps.
+  petRefine: { delta: 'petRefineDelta', key: id, value: refineRecord, fields: REFINE, blank: {} },
   research: { delta: 'researchDelta', key: researchKey, value: researchLevel },
   islandBuffs: { delta: 'islandBuffsDelta', key: islandBuffKey, value: percent }
 };
@@ -242,7 +260,7 @@ function importError(code, message) { return Object.assign(new Error(message), {
 function importRecord(record) {
   if (!(object(record) && id(record.id) && IMPORT_SOURCES.includes(record.sourceType) && timestamp(record.at) && /^[a-f0-9]{64}$/.test(record.contentHash) && record.confirmation === 'confirmed')) return false;
   if (record.sourceType === 'capture') return captureRecord(record);
-  if (['heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta'].some(function (kind) { return Object.hasOwn(record, kind); })) return false;
+  if (['heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta', 'petRefineDelta'].some(function (kind) { return Object.hasOwn(record, kind); })) return false;
   const gear = record.itemDelta === undefined ? {} : record.itemDelta, stock = record.inventoryDelta === undefined ? {} : record.inventoryDelta, pets = record.petDelta === undefined ? {} : record.petDelta;
   if (!object(gear) || !object(stock) || !object(pets) || (record.sourceType === 'hero-gear' && !object(record.itemDelta))) return false;
   const petLevel = function (level) { return count(level) && level >= 1 && level <= PET.level; };
@@ -365,8 +383,10 @@ function validateSnapshot(snapshot) {
   }
   if (value.preferences.kvk !== undefined) {
     const kvk = value.preferences.kvk;
-    valid(object(kvk) && same(Object.keys(kvk), ['tiers']) && object(kvk.tiers) && Object.keys(kvk.tiers).length && Object.keys(kvk.tiers).length <= 200 &&
+    valid(object(kvk) && Object.keys(kvk).length && Object.keys(kvk).every(function (key) { return key === 'tiers' || key === 'plan'; }));
+    if (kvk.tiers !== undefined) valid(object(kvk.tiers) && Object.keys(kvk.tiers).length && Object.keys(kvk.tiers).length <= 200 &&
       Object.keys(kvk.tiers).every(function (key) { return KVK_TIER.test(key) && [0, 1, 3].includes(kvk.tiers[key]); }));
+    if (kvk.plan !== undefined) valid(kvkPlan(kvk.plan));
   }
   const prefs = value.preferences.heroGear;
   if (prefs.included !== undefined) valid(object(prefs.included) && ['inf', 'cav', 'arc'].every(function (key) { return typeof prefs.included[key] === 'boolean'; }));
@@ -428,6 +448,7 @@ const snapshotInput = Object.freeze({
     return Boolean(validTroops);
   },
   heroKey,
+  kvkPlan,
   hero,
   master: masterRecord,
   masterGate: gateLevel,

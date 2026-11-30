@@ -69,6 +69,9 @@ for material in [*governor['materials'], governor['chest']]:
     name = 'Harvest Custom Chest' if material['id'] == 'harvest-chest' else material['label']
     item(exact_item(name), material['id'], material['label'], material['key'])
 
+# The Hero Roulette's Lucky Chip; the client names it per event, so the id is fixed here.
+item(600027, 'lucky-chip', 'Lucky Chip', 'kvkp.luckyChip')
+
 for xp in (10, 100):
     item(exact_item(f'{xp} Enhancement XP Part'), 'hero-gear-xp', 'Hero gear XP', factor=xp)
 
@@ -108,6 +111,19 @@ assert all(f'chest-supply-{n}k' in inventory for n in (1, 10, 100)) and all(f'ch
 
 # The resources the city holds (the login's produced-resource snapshot): bread, wood, stone, iron and
 # gold, and the secured bread, wood, stone and iron that items gave, which the town's totals include.
+# Pets by client id (pet_config names through the English strings), and the buff id of each
+# refinement slot in notify_pet_info.
+pets = {55001: 'gray-wolf', 55002: 'lynx', 55003: 'bison', 55004: 'cheetah', 55005: 'moose', 55006: 'lion',
+        55007: 'grizzly-bear', 55008: 'giant-rhino', 55009: 'mighty-bison', 55010: 'great-moose',
+        55011: 'alpha-black-panther', 55012: 'regal-white-lion', 55013: 'ironclad-war-elephant', 55014: 'ironclad-war-bear'}
+pet_names = {pet['id']: pet['name'] for pet in site('pets')['pets']}
+assert set(pets.values()) <= set(pet_names)
+pet_refine = {10103: 'inf-lethality', 10104: 'inf-health', 10107: 'cav-lethality', 10108: 'cav-health',
+              10111: 'arc-lethality', 10112: 'arc-health'}
+
+# Gems are currency 101 in the login's currency snapshot (message 1301).
+currency = {101: 'gems'}
+inventory['gems'] = ['Gems', 'kvkp.gems']
 wallet = {102: 'bread', 103: 'wood', 104: 'stone', 105: 'iron', 106: 'gold', 192: 'bread', 193: 'wood', 194: 'stone', 195: 'iron'}
 
 
@@ -191,7 +207,9 @@ catalogue = {'items': items, 'inventory': inventory, 'heroes': heroes, 'heroGear
              'governorPieces': governor_pieces,
              'governorGear': governor_ids(ids['lords_equipment'], len(governor['gear']['levels']), 6, 3),
              'governorCharms': governor_ids(ids['lords_gems'], len(governor['charms']['levels']), 3, 2),
-             'research': research, 'wallet': {k: [v] for k, v in wallet.items()}}
+             'research': research, 'wallet': {k: [v] for k, v in wallet.items()},
+             'currency': {k: [v] for k, v in currency.items()},
+             'pets': {k: [v, pet_names[v]] for k, v in pets.items()}, 'petRefine': pet_refine}
 
 # One compact line per table keeps generated diffs readable without shipping full game tables.
 out = '{\n' + ',\n'.join(json.dumps(key) + ':' + json.dumps(table, ensure_ascii=False, separators=(',', ':'), sort_keys=True)

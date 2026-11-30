@@ -73,7 +73,9 @@ function skills(observations, configured, min, max) {
 
 function heroPatch(hero, [, , , maxStars, skillIds, hasWidget]) {
   const patch = {};
-  if (integer(hero.level, 1, 200)) patch.level = hero.level;
+  // Hero training lends a level (field 8) while the hero's own level stays at 1: the higher one fights.
+  const level = Math.max(integer(hero.level, 1, 200) ? hero.level : 0, integer(hero.training, 1, 200) ? hero.training : 0);
+  if (level) patch.level = level;
   // Client star is already the ledger ladder index: 6 × stars plus the tier.
   if (integer(hero.stars, 0, maxStars)) patch.stars = hero.stars;
   if (hasWidget && integer(hero.widget, 0, 10)) patch.widget = hero.widget;
@@ -213,10 +215,57 @@ function addIslandBuffs(rows, section) {
   }
 }
 
+/* Tamed pets: level, whether the pet has advanced at its current cap (a cap every ten levels, one
+   advance each), and the refinement in effect. The capture gives 1/10000 of a %, so 873 is 8.73. */
+function addPets(rows, section) {
+  const seen = new Map();
+  for (const pet of section.rows) {
+    if (Number.isSafeInteger(pet?.id) && Object.hasOwn(data.pets, pet.id) && pet.tamed === 1) unique(seen, pet.id, pet);
+  }
+  const at = time(section.at);
+  for (const [id, pet] of seen) {
+    if (!pet || !integer(pet.level, 1, 100)) continue;
+    const [key, name] = data.pets[id], capped = pet.level % 10 === 0;
+    propose(rows, 'pets', key, { level: pet.level, advanced: capped && integer(pet.breaks, 0, 10) && pet.breaks >= pet.level / 10 }, at, name);
+    const slots = new Map();
+    for (const slot of pet.refine ?? []) {
+      if (Object.hasOwn(data.petRefine, slot?.id)) unique(slots, data.petRefine[slot.id], integer(slot.value, 0, 10000) ? slot.value / 100 : null);
+    }
+    const refine = Object.fromEntries([...slots].filter(([, value]) => value !== null));
+    if (Object.keys(refine).length) propose(rows, 'petRefine', key, refine, at, name);
+  }
+}
+
+/* Troops at home, out on marches and in the infirmary. A soldier id is type × 10000 + tier × 100
+   (type 1 infantry, 2 cavalry, 3 archers); its Truegold level follows its camp's building level:
+   35 opens TG1 and each 5 levels add one. Without the camps the Truegold level is unknown, so no row. */
+const SOLDIER_TYPES = { 1: 'inf', 2: 'cav', 3: 'arc' }, CAMP = { inf: 321, cav: 322, arc: 323 };
+const TROOP_NAMES = { inf: 'infantry', cav: 'cavalry', arc: 'archers' };
+function campTg(level) { return level >= 35 ? Math.min(5, Math.floor((level - 30) / 5)) : 0; }
+function addTroops(rows, troops, hospital, camps) {
+  const tg = new Map(camps.rows.map((row) => [row.id, campTg(row.level)]));
+  const totals = new Map();
+  for (const section of [troops, hospital]) {
+    for (const row of section?.rows ?? []) {
+      const type = SOLDIER_TYPES[Math.floor(row?.id / 10000)], tier = Math.floor((row?.id % 10000) / 100);
+      if (!type || row.id % 100 || tier < 1 || tier > 11 || !tg.has(CAMP[type]) || !integer(row.count, 0, MAX_BALANCE)) continue;
+      const key = `troop-${type}-t${tier}-tg${tg.get(CAMP[type])}`;
+      totals.set(key, { type, tier, count: (totals.get(key)?.count ?? 0) + row.count });
+    }
+  }
+  const at = time(troops.at);
+  for (const [key, { type, tier, count }] of totals) {
+    if (integer(count, 0, MAX_BALANCE)) propose(rows, 'inventory', key, count, at, `T${tier} ${TROOP_NAMES[type]}`);
+  }
+}
+
 export function projectCapture(account) {
   const rows = [];
   const backpack = snapshot(account, 'backpack');
   const resources = snapshot(account, 'resources');
+  const currencies = snapshot(account, 'currencies');
+  const pets = snapshot(account, 'pets');
+  const troops = snapshot(account, 'troops'), camps = snapshot(account, 'camps');
   const heroes = snapshot(account, 'heroes');
   const masters = snapshot(account, 'masters');
   const heroGear = snapshot(account, 'heroGear');
@@ -235,7 +284,10 @@ export function projectCapture(account) {
       if (integer(total, 0, MAX_BALANCE)) rows.push({ ...row, value: total, at: time(Math.max(resources.at ?? 0, backpack.at ?? 0)) ?? row.at });
     }
   }
+  if (currencies) addInventory(rows, currencies, data.currency);
   if (heroes) addRoster(rows, heroes, 'heroes', data.heroes, heroPatch);
+  if (pets) addPets(rows, pets);
+  if (troops && camps) addTroops(rows, troops, snapshot(account, 'hospital'), camps);
   if (masters) addRoster(rows, masters, 'masters', data.masters, masterPatch);
   if (governor) addGovernor(rows, governor);
   if (academy) addResearch(rows, academy, 'a');

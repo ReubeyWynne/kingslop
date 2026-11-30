@@ -33,7 +33,9 @@ function connect() {
     if (id === slots.id) { dialog.close(); return; }
     slots.select(id);
     try { sessionStorage.removeItem(slots.key('bh:island-copy:open')); } catch { /* Selection is already committed. */ }
-    location.reload();
+    // An open page deck holds a history entry; it steps off it and then reloads.
+    const leave = new CustomEvent('deck:leave', { cancelable: true, detail: { href: location.href } });
+    if (document.dispatchEvent(leave)) location.reload();
   }
   for (const trigger of triggers) trigger.addEventListener('click', () => {
     if (guest() || dialog.open) return;

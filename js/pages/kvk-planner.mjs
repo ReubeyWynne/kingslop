@@ -1,58 +1,73 @@
-/* The KvK planner page: where your save scores in KvK prep or Strongest Governor, what that
-   spending leaves you with for good, what holds you back, your priorities for heroes, masters and
-   pets, and your pets' refinement. kvk-planner/index.html binds to it with x-data="kvkPlanner" on
-   <main>. Points are the Town Centre's (js/town-centre-engine.mjs); the rest is js/kvk-plan.mjs.
-   Every fact lives in the shared save: tiers in preferences.kvk, refinement in pets.refine,
-   Taming Marks as inventory balances. */
+/* The KvK planner page: the save read as an account (how each troop is built, the roles it
+   points to), what +1% of each stat is worth for those roles, what to hold and what to stop
+   feeding, the moves ranked by what they build for good, and the points they score.
+   kvk-planner/index.html binds to it with x-data="kvkPlanner" on <main>. The account reading is
+   js/kvk-account.mjs, points are the Town Centre's (js/town-centre-engine.mjs) and the routes
+   are js/kvk-plan.mjs. The player's choices live in preferences.kvk.plan. */
 import { Alpine, words } from '../alpine.mjs';
 import K from '../kvk-plan.mjs';
+import { confirmed } from '../../packages/kingshot/ledger/schema.mjs';
+import A from '../kvk-account.mjs';
 import Town from '../town-centre-engine.mjs';
 import rules from '../event-rules.mjs';
 
 const EN = {
   'event.prep': 'KvK prep', 'event.sg': 'Strongest Governor', opens: 'day 1 on {date}', today: 'on now',
-  total: 'points from your save', dayLabel: 'Day {n}', none: 'Nothing in your save scores in this event yet.',
-  editCounts: 'Change the counts on the Town Centre', items: 'Each item', missing: 'Missing from your save ({n})',
-  'col.item': 'Item', 'col.day': 'Day', 'col.points': 'Points', 'col.route': 'Spent on', 'col.keep': 'What stays',
-  'route.troops': 'Training troops', 'route.research': 'Research', 'route.buildings': 'Buildings', 'route.heroes': 'Hero stars and widgets', 'route.gear': 'Hero gear',
-  'route.governor': 'Governor gear and charms', 'route.masters': 'Masters', 'route.pets': 'Pet refinement', 'route.general': 'General speedups', 'route.healing': 'Healing', 'route.other': 'Other',
+  dayLabel: 'Day {n}', none: 'Nothing in your save scores in this event yet.', missing: 'Missing from your save ({n})',
+  'Troop.inf': 'Infantry', 'Troop.cav': 'Cavalry', 'Troop.arc': 'Archers', 'troop.inf': 'infantry', 'troop.cav': 'cavalry', 'troop.arc': 'archers',
+  'stat.atk': 'Attack', 'stat.let': 'Lethality', 'stat.def': 'Defence', 'stat.hea': 'Health',
+  'cell.tg': 'Town Centre', 'cell.troops': 'Troops', 'cell.gems': 'Gems', 'cell.shards': 'Mythic General Shards',
+  'build.aria': 'How each troop type is built', 'col.troops': 'Troops', 'col.gear': 'Hero gear', 'col.charms': 'Charms', 'col.governor': 'Gov. gear',
+  'build.red': '{n} red', 'build.level': 'Lv {n}', unknown: '?',
+  'role.bear': 'Bear lead', 'role.rally': 'Rally lead', 'role.garrison': 'Garrison lead', 'role.joiner': 'Joiner', fromSave: 'save',
+  'focus.bear': 'More Bear', 'focus.save': 'As my save reads', 'focus.pvp': 'Towards PvP',
+  'spending.less': 'Less', 'spending.same': 'The same', 'spending.more': 'More',
+  'verdict.one': 'Your save reads as a {a}.', 'verdict.two': 'Your save reads as a {a} who also plays {b}.', 'verdict.none': 'Record your Bonus Overview and charms to read your roles.',
+  'ev.arcLead': 'Archer attack and lethality are {n}% ahead of your other troops.', 'ev.infHold': 'Infantry defence and health lead every attack pair.',
+  'ev.even': 'Attack and lethality are even across your troops.', 'ev.arcCharms': 'Archer charms average level {arc}, against {rest} on the rest.', 'ev.tg': 'Town Centre TG {n}: Truegold is what a joiner brings.',
+  'ev.joinerAlways': 'Everyone joins rallies, so joining is always on.',
+  'heat.aria': 'What +1% of each stat is worth, out of 10', 'fight.bear': 'Bear Trap', 'fight.rally': 'Rally lead', 'fight.garrison': 'Garrison', 'fight.city': 'Home defence', mixPart: '{name} {n}%',
+  'bear.title': 'More archers for Bear Trap', 'bear.cellRoom': 'Room for more archers in {n} rallies', 'bear.cellAdd': 'Bear damage with {n} more archers', 'bear.cellAttack': 'Bear damage with +1% archer attack', 'bear.gain': '+{n}%',
+  'bear.per': 'Each rally: {inf} infantry, {cav} cavalry and {arc} archers, {total} of the 100,000 cap.', 'bear.unknown': 'Import a capture or record your troops in the simulator to see your rallies.',
+  'hold.shards': 'Mythic General Shards', 'hold.shardsWhy': 'For {heroes} in Gen {gen}. Never on Hero Roulette heroes.', 'hold.shardsFig': '{cost} of {have}',
+  'hold.truegold': 'Truegold', 'hold.truegoldWhy': 'For TG {n}, which joiners bring to every rally.',
+  'hold.gems': 'Gems past the roulette', 'hold.gemsWhy': 'After {n} spins, gems only buy points.',
+  'over.governor': '{Troop} governor gear', 'over.governorWhy': 'For your roles, {best} stats are worth {n}× as much. Level {best} gear next.', 'Kind.inf': 'Infantry', 'Kind.cav': 'Cavalry', 'Kind.arc': 'Archer', 'kind.inf': 'infantry', 'kind.cav': 'cavalry', 'kind.arc': 'archer',
+  'over.gear': 'Red {troop} hero gear', 'over.gearWhy': 'Your {best} gear is not all red yet, and {best} stats are worth {n}× as much.',
+  'move.troops': 'Train troops', 'move.research': 'Research', 'move.buildings': 'Buildings and Truegold', 'move.heroes': 'Hero stars and widgets', 'move.gear': 'Hero gear',
+  'move.governor': 'Governor gear and charms', 'move.masters': 'Masters', 'move.pets': 'Pets', 'move.general': 'General speedups', 'move.healing': 'Healing', 'move.other': 'Other items',
+  'move.roulette': 'Hero Roulette', 'move.rouletteDetail': '{spins} spins, {gems} gems, {chests} of 5 chests',
+  'move.arcBear': 'archers add {n}% Bear damage',
   'gain.troops': '{n} T{tier} troops', 'gain.building': '{name} {from} → {to}', 'gain.stars': '{name} {from} → {to}', 'gain.widget': '{name} widget {from} → {to}',
   'gain.gear': '{n} enhancement steps', 'gain.governor': '+{n}% {troop} {stats}', 'gain.class': '{name}: {class}', 'gain.study': '{name} Special Research {from} → {to}',
   'gain.skills': '{name}: {n} skill levels', 'gain.rolls': '{n} rolls of {mark}', 'keep.research': 'levels on the Research plan', 'keep.general': 'levels of whatever you speed up',
-  'keep.healing': 'nothing new', 'keep.other': '—',
-  'Stat.attack': 'Attack', 'Stat.lethality': 'Lethality', 'Stat.defense': 'Defence', 'Stat.health': 'Health', 'stat.attack': 'attack', 'stat.defence': 'defence', 'stat.defense': 'defence', 'stat.lethality': 'lethality', 'stat.health': 'health',
-  'troop.inf': 'infantry', 'troop.cav': 'cavalry', 'troop.arc': 'archers', 'Troop.inf': 'Infantry', 'Troop.cav': 'Cavalry', 'Troop.arc': 'Archers',
-  'hold.advance': 'Advance {name} for {points} points {days}.',
-  'hold.marks': 'Refine with {list} for {points} points {days}.', 'hold.marksWhy': 'Only kept refines score.',
-  'hold.refine': 'Copy the refinement of {pets} from the Refine screen.',
-  'hold.troop': '{Troop} lead your priority, but your {strongest} are {ratio}× stronger.',
-  'hold.refineTroop': '{Troop} lead your priority but have the least refinement: {value}% against {mostValue}% on {most}.',
-  'hold.over': '{name} ({tierName}, {rank}) is ahead of {lead} (Lead, {leadRank}).',
-  'hold.none': 'Nothing to fix yet. Record more of your account to fill this list.',
-  'link.pets': 'Pets', 'link.refine': 'Record it', 'link.sim': 'Open the simulator',
-  'ov.title': 'Bonus Overview', 'ov.gain': '×{n}',
-  'group.heroes': 'Heroes', 'group.masters': 'Masters', 'group.pets': 'Pets', 'group.empty': 'None recorded yet.',
-  'tier.1': 'Lead', 'tier.2': 'Keep up', 'tier.3': 'Spare', 'tier.0': 'Skip', tierFor: '{name} priority',
-  'next.stars': '{n} shards to the next star step', 'next.starsHave': '{n} shards for the next star step, {own} held', 'next.top': 'maxed',
-  'next.class': '{n} emblems for the class at {level}', 'next.classHave': '{n} emblems for the class at {level}, {own} held',
-  'next.advance': 'Advance at {level}: {points} points', 'next.waiting': 'Advance now: {points} points', own: 'own shards only',
-  'level.pet': 'level {n}', 'level.master': 'affinity {n}', unread: '?',
-  'refine.lethality': 'Lethality', 'refine.health': 'Health', 'refine.pet': '{name}, level {level}', 'refine.closed': 'Refinement opens at level 10.', 'refine.top': 'up to {band}, {cap}%',
-  'band.common': 'Common', 'band.uncommon': 'Uncommon', 'band.rare': 'Rare', 'band.epic': 'Epic', 'band.mythic': 'Mythic', 'band.legendary': 'Legendary',
-  'refine.total': 'All pets', 'refine.slot': '{name} {troop} {stat} (%)', 'refine.none': 'Tame a pet on the Pets page to record its refinement.',
-  'marks.points': '{points} points {days}', 'marks.unknown': 'Enter how many you hold.',
+  'keep.healing': 'nothing new', 'keep.other': '—', 'stat.attack': 'attack', 'stat.lethality': 'lethality', 'stat.defense': 'defence', 'stat.health': 'health',
   'mark.advanced-taming-mark': 'Advanced Taming Marks', 'mark.common-taming-mark': 'Common Taming Marks',
+  'wheel.spins': 'spins that score', 'wheel.points': 'points', 'wheel.gems': 'of {n} gems', 'wheel.chests': 'chests',
   onDay: 'on day {n}', onDays: 'on days {n}', speedup: '{kind} speedups', saved: 'Saved', saveFailed: 'Could not save', and: ' and '
 };
-const TIER_NAMES = [1, 2, 3, 0];
-const STATS = ['attack', 'lethality', 'defense', 'health'];
+// Each route's share of the day bars takes one shade of the signal colour.
+const SHADE = { buildings: 100, troops: 82, heroes: 66, gear: 54, governor: 44, research: 36, pets: 30, masters: 26, roulette: 72, general: 20, healing: 14, other: 12 };
+// How each move builds the account, out of 10, from the stat values: what a route raises.
+function moveScore(id, grid, roles, bear) {
+  const best = Math.max(...A.TYPES.map(t => A.typeValue(grid, t)));
+  const all = (stats) => A.TYPES.reduce((a, t) => a + stats.reduce((x, s) => x + grid[t + '-' + s], 0) / stats.length, 0) / 3;
+  if (id === 'troops') return roles.includes('bear') && bear ? 9 : 4;
+  if (id === 'buildings') return roles.includes('joiner') ? 8 : 5;
+  if (id === 'heroes') return roles.includes('bear') || roles.includes('rally') || roles.includes('garrison') ? 7 : 5;
+  if (id === 'gear' || id === 'governor') return best;
+  if (id === 'pets') return all(['let', 'hea']);
+  if (id === 'research') return all(A.STATS);
+  if (id === 'masters') return 5;
+  if (id === 'roulette') return 3;
+  return id === 'general' ? 3 : 1;
+}
 const store = () => Alpine.store('ledger').store;
-// The last view worked out, by what it was worked out from: getters are read many times a render.
 let cached = { key: null, value: null };
 
 Alpine.data('kvkPlanner', () => ({
   ...words,
-  event: 'prep', profile: null, seal: null,
+  event: 'prep', seal: null,
   say(key, values) { return this.t('kvkp.' + key, EN[key], values); },
   get ready() { return Alpine.store('ledger').ready; },
   get writable() { return Boolean(store()); },
@@ -62,32 +77,163 @@ Alpine.data('kvkPlanner', () => ({
     if (start <= now && now < start + last * rules.DAY_MS && start < at) return this.say('today');
     return this.say('opens', { date: this.date(new Date(at)) });
   },
-  get weights() { const snapshot = Alpine.store('ledger').snapshot; return snapshot ? K.weights(snapshot, this.profile).id : 'bear'; },
   get view() {
     const snapshot = Alpine.store('ledger').snapshot;
-    const key = [Alpine.store('ledger').v, Alpine.store('i18n').v, this.event, this.profile].join('|');
+    const key = [Alpine.store('ledger').v, Alpine.store('i18n').v, this.event].join('|');
     if (cached.key !== key) cached = { key, value: snapshot ? this.work(snapshot) : this.empty() };
     return cached.value;
   },
-  empty() { return { total: '—', days: [], lines: [], missing: [], missingTitle: '', routes: [], holds: [], overview: null, statNames: [], groups: [], refine: { pets: [], totals: [], marks: [], read: 0 }, none: this.say('none') }; },
+  empty() {
+    return { cells: [], build: [], buildCols: [], verdict: '', evidence: [], roles: [], focus: [], spending: [], heat: [], statNames: [], mix: [], bear: null, rallies: A.RALLIES, bearNote: '',
+      hold: [], over: [], moves: [], none: this.say('none'), total: '—', days: [], routeKey: [], wheel: null, lines: [], missing: [], missingTitle: '' };
+  },
+  plan(snapshot) { return (snapshot.preferences && snapshot.preferences.kvk && snapshot.preferences.kvk.plan) || {}; },
   work(snapshot) {
+    const saved = this.plan(snapshot), read = A.infer(snapshot);
+    const roles = saved.roles || read.roles, focus = saved.focus || 'save', spending = saved.spending || 'same', rallies = saved.rallies || A.RALLIES;
+    const weights = A.mix(roles, focus, spending), grid = A.values(weights), troops = A.army(snapshot), bear = A.bear(troops, rallies);
     const best = Town.forLedger(store() || globalThis.PlayerLedger.current()).best(this.event), event = this.event;
-    const top = Math.max(1, ...best.days.map(d => d.total));
-    const holds = K.bottlenecks(snapshot, event, { profile: this.profile });
+    const wheel = A.roulette(snapshot, spending);
+    const routes = K.keep(snapshot, best, event);
     const missing = best.unknown.map(id => this.missingName(id)).filter((name, at, list) => list.indexOf(name) === at);
-    return {
-      total: this.fmt(best.total), partial: !best.complete,
-      none: best.lines.length ? '' : this.say('none'),
-      days: best.days.map(d => ({ day: d.day, label: this.say('dayLabel', { n: this.fmt(d.day) }), total: this.fmt(d.total), style: '--share: ' + (d.total / top).toFixed(3) })),
+    return Object.assign({
+      ...this.account(snapshot, read, roles, focus, spending, troops),
+      ...this.valuesView(grid, weights, bear, rallies),
+      ...this.aheadView(A.holds(snapshot, roles, focus, grid, spending)),
+      moves: this.moves(routes, wheel, grid, roles, bear),
+      none: this.say('none'),
       lines: best.lines.map((line, at) => ({ key: at, name: this.item(line), day: this.fmt(line.day), points: this.fmt(line.points) })),
-      missing, missingTitle: this.say('missing', { n: this.fmt(missing.length) }),
-      routes: K.keep(snapshot, best, event).map((route, at, list) => ({ id: route.id, name: this.say('route.' + route.id), points: this.fmt(route.points), days: this.days(route.days), keep: this.keepText(route), style: '--share: ' + (route.points / list[0].points).toFixed(3) })),
-      // The trailing stats are drawn in the Bonus Overview grid, so the list leaves them out.
-      holds: holds.filter(hold => hold.kind !== 'pair').map((hold, at) => Object.assign({ key: hold.kind + at, kind: hold.kind }, this.holdText(hold))),
-      overview: this.overviewView(snapshot, holds.filter(hold => hold.kind === 'pair')),
-      statNames: STATS.map(id => ({ id, name: this.say('Stat.' + id) })),
-      groups: this.groups(K.priorities(snapshot, event)),
-      refine: this.refineView(K.refinement(snapshot, event))
+      missing, missingTitle: this.say('missing', { n: this.fmt(missing.length) })
+    }, this.pointsView(best, routes, wheel, event));
+  },
+
+  // ── Your account ──────────────────────────────────────────────────────
+  account(snapshot, read, roles, focus, spending, troops) {
+    const built = A.build(snapshot), tg = snapshot.buildings && snapshot.buildings.levels && snapshot.buildings.levels['town-center'];
+    const total = A.TYPES.every(t => troops[t] === null) ? null : A.TYPES.reduce((a, t) => a + (troops[t] || 0), 0);
+    const gems = confirmed(snapshot, 'gems'), shards = confirmed(snapshot, 'mythic-hero-shard');
+    const cells = [
+      tg && { id: 'tg', label: this.say('cell.tg'), value: tg },
+      total !== null && { id: 'troops', label: this.say('cell.troops'), value: this.compact(total) },
+      gems !== null && { id: 'gems', label: this.say('cell.gems'), value: this.fmt(gems) },
+      shards !== null && { id: 'shards', label: this.say('cell.shards'), value: this.fmt(shards) }
+    ].filter(Boolean);
+    const most = Math.max(1, ...A.TYPES.map(t => built[t].troops || 0));
+    const pips = (n, of, red) => Array.from({ length: of }, (_, at) => ({ at, on: n !== null && at < Math.round(n), red: red !== undefined && at < red }));
+    const level = n => n === null ? this.say('unknown') : this.say('build.level', { n: this.num(Math.round(n * 10) / 10) });
+    const build = A.TYPES.map(t => {
+      const b = built[t];
+      return { troop: t, name: this.say('Troop.' + t), cells: [
+        { id: 'troops', pips: pips(b.troops === null ? null : b.troops / most * 5, 5), text: b.troops === null ? this.say('unknown') : this.compact(b.troops), title: b.troops === null ? '' : this.fmt(b.troops) },
+        { id: 'gear', pips: pips(b.red === null ? null : 4, 4, b.red || 0), text: b.red === null ? this.say('unknown') : this.say('build.red', { n: this.fmt(b.red) }), title: level(b.gear) },
+        { id: 'charms', pips: pips(b.charms === null ? null : b.charms / 16 * 6, 6), text: level(b.charms), title: '' },
+        { id: 'governor', pips: pips(b.governor === null ? null : b.governor / 30 * 5, 5), text: level(b.governor), title: '' }
+      ] };
+    });
+    const led = read.roles.filter(r => r !== 'joiner').map(r => this.say('role.' + r).toLowerCase());
+    const verdict = !read.evidence.some(e => e.id !== 'tg') ? this.say('verdict.none') : led.length ? this.say('verdict.two', { a: led.join(this.say('and')), b: this.say('role.joiner').toLowerCase() }) : this.say('verdict.one', { a: this.say('role.joiner').toLowerCase() });
+    const evidence = read.evidence.map(e => this.say('ev.' + e.id, { n: this.fmt(e.n), arc: this.num(Math.round(e.arc * 10) / 10), rest: this.num(Math.round(e.rest * 10) / 10) })).concat(this.say('ev.joinerAlways'));
+    return {
+      cells, build, buildCols: ['troops', 'gear', 'charms', 'governor'].map(id => ({ id, name: this.say('col.' + id) })), verdict, evidence,
+      roles: A.ROLES.map(id => ({ id, name: this.say('role.' + id), on: roles.includes(id), read: read.roles.includes(id) })),
+      focus: A.FOCUS.map(id => ({ id, name: this.say('focus.' + id), on: id === focus })),
+      spending: A.SPENDING.map(id => ({ id, name: this.say('spending.' + id), on: id === spending }))
+    };
+  },
+  toggleRole(id) {
+    const snapshot = Alpine.store('ledger').snapshot, saved = this.plan(snapshot), read = A.infer(snapshot).roles;
+    const now = (saved.roles || read).slice(), at = now.indexOf(id);
+    if (at === -1) now.push(id); else now.splice(at, 1);
+    const roles = A.ROLES.filter(r => now.includes(r));
+    this.write(() => store().setKvkPlan({ roles: roles.length === read.length && roles.every(r => read.includes(r)) ? null : roles }));
+  },
+  choose(field, id) { this.write(() => store().setKvkPlan({ [field]: (field === 'focus' && id === 'save') || (field === 'spending' && id === 'same') ? null : id })); },
+  setRallies(input) {
+    const n = Number(input.value);
+    if (!Number.isInteger(n) || n < 1 || n > 20) { input.value = this.view.rallies; return; }
+    this.write(() => store().setKvkPlan({ rallies: n === A.RALLIES ? null : n }));
+  },
+
+  // ── What +1% is worth ─────────────────────────────────────────────────
+  valuesView(grid, weights, bear, rallies) {
+    const top = Math.max(...Object.values(grid));
+    const heat = A.TYPES.map(t => ({ troop: t, name: this.say('Troop.' + t), cells: A.STATS.map(s => {
+      const v = grid[t + '-' + s];
+      return { stat: s, value: this.num(Math.round(v * 10) / 10), top: v === top, dark: v >= 6, style: '--share: ' + (v / 10).toFixed(3) };
+    }) }));
+    const mix = A.FIGHTS.filter(f => weights[f] > 0.005).map(f => ({ id: f, label: this.say('mixPart', { name: this.say('fight.' + f), n: this.fmt(weights[f] * 100) }), style: 'flex: ' + weights[f].toFixed(3) + '; --shade: ' + { bear: 100, rally: 70, garrison: 50, city: 28 }[f] + '%' }));
+    let bearView = null, bearNote = this.say('bear.unknown');
+    if (bear) {
+      const gain = n => this.say('bear.gain', { n: this.num(Math.round(bear.gain(n) * 10) / 10) });
+      bearView = { cells: [
+        { id: 'room', label: this.say('bear.cellRoom', { n: this.fmt(bear.rallies) }), value: this.compact(bear.room) },
+        bear.room > 0 && { id: 'fill', label: this.say('bear.cellAdd', { n: this.compact(bear.room) }), value: gain(bear.room) },
+        { id: 'add', label: this.say('bear.cellAdd', { n: this.compact(50000) }), value: gain(50000) },
+        { id: 'attack', label: this.say('bear.cellAttack'), value: this.say('bear.gain', { n: this.num(bear.attack) }) }
+      ].filter(Boolean) };
+      const p = bear.perRally;
+      bearNote = this.say('bear.per', { inf: this.fmt(p.inf), cav: this.fmt(p.cav), arc: this.fmt(p.arc), total: this.fmt(p.inf + p.cav + p.arc) });
+    }
+    return { heat, statNames: A.STATS.map(id => ({ id, name: this.say('stat.' + id) })), mix, bear: bearView, rallies, bearNote };
+  },
+
+  // ── Hold and stop ─────────────────────────────────────────────────────
+  aheadView(list) {
+    const heroName = key => { const h = (globalThis.HeroData && globalThis.HeroData.heroes || []).find(x => x.key === key); return h ? h.name : key.charAt(0).toUpperCase() + key.slice(1); };
+    const hold = list.filter(h => h.kind === 'hold').map(h => {
+      if (h.id === 'shards') return { id: h.id, name: this.say('hold.shards'), figure: this.say('hold.shardsFig', { cost: this.fmt(Math.min(h.cost, h.have)), have: this.fmt(h.have) }), why: this.say('hold.shardsWhy', { heroes: h.heroes.map(heroName).join(this.say('and')), gen: this.fmt(h.generation) }) };
+      if (h.id === 'truegold') return { id: h.id, name: this.say('hold.truegold'), figure: this.fmt(h.have), why: this.say('hold.truegoldWhy', { n: this.fmt(h.next) }) };
+      return { id: h.id, name: this.say('hold.gems'), figure: this.fmt(h.have), why: this.say('hold.gemsWhy', { n: this.fmt(h.spins) }) };
+    });
+    const over = list.filter(h => h.kind === 'over').map(h => {
+      const args = { Troop: this.say('Kind.' + h.troop), troop: this.say('kind.' + h.troop), Best: this.say('Kind.' + h.best), best: this.say('kind.' + h.best), n: this.num(Math.round(h.ratio * 10) / 10) };
+      if (h.id === 'governor') return { id: h.id + h.troop, name: this.say('over.governor', args), figure: this.say('build.level', { n: this.num(h.level) }), why: this.say('over.governorWhy', args) };
+      return { id: h.id + h.troop, name: this.say('over.gear', args), figure: this.say('build.red', { n: this.fmt(h.red) }), why: this.say('over.gearWhy', args) };
+    });
+    return { hold, over };
+  },
+
+  // ── The plan ──────────────────────────────────────────────────────────
+  moves(routes, wheel, grid, roles, bear) {
+    const list = routes.filter(r => r.points > 0).map(r => {
+      let detail = [this.days(r.days), this.keepText(r)].filter(Boolean).join(' · ');
+      if (r.id === 'troops' && bear && roles.includes('bear')) {
+        const trained = r.gains.filter(g => g.kind === 'troops').reduce((a, g) => a + g.n, 0);
+        if (trained) detail += ' · ' + this.say('move.arcBear', { n: this.num(Math.round(bear.gain(trained) * 10) / 10) });
+      }
+      return { id: r.id, name: this.say('move.' + r.id), score: moveScore(r.id, grid, roles, bear), raw: r.points, points: this.fmt(r.points), detail };
+    });
+    if (wheel.spins) list.push({ id: 'roulette', name: this.say('move.roulette'), score: moveScore('roulette', grid, roles, bear) + (wheel.chests < 5 ? 0 : 0), raw: wheel.points, points: this.fmt(wheel.points),
+      detail: [this.days([2, 3]), this.say('move.rouletteDetail', { spins: this.fmt(wheel.spins), gems: this.fmt(wheel.cost), chests: this.fmt(wheel.chests) })].join(' · ') });
+    return list.sort((a, b) => b.score - a.score || b.raw - a.raw);
+  },
+
+  // ── Points ────────────────────────────────────────────────────────────
+  // Each line counts once, on its own day, so the day bars add up to the total.
+  pointsView(best, routes, wheel, event) {
+    const routeOf = new Map();
+    routes.forEach(r => r.lines.forEach(line => routeOf.set(line, r.id)));
+    const count = rules.days(event).length, days = Array.from({ length: count }, (_, at) => ({ day: at + 1, total: 0, parts: new Map() }));
+    best.lines.forEach(line => {
+      const d = days[line.day - 1], id = routeOf.get(line) || 'other';
+      if (!d) return;
+      d.total += line.points; d.parts.set(id, (d.parts.get(id) || 0) + line.points);
+    });
+    wheel.days.forEach((spins, at) => { const d = days[at + 1]; if (d && spins) { d.total += spins * A.ROULETTE.points; d.parts.set('roulette', (d.parts.get('roulette') || 0) + spins * A.ROULETTE.points); } });
+    const top = Math.max(1, ...days.map(d => d.total)), used = new Set();
+    const name = id => id === 'roulette' ? this.say('move.roulette') : this.say('move.' + id);
+    const view = days.map(d => ({ day: d.day, label: this.say('dayLabel', { n: this.fmt(d.day) }), total: this.fmt(d.total),
+      parts: [...d.parts].map(([id, points]) => { used.add(id); return { id, title: name(id) + ' ' + this.fmt(points), style: 'width: ' + (points / top * 100).toFixed(2) + '%; --shade: ' + (SHADE[id] || 12) + '%' }; }) }));
+    const total = best.total + wheel.points;
+    return {
+      total: this.fmt(total), partial: !best.complete, days: view,
+      routeKey: [...used].map(id => ({ id, label: name(id), style: '--shade: ' + (SHADE[id] || 12) + '%' })),
+      wheel: wheel.spins ? [
+        { id: 'spins', label: this.say('wheel.spins'), value: this.fmt(wheel.spins) },
+        { id: 'points', label: this.say('wheel.points'), value: this.fmt(wheel.points) },
+        { id: 'gems', label: this.say('wheel.gems', { n: wheel.gems === null ? '?' : this.fmt(wheel.gems) }), value: this.fmt(wheel.cost) },
+        { id: 'chests', label: this.say('wheel.chests'), value: this.fmt(wheel.chests) + '/5' }
+      ] : null
     };
   },
 
@@ -125,10 +271,8 @@ Alpine.data('kvkPlanner', () => ({
   stars(index) { const s = Math.floor(index / 6), tier = index % 6; return this.fmt(s) + '★' + (tier ? ' ' + this.fmt(tier) + '/6' : ''); },
   // A figure with up to two decimals, in the reader's locale (fmt rounds to whole numbers).
   num(n) { this.fmt(0); try { return new Intl.NumberFormat((globalThis.I18N && I18N.locale) || undefined, { maximumFractionDigits: 2 }).format(n); } catch (e) { return String(n); } },
-  troop(t, capital) { return this.say((capital ? 'Troop.' : 'troop.') + t); },
-  days(list) { return this.say(list.length > 1 ? 'onDays' : 'onDay', { n: list.map(n => this.fmt(n)).join(this.say('and')) }); },
-
-  // ── What you keep ─────────────────────────────────────────────────────
+  compact(n) { try { return new Intl.NumberFormat((globalThis.I18N && I18N.locale) || undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n); } catch (e) { return this.fmt(n); } },
+  days(list) { return list.length ? this.say(list.length > 1 ? 'onDays' : 'onDay', { n: list.map(n => this.fmt(n)).join(this.say('and')) }) : ''; },
   keepText(route) {
     if (route.id === 'research') return this.say('keep.research');
     if (route.id === 'general' || route.id === 'healing' || route.id === 'other') return this.say('keep.' + route.id);
@@ -138,109 +282,14 @@ Alpine.data('kvkPlanner', () => ({
       if (g.kind === 'stars') return this.say('gain.stars', { name: g.name, from: this.stars(g.from), to: this.stars(g.to) });
       if (g.kind === 'widget') return this.say('gain.widget', { name: g.name, from: this.fmt(g.from), to: this.fmt(g.to) });
       if (g.kind === 'gear') return this.say('gain.gear', { n: this.fmt(g.steps) });
-      if (g.kind === 'governor') return this.say('gain.governor', { n: this.num(g.percent), troop: this.troop(g.troop), stats: g.stats.map(s => this.say('stat.' + s)).join(this.say('and')) });
+      if (g.kind === 'governor') return this.say('gain.governor', { n: this.num(g.percent), troop: this.say('troop.' + g.troop), stats: g.stats.map(s => this.say('stat.' + s)).join(this.say('and')) });
       if (g.kind === 'class') return this.say('gain.class', { name: g.name, class: g.className });
       if (g.kind === 'study') return this.say('gain.study', { name: g.name, from: this.fmt(g.from), to: this.fmt(g.to) });
       if (g.kind === 'skills') return this.say('gain.skills', { name: g.name, n: this.fmt(g.levels) });
       if (g.kind === 'rolls') return this.say('gain.rolls', { n: this.fmt(g.n), mark: this.say('mark.' + g.id) });
       return '';
     }).filter(Boolean);
-    return out.length ? out.join(' · ') : this.say('keep.other');
-  },
-
-  // ── What holds you back ──────────────────────────────────────────────
-  holdText(h) {
-    const days = h.days ? this.days(h.days) : '';
-    if (h.kind === 'advance') return { title: this.say('hold.advance', { name: h.name, points: this.fmt(h.points), days }), why: '', href: '../pets/#pet-' + h.id, link: this.say('link.pets') };
-    if (h.kind === 'marks') return { title: this.say('hold.marks', { list: h.marks.map(m => this.fmt(m.have) + ' ' + this.say('mark.' + m.id)).join(this.say('and')), points: this.fmt(h.points), days }), why: this.say('hold.marksWhy'), href: '#refinement', link: this.say('link.refine') };
-    if (h.kind === 'refine') return { title: this.say('hold.refine', { pets: h.pets.join(this.say('and')) }), why: '', href: '#refinement', link: this.say('link.refine') };
-    if (h.kind === 'troop') return { title: this.say('hold.troop', { Troop: this.troop(h.troop, true), strongest: this.troop(h.strongest), ratio: this.num(h.ratio) }), why: '' };
-    if (h.kind === 'refineTroop') return { title: this.say('hold.refineTroop', { Troop: this.troop(h.troop, true), value: this.num(h.value), mostValue: this.num(h.mostValue), most: this.troop(h.most) }), why: '', href: '#refinement', link: this.say('link.refine') };
-    if (h.kind === 'over') {
-      const rank = n => h.group === 'heroes' ? this.stars(n) : this.say(h.group === 'pets' ? 'level.pet' : 'level.master', { n: this.fmt(n) });
-      return { title: this.say('hold.over', { name: h.name, lead: h.lead, tierName: this.say('tier.' + h.tier), rank: rank(h.rank), leadRank: rank(h.leadRank) }), why: '' };
-    }
-    return { title: '', why: '' };
-  },
-
-  // ── Bonus Overview ────────────────────────────────────────────────────
-  // Each troop's four stats as bars. The trailing stats that the engine ranks highest (its pair
-  // findings, at most two) carry what +1% on them is worth against +1% on their partner.
-  overviewView(snapshot, pairs) {
-    const totals = K.overview(snapshot);
-    if (!totals) return null;
-    const w = K.weights(snapshot, this.profile).weights, weight = t => w[t] ? w[t][0] + w[t][1] : 0;
-    const known = K.TYPES.filter(t => totals[t]);
-    const first = known.slice().sort((x, y) => weight(y) - weight(x))[0];
-    const top = Math.max(1, ...known.flatMap(t => STATS.map(k => totals[t][k])));
-    return known.map(t => {
-      const v = totals[t], gain = {};
-      pairs.filter(p => p.troop === t).forEach(p => { gain[p.low] = this.say('ov.gain', { n: this.num(p.ratio) }); });
-      return { troop: t, name: this.troop(t, true), first: t === first, cells: STATS.map(k => ({ stat: k, value: this.num(Math.round(v[k] * 10) / 10) + '%', gain: gain[k] || '', style: '--share: ' + Math.sqrt(Math.max(0, v[k]) / top).toFixed(3) })) };
-    });
-  },
-
-  // ── Priorities ────────────────────────────────────────────────────────
-  get tiers() { return TIER_NAMES.map(id => ({ id: String(id), name: this.say('tier.' + id) })); },
-  groups(rows) {
-    return ['heroes', 'masters', 'pets'].map(group => ({
-      id: group, name: this.say('group.' + group), empty: rows[group].length ? '' : this.say('group.empty'),
-      rows: rows[group].map(row => ({ key: row.kind + ':' + row.id, kind: row.kind, id: row.id, name: row.name, tier: String(row.tier), lead: row.tier === 1, dim: row.tier === 0,
-        label: this.say('tierFor', { name: row.name }), standing: this.standing(row), next: [this.nextText(row), row.exclusive ? this.say('own') : ''].filter(Boolean).join(' · '), art: this.art(row) }))
-    }));
-  },
-  art(row) { return row.kind === 'hero' ? '../img/heroes/' + row.id + '.webp' : row.kind === 'master' ? '../img/masters/' + row.id + '.webp' : '../img/pets/' + row.id + '.webp'; },
-  standing(row) {
-    if (row.rank === null) return this.say('unread');
-    return row.kind === 'hero' ? this.stars(row.stars) : row.kind === 'master' ? this.say('level.master', { n: this.fmt(row.affinity) }) : this.say('level.pet', { n: this.fmt(row.level) });
-  },
-  nextText(row) {
-    if (row.rank === null) return '';
-    if (!row.next) return this.say('next.top');
-    if (row.kind === 'hero') return row.next.own === null ? this.say('next.stars', { n: this.fmt(row.next.shards) }) : this.say('next.starsHave', { n: this.fmt(row.next.shards), own: this.fmt(row.next.own) });
-    if (row.kind === 'master') return row.next.own === null ? this.say('next.class', { level: this.fmt(row.next.level), n: this.fmt(row.next.emblems) }) : this.say('next.classHave', { level: this.fmt(row.next.level), n: this.fmt(row.next.emblems), own: this.fmt(row.next.own) });
-    return this.say(row.next.waiting ? 'next.waiting' : 'next.advance', { level: this.fmt(row.next.level), points: this.fmt(row.next.points) });
-  },
-  setTier(kind, id, value) { this.write(() => store().setKvkTier(kind, id, Number(value))); },
-
-  // ── Refinement ────────────────────────────────────────────────────────
-  refineView(r) {
-    return {
-      none: r.pets.length ? '' : this.say('refine.none'),
-      pets: r.pets.map(pet => ({ id: pet.id, title: this.say('refine.pet', { name: pet.name, level: pet.level === null ? '?' : this.fmt(pet.level) }), open: pet.open, art: '../img/pets/' + pet.id + '.webp',
-        top: pet.open && pet.top !== null && pet.topCap !== null ? this.say('refine.top', { band: this.say('band.' + K.BANDS[pet.top]), cap: this.num(pet.topCap) }) : '',
-        cells: K.SLOTS.map(slot => {
-          const [t, stat] = slot.split('-'), value = pet.slots[slot], cap = pet.caps[slot], band = pet.bands[slot];
-          return { slot, value: value === null ? '' : String(value), cap, band: band === null ? null : String(band),
-            capText: cap === null ? '' : '/' + this.num(cap), note: cap === null ? '' : band === null ? '?' : this.say('band.' + K.BANDS[band]), style: cap ? '--share: ' + (value / cap).toFixed(3) : '',
-            label: this.say('refine.slot', { name: pet.name, troop: this.troop(t), stat: this.say('stat.' + stat) }) };
-        }) })),
-      read: r.read,
-      totals: K.TYPES.map(t => ({ troop: t, name: this.troop(t, true), lethality: this.num(r.totals[t].lethality) + '%', health: this.num(r.totals[t].health) + '%' })),
-      marks: r.marks.map(m => ({ id: m.id, name: this.say('mark.' + m.id), have: m.have === null ? '' : m.have, points: m.points === null ? this.say('marks.unknown') : this.say('marks.points', { points: this.fmt(m.points), days: this.days(m.days) }), unknown: m.have === null }))
-    };
-  },
-  // A slot as the Refine screen shows it: "4.71/6.03", or "4.71" alone. The field shows the
-  // value and the cap sits under it with its band. A value above its cap,
-  // or anything that is not a percentage, is refused and the field goes back to what is saved.
-  setSlot(pet, cell, input) {
-    const slot = cell.slot;
-    const parse = text => { const n = Number(text.trim().replace(',', '.').replace(/%$/, '')); return text.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : NaN; };
-    const raw = String(input.value).trim(), parts = raw.split('/');
-    let entry = null;
-    if (raw !== '') {
-      const value = parse(parts[0]), cap = parts.length === 2 ? parse(parts[1]) : null;
-      if (Number.isNaN(value) || parts.length > 2 || Number.isNaN(cap) || cap === 0 || (cap !== null && value > cap)) { this.seal = 'failed'; input.value = cell.value; return; }
-      // A value typed alone keeps the cap already read, while it still fits under it.
-      const kept = cap === null && cell.cap !== null && value <= cell.cap ? cell.cap : cap;
-      entry = kept === null ? value : [value, kept];
-    }
-    this.write(() => store().setPetRefine(pet, { [slot]: entry }));
-  },
-  setMarks(id, input) {
-    const raw = String(input.value).trim(), n = raw === '' ? null : Number(raw);
-    if (n !== null && !(Number.isSafeInteger(n) && n >= 0)) return;
-    this.write(() => store().setBalance(id, n));
+    return out.length ? out.join(' · ') : '';
   },
   write(fn) {
     if (!store()) return;

@@ -257,4 +257,21 @@ throws('changed', () => applyBound(slotB, 'a'));
 assert.equal(applyBound(slotA, 'a').count, 1);
 assert.equal(slotB.snapshot().revision, 0);
 
+// Pets: level, the advanced flag and refinement land together, and undo removes all of it.
+const petStore = create(memory());
+const petRows = [proposal('pets', 'lion', { level: 80, advanced: false }), proposal('petRefine', 'lion', { 'arc-lethality': 9.56, 'cav-health': 8.73 })];
+const petReview = reviewCapture(petRows, petStore.snapshot(), hash);
+assert.deepEqual(petReview.rows.map(row => row.key), ['pets:lion', 'petRefine:lion']);
+const petSaved = applyCapture(petReview, petReview.rows.map(row => row.key), { store: petStore, hash });
+assert.equal(petSaved.count, 2);
+assert.deepEqual(petStore.pets().roster.lion, { level: 80, advanced: false });
+assert.deepEqual(petStore.pets().refine.lion, { 'arc-lethality': 9.56, 'cav-health': 8.73 });
+assert.equal(petStore.pets().refineProvenance.lion.source, 'capture');
+const again = reviewCapture([proposal('petRefine', 'lion', { 'arc-lethality': 9.56, 'cav-health': 8.73 })], petStore.snapshot(), other);
+assert.equal(again.rows.length, 0, 'unchanged refinement is not proposed again');
+const rolled = reviewCapture([proposal('petRefine', 'lion', { 'arc-lethality': 9.7 }, at + 1)], petStore.snapshot(), other);
+assert.deepEqual(rolled.rows[0].value, { 'arc-lethality': 9.7, 'cav-health': 8.73 }, 'a new roll merges slot by slot');
+assert.deepEqual(petStore.undoImport(petSaved.undo.change), { count: 2, skipped: 0 });
+assert.equal(Object.hasOwn(petStore.snapshot(), 'pets'), false, 'undo removes the pets it created');
+
 console.log('capture ledger: atomic destinations, provenance, partial confirmation, backup and scoped undo');

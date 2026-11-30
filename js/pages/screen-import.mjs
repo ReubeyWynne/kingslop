@@ -134,7 +134,14 @@ const CAPTURE_GROUPS = {
   heroes: ['nav.heroes', 'Heroes'],
   masters: ['masters.title', 'Masters'],
   research: ['research.title', 'Research'],
-  islandBuffs: ['import.island.buffs', 'Island buffs']
+  islandBuffs: ['import.island.buffs', 'Island buffs'],
+  pets: ['pets.title', 'Pets'],
+  petRefine: ['import.capture.refine', 'Pet refinement']
+};
+const REFINE_SLOTS = {
+  'inf-lethality': ['import.refine.infLethality', 'Infantry lethality'], 'inf-health': ['import.refine.infHealth', 'Infantry health'],
+  'cav-lethality': ['import.refine.cavLethality', 'Cavalry lethality'], 'cav-health': ['import.refine.cavHealth', 'Cavalry health'],
+  'arc-lethality': ['import.refine.arcLethality', 'Archer lethality'], 'arc-health': ['import.refine.arcHealth', 'Archer health']
 };
 const CAPTURE_FIELDS = {
   level: ['directory.level', 'Level'],
@@ -155,6 +162,8 @@ function captureValue(row, value) {
     const v = value[key];
     if (v == null) continue;
     if (key === 'quality' && QUALITY[v]) parts.push(tr(...QUALITY[v]));
+    else if (row.kind === 'petRefine' && REFINE_SLOTS[key]) parts.push(tr(...REFINE_SLOTS[key]) + ': ' + number(v / 100, { style: 'percent', maximumFractionDigits: 2 }));
+    else if (key === 'advanced') { if (v) parts.push(tr('pets.advancedHere', 'The Advance at this level is done')); }
     else if (key === 'ready') {
       if (value.affinity >= 10 && value.affinity % 10 === 0) parts.push(v ? tr('import.capture.pending', 'Class pending') : tr('import.capture.classPaid', 'Class paid'));
     } else if (key === 'skills') {
