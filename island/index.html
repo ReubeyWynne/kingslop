@@ -8,17 +8,6 @@ self: island
     <a href="#island-owned">Owned decorations</a>
   </section>
 
-  <template x-if="!full">
-    <details class="island-saved-buffs" :hidden="!savedBuffRows.length" data-island-buffs>
-      <summary>Saved Island buffs <bdi x-text="fmtCount(savedBuffRows.length)"></bdi></summary>
-      <p class="note">These come from captures, not the plan. The game already includes them in its totals.</p>
-      <dl>
-        <template x-for="row in savedBuffRows" :key="row.id">
-          <div :data-island-buff="row.id"><dt x-text="row.label"></dt><dd><span x-text="row.value"></span><small :hidden="!row.sources.length" x-text="row.sources.join(' · ')"></small></dd></div>
-        </template>
-      </dl>
-    </details>
-  </template>
 
   <section class="island-work" id="plan" aria-label="Your island plan">
     <div class="island-board" x-ref="board" data-swipe-ignore>
@@ -158,25 +147,48 @@ self: island
   <section class="island-more" id="island-owned" aria-labelledby="owned-title">
     <h2 id="owned-title">Owned decorations</h2>
     <p>Mark the decorations you own without placing them on the board. An adopted capture lists pieces placed and in the warehouse. A count that you enter takes precedence.</p>
+    <details class="island-saved-buffs" :hidden="!savedBuffRows.length" data-island-buffs>
+      <summary>Saved Island buffs <bdi x-text="fmtCount(savedBuffRows.length)"></bdi></summary>
+      <p class="note">These come from captures, not the plan. The game already includes them in its totals.</p>
+      <dl>
+        <template x-for="row in savedBuffRows" :key="row.id">
+          <div :data-island-buff="row.id"><dt x-text="row.label"></dt><dd><span x-text="row.value"></span><small :hidden="!row.sources.length" x-text="row.sources.join(' · ')"></small></dd></div>
+        </template>
+      </dl>
+    </details>
     <details @toggle="collectionOpen = $el.open">
       <summary>Manage decorations</summary>
       <template x-if="collectionOpen">
         <div>
           <div class="island-collection-filter">
-            <label>Find a decoration <input type="search" autocomplete="off" x-model="collectionQuery"></label>
-            <label><input type="checkbox" x-model="collectionOwned"> Owned only</label>
+            <label>Find a decoration <input type="search" autocomplete="off" x-model="collectionQuery" @input="collectionPage = 0"></label>
+            <label><input type="checkbox" x-model="collectionOwned" @change="collectionPage = 0"> Owned only</label>
           </div>
           <p class="note" x-show="owner.capture">Adopt this copy to use its captured counts for your plan.</p>
           <p role="status" :hidden="!collectionStatus" x-text="collectionStatus"></p>
           <ul class="island-collection">
-            <template x-for="row in collection" :key="row.id">
+            <template x-for="row in collectionView.rows" :key="row.id">
               <li :data-decoration="row.slug">
-                <template x-if="row.img"><img :src="row.img" alt="" width="48" height="48" loading="lazy" decoding="async"></template>
-                <label><strong x-text="row.name"></strong><input type="number" inputmode="numeric" min="0" max="1000000000000000" step="1" :aria-label="'Owned count: ' + row.name" :placeholder="row.placeholder" :value="row.manual" :disabled="!hasStore || !!owner.capture" @change="setOwned(row.slug, $el)"></label>
-                <small :hidden="!row.source" x-text="row.source"></small>
+                <details name="island-decoration">
+                  <summary>
+                    <template x-if="row.img"><img :src="row.img" alt="" width="40" height="40" loading="lazy" decoding="async"></template>
+                    <strong x-text="row.name"></strong>
+                    <small x-text="row.amount === null ? 'Not recorded' : fmtCount(row.amount) + ' owned'"></small>
+                  </summary>
+                  <div class="island-decoration-detail">
+                    <label>Owned count <input type="number" inputmode="numeric" min="0" max="1000000000000000" step="1" :aria-label="'Owned count: ' + row.name" :placeholder="row.placeholder" :value="row.manual" :disabled="!hasStore || !!owner.capture" @change="setOwned(row.slug, $el)"></label>
+                    <p :hidden="!row.source" x-text="row.source"></p>
+                    <p :hidden="!row.buffs.length"><strong>Buffs at capture</strong><br><span x-text="row.buffs.join(' · ')"></span></p>
+                  </div>
+                </details>
               </li>
             </template>
           </ul>
+          <nav class="island-collection-filter" aria-label="Decoration pages" :hidden="collectionView.pages < 2">
+            <button type="button" class="island-act" :disabled="collectionView.page === 0" @click="collectionPage = collectionView.page - 1">Previous</button>
+            <output aria-live="polite" x-text="`${collectionView.page + 1} / ${collectionView.pages}`"></output>
+            <button type="button" class="island-act" :disabled="collectionView.page + 1 >= collectionView.pages" @click="collectionPage = collectionView.page + 1">Next</button>
+          </nav>
           <p class="note" :hidden="collection.length">No decorations match.</p>
         </div>
       </template>
