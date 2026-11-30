@@ -87,6 +87,40 @@ self: pets
         </table></div>
         {% include page-notes.html part="pointer" checked="2026-10-17" %}
       </details>
+      <details class="pet-points" id="refinement" x-data="petRefinement">
+        <summary><span data-i18n="kvkp.refinement">Pet refinement</span></summary>
+        <p data-i18n="kvkp.refineIntro">Copy each slot from the pet's Refine screen as it shows, such as 4.71/6.03.</p>
+        <div class="pr-marks"><template x-for="m in view.marks" :key="m.id">
+          <label class="pr-mark"><img :src="'../img/items/' + (m.id === 'advanced-taming-mark' ? 'taming-mark-advanced' : 'taming-mark-common') + '.webp'" width="40" height="40" alt=""><span class="pr-name"><b x-text="m.name"></b><small x-text="m.points"></small></span>
+            <input type="number" min="0" step="1" inputmode="numeric" placeholder="?" :value="m.have" :aria-label="m.name" :disabled="!writable" @change="setMarks(m.id, $el)"></label>
+        </template></div>
+        <p class="note" x-show="view.none" x-text="view.none"></p>
+        <div class="pr-pets"><template x-for="pet in view.pets" :key="pet.id">
+          <div class="pr-pet" role="group" :aria-labelledby="'refine-' + pet.id + '-name'" :data-open="pet.open ? '' : null" :id="'refine-' + pet.id">
+            <p class="pr-pet-head"><img :src="pet.art" width="40" height="40" alt=""><span class="pr-name"><span :id="'refine-' + pet.id + '-name'" x-text="pet.title"></span><small x-text="pet.top"></small></span></p>
+            <p class="note" x-show="!pet.open" x-text="say('refine.closed')"></p>
+            <div class="pr-slots" x-show="pet.open">
+              <span></span><span class="sheet-label" x-text="say('Troop.inf')"></span><span class="sheet-label" x-text="say('Troop.cav')"></span><span class="sheet-label" x-text="say('Troop.arc')"></span>
+              <template x-for="stat in ['lethality', 'health']" :key="stat"><div class="pr-row">
+                <span class="sheet-label" x-text="say('refine.' + stat)"></span>
+                <template x-for="cell in pet.cells.filter(c => c.stat === stat)" :key="cell.slot"><span class="pr-slot" :data-band="cell.band" :style="cell.style"><input type="text" inputmode="decimal" autocomplete="off" placeholder="?" :value="cell.value" :aria-label="cell.label" :disabled="!writable" @change="setSlot(pet.id, cell, $el)"><span class="pr-bar" aria-hidden="true"><span></span></span><small dir="ltr" x-text="cell.capText"></small><small x-text="cell.note"></small></span></template>
+              </div></template>
+            </div>
+          </div>
+        </template></div>
+        <table class="pr-total" :hidden="!view.read" hidden>
+          <caption data-i18n="kvkp.refine.total">All pets</caption>
+          <thead><tr><th scope="col"></th><th scope="col" data-i18n="kvkp.refine.lethality">Lethality</th><th scope="col" data-i18n="kvkp.refine.health">Health</th></tr></thead>
+          <tbody><template x-for="row in view.totals" :key="row.troop"><tr><th scope="row" x-text="row.name"></th><td x-text="row.lethality"></td><td x-text="row.health"></td></tr></template></tbody>
+        </table>
+        <details class="fold">
+          <summary data-i18n="kvkp.how.refineTitle">Refinement and Taming Marks</summary>
+          <p data-i18n="kvkp.how.refine">From level 10, each pet has six slots: lethality and health for each troop. Every slot is already in your Bonus Overview. Each refine uses one mark and rerolls all six slots, and only kept refines score.</p>
+          <p data-i18n="kvkp.how.bands">Each slot sits in a band: Common, Uncommon, Rare, Epic, Mythic or Legendary. The number after the slash is the band's cap, and it is higher on rarer pets. Bands open at pet levels 10, 20, 30, 40 and 50, and Mythic and Legendary both open at 50.</p>
+          <p data-i18n="kvkp.how.refineCaps">The server rolls the slots, and how a roll turns into a % is not confirmed. So the page does not plan marks per slot.</p>
+        </details>
+        <p class="note"><output class="seal" role="status" :data-state="sealState" x-text="sealText"></output></p>
+      </details>
     </div>
     <div id="pet-play" class="pet-den" role="tabpanel" aria-labelledby="pet-pen-tab" hidden :hidden="petView !== 'pen'">
       <div class="pet-yard" data-swipe-ignore>

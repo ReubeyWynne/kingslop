@@ -7,9 +7,12 @@
    hand, or tapped to choose which animal to feed. Care lives in this browser's storage,
    not the save.
 
-   petAdvances paints the KvK points table from the same roster. */
+   petAdvances paints the KvK points table from the same roster. petRefinement holds each pet's
+   six refinement slots (pets.refine in the save, read from a capture or typed from the Refine
+   screen) and the Taming Marks held, with what those marks score in KvK prep. */
 import { Alpine, words } from '../alpine.mjs';
 import PetPlan from '../pet-plan.mjs';
+import KvkPlan from '../pet-refinement.mjs';
 import PetCare from '../pet-care.mjs';
 import { number, refused, save, opened } from '../roster-form.mjs';
 import { isGuest, slotStorage } from '../save-slots.mjs';
@@ -237,4 +240,69 @@ Alpine.data('petAdvances', () => ({
   init() { Alpine.effect(() => { Alpine.store('i18n').v; this.view = present(read(Alpine.store('ledger').store).roster); }); },
   // The shared event table is built by event-points.js, so it is placed rather than bound.
   placeEvents(el) { const events = this.view.events; el.replaceChildren(...(events.length ? [globalThis.EventPoints.table(globalThis.BH, events, 'hero-event-points')] : [])); }
+}));
+
+/* Refinement keeps the KvK planner's words (kvkp.refine.*, kvkp.band.*), where it lived first. */
+const REFINE_EN = {
+  'refine.lethality': 'Lethality', 'refine.health': 'Health', 'refine.pet': '{name}, level {level}', 'refine.closed': 'Refinement opens at level 10.', 'refine.top': 'up to {band}, {cap}%',
+  'band.common': 'Common', 'band.uncommon': 'Uncommon', 'band.rare': 'Rare', 'band.epic': 'Epic', 'band.mythic': 'Mythic', 'band.legendary': 'Legendary',
+  'refine.total': 'All pets', 'refine.slot': '{name} {troop} {stat} (%)', 'refine.none': 'Tame a pet to record its refinement.',
+  'marks.points': '{points} points {days}', 'marks.unknown': 'Enter how many you hold.',
+  'mark.advanced-taming-mark': 'Advanced Taming Marks', 'mark.common-taming-mark': 'Common Taming Marks',
+  'Troop.inf': 'Infantry', 'Troop.cav': 'Cavalry', 'Troop.arc': 'Archers', 'troop.inf': 'infantry', 'troop.cav': 'cavalry', 'troop.arc': 'archers',
+  'stat.lethality': 'lethality', 'stat.health': 'health', onDay: 'on day {n}', onDays: 'on days {n}', and: ' and ', saved: 'Saved', saveFailed: 'Could not save'
+};
+const ledgerStore = () => Alpine.store('ledger').store;
+const RNUM = n => { try { return new Intl.NumberFormat((globalThis.I18N && I18N.locale) || undefined, { maximumFractionDigits: 2 }).format(n); } catch (e) { return String(n); } };
+
+Alpine.data('petRefinement', () => ({
+  ...words,
+  seal: null,
+  say(key, values) { return this.t('kvkp.' + key, REFINE_EN[key], values); },
+  get writable() { return Boolean(ledgerStore()); },
+  get view() {
+    Alpine.store('i18n').v; Alpine.store('ledger').v;
+    const snapshot = Alpine.store('ledger').snapshot;
+    return snapshot ? this.present(KvkPlan.refinement(snapshot, 'prep')) : { pets: [], totals: [], marks: [], read: 0, none: this.say('refine.none') };
+  },
+  days(list) { return list.length ? this.say(list.length > 1 ? 'onDays' : 'onDay', { n: list.map(n => this.fmt(n)).join(this.say('and')) }) : ''; },
+  present(r) {
+    return {
+      none: r.pets.length ? '' : this.say('refine.none'),
+      pets: r.pets.map(pet => ({ id: pet.id, title: this.say('refine.pet', { name: pet.name, level: pet.level === null ? '?' : this.fmt(pet.level) }), open: pet.open, art: '../img/pets/' + pet.id + '.webp',
+        top: pet.open && pet.top !== null && pet.topCap !== null ? this.say('refine.top', { band: this.say('band.' + KvkPlan.BANDS[pet.top]), cap: RNUM(pet.topCap) }) : '',
+        cells: KvkPlan.SLOTS.map(slot => {
+          const [t, stat] = slot.split('-'), value = pet.slots[slot], cap = pet.caps[slot], band = pet.bands[slot];
+          return { slot, stat, value: value === null ? '' : String(value), cap, band: band === null ? null : String(band),
+            capText: cap === null ? '' : '/' + RNUM(cap), note: cap === null ? '' : band === null ? '?' : this.say('band.' + KvkPlan.BANDS[band]), style: cap ? '--share: ' + (value / cap).toFixed(3) : '',
+            label: this.say('refine.slot', { name: pet.name, troop: this.say('troop.' + t), stat: this.say('stat.' + stat) }) };
+        }) })),
+      read: r.read,
+      totals: KvkPlan.TYPES.map(t => ({ troop: t, name: this.say('Troop.' + t), lethality: RNUM(r.totals[t].lethality) + '%', health: RNUM(r.totals[t].health) + '%' })),
+      marks: r.marks.map(m => ({ id: m.id, name: this.say('mark.' + m.id), have: m.have === null ? '' : m.have, points: m.points === null ? this.say('marks.unknown') : this.say('marks.points', { points: this.fmt(m.points), days: this.days(m.days) }), unknown: m.have === null }))
+    };
+  },
+  // A slot as the Refine screen shows it: "4.71/6.03", or "4.71" alone. A value above its cap,
+  // or anything that is not a percentage, is refused and the field goes back to what is saved.
+  setSlot(pet, cell, input) {
+    const parse = text => { const n = Number(text.trim().replace(',', '.').replace(/%$/, '')); return text.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : NaN; };
+    const raw = String(input.value).trim(), parts = raw.split('/');
+    let entry = null;
+    if (raw !== '') {
+      const value = parse(parts[0]), cap = parts.length === 2 ? parse(parts[1]) : null;
+      if (Number.isNaN(value) || parts.length > 2 || Number.isNaN(cap) || cap === 0 || (cap !== null && value > cap)) { this.seal = 'failed'; input.value = cell.value; return; }
+      // A value typed alone keeps the cap already read, while it still fits under it.
+      const kept = cap === null && cell.cap !== null && value <= cell.cap ? cell.cap : cap;
+      entry = kept === null ? value : [value, kept];
+    }
+    this.write(() => ledgerStore().setPetRefine(pet, { [cell.slot]: entry }));
+  },
+  setMarks(id, input) {
+    const raw = String(input.value).trim(), n = raw === '' ? null : Number(raw);
+    if (n !== null && !(Number.isSafeInteger(n) && n >= 0)) return;
+    this.write(() => ledgerStore().setBalance(id, n));
+  },
+  write(fn) { if (!ledgerStore()) return; try { fn(); this.seal = 'saved'; } catch (error) { this.seal = 'failed'; } },
+  get sealState() { return this.seal || 'unsaved'; },
+  get sealText() { return this.seal === 'failed' ? this.say('saveFailed') : this.seal === 'saved' ? this.say('saved') : ''; }
 }));

@@ -58,7 +58,7 @@ store.setPetRefine('gray-wolf', { 'arc-lethality': 4.69 });
 store.setPetRefine('gray-wolf', { 'arc-lethality': null }); // forgets one slot
 ```
 
-`preferences.kvk` holds the KvK planner's tiers: `{ tiers: { 'hero:amadeus': 1, 'master:valora': 3, 'pet:gray-wolf': 0 } }`, where 1 is Lead, 3 Spare and 0 Skip. Keep up (2) is the default and is never stored, and the section is absent when no tier is set. `kvk()` reads it and `setKvkTier(kind, id, tier)` writes one, with null or 2 forgetting it. See [KVK-PLANNER.md](KVK-PLANNER.md).
+`preferences.kvk` holds the KvK planner's choices. `plan` is `{ roles, focus, spending, rallies }`: roles from `bear`, `rally`, `garrison` and `joiner`, focus `bear` or `pvp`, spending `less` or `more`, and 1 to 20 Bear rallies. A field that is absent follows what the save suggests. `setKvkPlan(changes)` merges fields, and null forgets one. `tiers` (`{ 'hero:amadeus': 1 }`, written by `setKvkTier`) is kept for older saves, and the planner no longer reads it. `kvk()` returns `{ tiers, plan }`, and the section is absent when both are empty. See [KVK-PLANNER.md](KVK-PLANNER.md).
 
 Research facts serve the Research page. `research.levels` maps a research key from `_data/research.json` (`a` and the game id for the Academy, `w` for the War Academy) to its level (0 for not started, up to its top level, at most 100), with its own entry in `research.provenance`; an absent key has not been read. `research.speed` is the research speed (%) from the game's Bonus Overview, absent until given. Saves without a `research` key stay valid.
 

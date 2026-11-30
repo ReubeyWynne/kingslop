@@ -10,7 +10,7 @@ The Pets page (`pets/`) has two tabs: **Your pets** for viewing and planning in-
 - `profiles`: the five cost profiles every pet in a generation shares, each level with `petFood` (the price of reaching it), `advance` (the extra price of breaking its cap) and `score` (its Pet Advancement score), plus `totals` from level 1 to max;
 - `points`: KvK / Strongest Governor and Brawl points per Advance (score × 50 and × 30).
 
-The three sources agree on every row but three cells, where the two that agree win (`research/progression/pets.md`). Ironclad War Bear has no KS h5joy page, so it is `verified: false` and its dossier says so. The passive attack and defence bonus (one source) is left out of `_data/pets.json` until it is checked in game. Refinement caps come from the client tables and live in `_data/pet_refinement.json`, and the KvK planner records each pet's slots (see [KVK-PLANNER.md](KVK-PLANNER.md#refinement)).
+The three sources agree on every row but three cells, where the two that agree win (`research/progression/pets.md`). Ironclad War Bear has no KS h5joy page, so it is `verified: false` and its dossier says so. The passive attack and defence bonus (one source) is left out of `_data/pets.json` until it is checked in game. Refinement caps come from the client tables and live in `_data/pet_refinement.json`, and the page's Pet refinement fold records each pet's six slots and the Taming Marks held (see [KVK-PLANNER.md](KVK-PLANNER.md#refinement)). A capture import fills the slots.
 
 ## Advances
 

@@ -84,7 +84,8 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     });
     assert.deepEqual({ ...saved, provenance: saved.provenance.source, at: saved.provenance.observedAt }, {
       revision: original + 1, hammer: 17, minutes: 17, gear: { quality: 'mythic', level: 30, mastery: 4 }, governor: 10, charm: 4,
-      hero: [75, 26, 3, 4], master: [10, true, 2, 2], research: { a3092: 2, w7001: 1 },
+      // The fixture's hero is level 75 with training level 99 (field 8), and the higher one fights.
+      hero: [99, 26, 3, 4], master: [10, true, 2, 2], research: { a3092: 2, w7001: 1 },
       provenance: 'capture', at: new Date(1700000000123).toISOString(), imports: 1, retainedAccountLabel: false
     });
 
