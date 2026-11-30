@@ -185,7 +185,7 @@
     // the strip dead on the nearest cover: the stickiness on long swipes.
     var hasScrollEnd = 'onscrollend' in window;
     function syncDeckScroll() {
-      if (!deck.open) return;
+      if (!deck.open || morph) return;
       if (targetPosition === null) {
         var at = centred();
         if (at.index !== position) selectDeck(at.index, at.el);
@@ -199,6 +199,9 @@
       announceTimer = 0;
       if (!deck.open) { targetPosition = null; return; }
       if (gesture && gesture.inDeck) return;
+      // During the morph the strip is already where it should be, and any
+      // change to the deck costs frames from the move. It settles after.
+      if (morph) { morph.settle = true; return; }
       var at = centred();
       // A jump interrupted on its way (a relayout, a tap on the strip) finishes
       // at its own card rather than wherever the strip happened to stop.
@@ -408,16 +411,11 @@
       if (!follow) passiveTouch(true);
       catchSheet();
       setGlide('');
-      deck.classList.add('is-moving');
       entry = from === -1 ? -1 : 1;
+      if (canMorph()) { morphOpen(follow); return true; }
+      deck.classList.add('is-moving');
       place(entry * screenWidth(), 0);
-      deck.showModal();
-      deck.scrollTop = 0;
-      document.documentElement.classList.add('deck-open');
-      markLastPage();
-      measureDeck();
-      browseDeck(Math.max(0, cards.findIndex(function (card) { return card.hasAttribute('aria-current'); })), false, true);
-      document.dispatchEvent(new CustomEvent('deck:open'));
+      showDeckNow();
       // A swipe on the page holds the sheet under the finger; a button or
       // key slides it straight in from the right.
       if (!follow) {
@@ -425,6 +423,127 @@
         else afterPaint(function () { riseDeck(0); });
       }
       return true;
+    }
+
+    function showDeckNow(quiet) {
+      deck.showModal();
+      deck.scrollTop = 0;
+      document.documentElement.classList.add('deck-open');
+      markLastPage();
+      measureDeck();
+      browseDeck(Math.max(0, cards.findIndex(function (card) { return card.hasAttribute('aria-current'); })), false, true);
+      if (!quiet) document.dispatchEvent(new CustomEvent('deck:open'));
+    }
+
+    // ── The morph — the page becomes its cover ─────────────
+    // Where the browser has view transitions, the page itself shrinks into
+    // its own cover in the deck and the deck fills in around it; closing
+    // grows the cover back into the page. The browser takes a picture of
+    // each side and runs the move on the compositor, so the slow frame that
+    // first draws the deck happens behind the still picture of the page,
+    // not during the move. A swipe holds the move under the finger: its
+    // animations are paused and set to how far the finger has pulled, then
+    // played on, or back, when it lets go.
+    var morph = null;
+    function canMorph() { return typeof document.startViewTransition === 'function' && !stillMotion.matches && !!panel; }
+    function morphAnimations() {
+      if (typeof document.getAnimations !== 'function') return [];
+      return document.getAnimations().filter(function (a) {
+        var effect = a.effect;
+        return effect && typeof effect.pseudoElement === 'string' && effect.pseudoElement.indexOf('::view-transition') === 0;
+      });
+    }
+    function scrubMorph(p) {
+      var m = morph;
+      if (!m) return;
+      m.progress = clamp(p, 0, 1);
+      if (!m.anims) return;
+      m.anims.forEach(function (a) {
+        a.pause();
+        a.currentTime = m.progress * (a.effect.getComputedTiming().endTime || 0);
+      });
+    }
+    // Where the page's picture lands: the cover's box on screen.
+    function aimMorph(card) {
+      var r = card.getBoundingClientRect(), style = document.documentElement.style;
+      var w = screenWidth(), h = screenHeight(), k = r.width / w;
+      style.setProperty('--morph-x', r.left + 'px');
+      style.setProperty('--morph-y', r.top + 'px');
+      style.setProperty('--morph-k', String(k));
+      style.setProperty('--morph-cut', Math.max(0, h - r.height / k) + 'px');
+      style.setProperty('--morph-r', (3 / k) + 'px');
+      style.setProperty('--morph-vw', w + 'px');
+      style.setProperty('--morph-vh', h + 'px');
+    }
+    function morphOpen(follow) {
+      var html = document.documentElement;
+      var m = morph = { mode: 'open', follow: follow, progress: follow ? 0 : null, anims: null, release: null };
+      place(0, 0);
+      html.classList.add('deck-morph', 'deck-morph-page');
+      m.vt = document.startViewTransition(function () {
+        html.classList.remove('deck-morph-page');
+        showDeckNow(true);
+        // The page's picture is taken, so it can hide now.
+        html.classList.add('deck-settled');
+        deck.classList.add('is-moving');
+        aimMorph(cards[position]);
+      });
+      m.vt.ready.then(function () {
+        // Only a held morph needs its animations; finding them costs a
+        // restyle in the first frame of the move.
+        if (morph !== m || !m.follow) return;
+        m.anims = morphAnimations();
+        if (m.progress !== null) scrubMorph(m.progress);
+        if (m.release) m.release();
+      }, function () {});
+      function done() {
+        html.classList.remove('deck-morph', 'deck-morph-page');
+        if (morph === m) morph = null;
+        if (m.mode === 'open' && deck.open && !closing) {
+          if (m.step) browseDeck(position + m.step);
+          else if (m.settle) finishDeckScroll();
+          riseDeck(0);
+          // The guide's rail waits for the move, so it does not cost frames.
+          document.dispatchEvent(new CustomEvent('deck:open'));
+        }
+      }
+      m.vt.finished.then(done, done);
+    }
+    // Let go of a held morph: play it on into the deck, or back into the page.
+    function releaseMorph(open, step) {
+      var m = morph;
+      m.release = function () {
+        m.release = null;
+        if (open) {
+          m.step = step;
+          m.anims.forEach(function (a) { a.playbackRate = 1; a.play(); });
+          return;
+        }
+        m.mode = 'cancel';
+        if (!m.anims.length) { closeDeck(true); m.vt.skipTransition(); return; }
+        m.anims.forEach(function (a) { a.playbackRate = -1; a.play(); });
+        Promise.all(m.anims.map(function (a) { return a.finished; })).then(function () {
+          closeDeck(true);
+          m.vt.skipTransition();
+        }, function () {});
+      };
+      if (m.anims) m.release();
+    }
+    function morphClose() {
+      var html = document.documentElement;
+      var m = morph = { mode: 'close' };
+      aimMorph(centred().el);
+      deck.classList.add('is-moving');
+      html.classList.add('deck-morph', 'deck-morph-out');
+      m.vt = document.startViewTransition(function () {
+        html.classList.add('deck-morph-page');
+        finishClose();
+      });
+      function done() {
+        html.classList.remove('deck-morph', 'deck-morph-out', 'deck-morph-page');
+        if (morph === m) morph = null;
+      }
+      m.vt.finished.then(done, done);
     }
 
     function cleanDeck() {
@@ -461,7 +580,9 @@
       if (closing && !instant) return;
       closing = true;
       releaseHistory();
+      if (morph && morph.vt) morph.vt.skipTransition();
       if (instant || stillMotion.matches || !panel) { catchSheet(); finishClose(); return; }
+      if (canMorph() && !sheetX && !sheetY && !glide) { morphClose(); return; }
       var settled = document.documentElement.classList.contains('deck-settled');
       catchSheet();
       unsettle();
@@ -495,11 +616,14 @@
     }
     function pullTravel() { return clamp(screenWidth() * 0.45, 120, 200); }
     function peek(pull) {
-      place(entry * Math.max(0, sheetWidth() - pull), 0);
+      if (morph) scrubMorph(pull / (sheetWidth() * 0.6));
+      else place(entry * Math.max(0, sheetWidth() - pull), 0);
     }
     function finishPeek(g) {
       var travel = pullTravel(), speed = speedOf(g.samples);
-      if (g.pull >= travel * 0.6 || (speed > 0.5 && g.pull > 48)) {
+      var open = g.pull >= travel * 0.6 || (speed > 0.5 && g.pull > 48);
+      if (morph && morph.mode === 'open') { releaseMorph(open, g.dir); return; }
+      if (open) {
         browseDeck(position + g.dir);
         riseDeck(speed);
       } else {
@@ -512,8 +636,11 @@
       if (!deck || !cards.length || e.touches.length !== 1) return;
       var t = e.target;
       var touch = e.touches[0];
+      // A touch during the morph lands on its picture, not the deck under
+      // it, so the morph finishes at once and the deck is ready.
+      if (morph && !morph.follow && morph.vt) morph.vt.skipTransition();
       if (deck.open) {
-        if (!t.closest('.deck-viewport')) return;
+        if (!t.closest || !t.closest('.deck-viewport')) return;
         gesture = { x: touch.clientX, y: touch.clientY, inDeck: true, active: false };
         targetPosition = null;
         return;

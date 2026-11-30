@@ -156,7 +156,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await touchPage.locator('#ledger-btn').click();
   await selected(touchPage, 'home');
   // The covers are measured below, so let the sheet come to rest first.
-  await touchPage.waitForFunction(() => document.documentElement.classList.contains('deck-settled'));
+  await touchPage.waitForFunction(() => document.documentElement.classList.contains('deck-settled') && !document.documentElement.classList.contains('deck-morph'));
   const cdp = await touchPage.context().newCDPSession(touchPage);
   const zones = ['.deck-card.is-selected .deck-ascii', '.deck-card.is-selected .deck-card-title', '.deck-card.is-selected .deck-card-lede', '.deck-position'];
   for (const [i, zone] of zones.entries()) {
@@ -197,7 +197,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
   assert.equal(await isOpen(), false, 'a short slow pull sinks back');
   assert.equal(await sheet.evaluate(() => document.documentElement.className.includes('deck-')), false);
   await stroke(line(320, 500, -220, 6));
-  await sheet.waitForFunction(() => document.documentElement.classList.contains('deck-settled'));
+  await sheet.waitForFunction(() => document.documentElement.classList.contains('deck-settled') && !document.documentElement.classList.contains('deck-morph'));
   assert.equal(await sheet.locator('.deck-panel').evaluate(el => getComputedStyle(el).transform), 'none');
   assert.equal(await sheet.evaluate(() => history.state && history.state.pageDeck), true);
   await stroke(line(200, 60, 0, 420));
@@ -205,7 +205,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
   assert.equal(await sheet.evaluate(() => document.documentElement.className.includes('deck-')), false);
   await sheet.waitForFunction(() => !(history.state && history.state.pageDeck));
   await sheet.locator('#ledger-btn').click();
-  await sheet.waitForFunction(() => document.documentElement.classList.contains('deck-settled'));
+  await sheet.waitForFunction(() => document.documentElement.classList.contains('deck-settled') && !document.documentElement.classList.contains('deck-morph'));
   const address = sheet.url();
   await sheet.goBack();
   await sheet.waitForFunction(() => !document.getElementById('page-deck').open);

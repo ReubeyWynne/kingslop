@@ -515,6 +515,55 @@ html[data-entry="deck"]::view-transition-group(root) { animation-duration: 0.4s;
   @keyframes vt-in-left { from { transform: translateX(-100%); } }
 }
 
+/* The page deck's morph (js/page-deck.js): the page itself is pictured as
+   one piece and shrinks into the place of its own cover while the deck
+   fills in around it; closing grows the page back out of the cover. The
+   cover is not pictured on its own (an element inside the open dialog
+   pictures blank), so the page's picture travels to the cover's place,
+   measured into --morph-*, and dissolves off the cover in the deck's own
+   picture. The topbar joins the page's picture rather than holding still.
+   The picture is clipped to the moving frame and keeps its top edge, so a
+   page taller than its cover is cut at the bottom, not squeezed. */
+html.deck-morph-page { view-transition-name: deck-morph; }
+html.deck-morph .topbar { view-transition-name: none; }
+html.deck-morph::view-transition { background: #090d14; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Only transform and clip-path move, so the compositor runs the whole
+     morph; animating the frame's width and height made the main thread lay
+     it out on every frame. The frame keeps the screen's size and shape,
+     scales down evenly to the cover's width, and its clip trims off what
+     falls below the cover. */
+  html.deck-morph::view-transition-group(deck-morph) {
+    top: 0;
+    left: 0;
+    width: var(--morph-vw);
+    height: var(--morph-vh);
+    transform-origin: 0 0;
+    animation: deck-morph-in 0.45s cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  html.deck-morph.deck-morph-out::view-transition-group(deck-morph) { animation-name: deck-morph-out; }
+  html.deck-morph::view-transition-old(deck-morph),
+  html.deck-morph::view-transition-new(deck-morph) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    mix-blend-mode: normal;
+  }
+  html.deck-morph::view-transition-old(deck-morph) { animation: vt-dissolve-out 0.45s cubic-bezier(0.5, 0, 0.75, 0) both; }
+  html.deck-morph::view-transition-new(deck-morph) { animation: vt-dissolve-in 0.18s ease-out both; }
+  html.deck-morph::view-transition-old(root) { animation: vt-dissolve-out 0.45s ease both; }
+  @keyframes vt-dissolve-out { to { opacity: 0; } }
+  @keyframes deck-morph-in {
+    from { transform: none; clip-path: inset(0 0 0 0 round 0); }
+    to { transform: translate(var(--morph-x), var(--morph-y)) scale(var(--morph-k)); clip-path: inset(0 0 var(--morph-cut) 0 round var(--morph-r)); }
+  }
+  @keyframes deck-morph-out {
+    from { transform: translate(var(--morph-x), var(--morph-y)) scale(var(--morph-k)); clip-path: inset(0 0 var(--morph-cut) 0 round var(--morph-r)); }
+    to { transform: none; clip-path: inset(0 0 0 0 round 0); }
+  }
+}
+
 /* No motion: the swap is instant — neither the dissolve nor the slide. */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
