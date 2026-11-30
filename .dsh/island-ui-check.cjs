@@ -75,8 +75,11 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   // Full screen is the default; the page shows the presets and what's yours.
   assert.equal(await page.locator('.island-full').getAttribute('aria-pressed'), 'true');
   await page.locator('.island-full').click();
-  assert.equal(await page.locator('.island-full').textContent(), 'Full screen');
+  assert.equal(await page.locator('.island-full').getAttribute('aria-label'), 'Fill the screen with the board');
   assert(await page.locator('.island-presets .island-preset').count() >= 9);
-  assert.equal(await page.locator('#island-owned .note').innerText(), '1 kind of piece marked as yours.');
+  await page.locator('#island-owned summary').click();
+  await page.getByRole('checkbox', { name: 'Owned only' }).check();
+  assert.equal(await page.locator('[data-decoration]').count(), 1);
+  assert.equal(await page.getByRole('spinbutton', { name: 'Owned count: ' + name }).inputValue(), '1');
   assert.deepEqual(errors, []);
 });

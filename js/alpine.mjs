@@ -20,11 +20,17 @@
    bound here, and never on a node that also carries data-i18n. */
 import Alpine from 'alpinejs';
 import PlayerLedger from './player-ledger.mjs';
+import { isGuest, memoryStorage, slotName } from './save-slots.mjs';
 
 const BH = () => globalThis.BH;
 
 Alpine.store('i18n', { v: 0 });
 document.addEventListener('i18n:change', () => { Alpine.store('i18n').v++; });
+Alpine.store('saveSlot', {
+  v: 0,
+  get name() { this.v; Alpine.store('i18n').v; return slotName(); }
+});
+globalThis.addEventListener('save-slot:name', () => { Alpine.store('saveSlot').v++; });
 
 // The snapshot is kept outside Alpine's reactivity (a large object, never edited here);
 // `v` is what bindings track. Filled in at start, from the store the page works on.
@@ -42,7 +48,18 @@ Alpine.store('ledger', {
    shared link or ?guest (page-sheet.js chooses before the page starts). */
 function connect() {
   let ledger = null;
-  try { ledger = PlayerLedger.current(); snapshot = ledger.snapshot(); guest = ledger !== PlayerLedger.shared(); }
+  try {
+    const shared = PlayerLedger.shared();
+    ledger = PlayerLedger.current();
+    if (ledger === shared && isGuest()) {
+      const storage = memoryStorage();
+      try { storage.setItem(PlayerLedger.KEY, JSON.stringify(shared.snapshot())); } catch { /* Start empty if the save cannot be read. */ }
+      ledger = PlayerLedger.create(storage, null, { migrateLegacy: false });
+      PlayerLedger.use(ledger);
+    }
+    guest = ledger !== shared;
+    snapshot = ledger.snapshot();
+  }
   catch (cause) { ledger = null; snapshot = null; }
   store = ledger && snapshot ? ledger : null;
   if (store) store.subscribe(next => { snapshot = next; Alpine.store('ledger').v++; });

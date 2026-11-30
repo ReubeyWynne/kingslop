@@ -4,12 +4,14 @@ import { Alpine, words } from '../alpine.mjs';
 import { destinationOf, applyDestination, undoDestination } from '../import-destinations.mjs';
 import { applyCapture, reviewCapture } from '../capture-destinations.mjs';
 import { openIslandCopy } from '../island-handoff.mjs';
+import { slotId, slotIsCurrent, slotKey } from '../save-slots.mjs';
 
 const script = new URL(document.currentScript.src);
 const site = new URL('../', script);
 const readerUrl = new URL('screen-import-reader.mjs', script);
 readerUrl.search = script.search;
 const VIEW_KEY = 'bh:import:view';
+const QUEUE_DB = 'bh-screen-import';
 const CAPTURE_LIMIT_MIB = 256;
 
 async function sha256(blob) {
@@ -17,10 +19,15 @@ async function sha256(blob) {
   return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-function restoreView() {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(VIEW_KEY));
-    if (value && value.views && value.edits) return value;
+function matchesUndo(undo, scope) {
+  return undo?.scope?.slotId === scope.slotId && undo.scope.kind === scope.kind &&
+    (undo.target === 'ledger' || undo.target === 'report') && undo.value?.type === undo.target;
+}
+
+function restoreView(key, scope) {
+  if (scope.kind === 'save') try {
+    const value = JSON.parse(sessionStorage.getItem(key));
+    if (value && value.views && value.edits) return { ...value, undo: matchesUndo(value.undo, scope) ? value.undo : null };
   } catch (_) { /* Storage is optional. */ }
   return { id: null, views: {}, edits: {}, undo: null };
 }
@@ -196,13 +203,18 @@ function needsCheck(entry, p, conflicts) {
 }
 
 Alpine.data('screenImport', () => {
-  const view = restoreView(), urls = new Map();
+  const scope = { slotId: slotId(), kind: guest() ? 'guest' : 'save' };
+  const viewKey = slotKey(VIEW_KEY), database = slotKey(QUEUE_DB);
+  const view = restoreView(viewKey, scope), urls = new Map();
   let self, queue, queueReady, reader, reading = false, opener = null, done = 0, download = null;
   let focusOnOpen = false;
-  let entries = [], activeId = view.id, conflicts = new Map(), added = 0, guestUndo = null;
+  let entries = [], activeId = view.id, conflicts = new Map(), added = 0;
   const active = () => entries.find(entry => entry.id === activeId);
   const inbox = () => Alpine.store('importInbox');
-  const persistView = () => { try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (_) { /* Per-page UI still works. */ } };
+  const persistView = () => {
+    if (scope.kind === 'save') try { sessionStorage.setItem(viewKey, JSON.stringify(view)); } catch (_) { /* Per-page UI still works. */ }
+  };
+  const rememberUndo = value => { view.undo = { scope, target: value.type, value }; persistView(); };
   const viewOf = id => view.views[id] || (view.views[id] = {});
   const say = (key, fallback, vars) => { self.msg = { key, fallback, vars }; };
   const announce = (read, count) => {
@@ -251,9 +263,9 @@ Alpine.data('screenImport', () => {
   function buildCaptureReview(entry, changedSet) {
     const state = entry.capture, account = capturedAccount(entry);
     const store = ledger(), snapshot = Alpine.store('ledger').snapshot;
-    const keep = changedSet && state.store === store && state.review?.revision === snapshot?.revision;
+    const destination = state.review?.destination;
+    const keep = changedSet && destination?.slotId === scope.slotId && destination.store === store && destination.revision === snapshot?.revision;
     const previousKeys = keep ? new Set(state.review.rows.map(row => row.key)) : null;
-    state.store = store;
     if (!keep) state.confirmed = false;
     state.review = null;
     const next = new Set();
@@ -263,7 +275,7 @@ Alpine.data('screenImport', () => {
         const choice = group.choices.find(option => String(option.id) === state.gear[group.type]);
         if (choice) rows.push(...choice.rows);
       }
-      state.review = reviewCapture(rows, snapshot, account.hash, account.legacyHash);
+      state.review = reviewCapture(rows, snapshot, account.hash, account.legacyHash, { slotId: scope.slotId, revision: snapshot.revision, store });
       for (const row of state.review.rows) {
         const unaffected = previousKeys?.has(row.key) && !(row.kind === 'heroGear' && row.id.startsWith(changedSet + '-'));
         if (unaffected ? state.selected.has(row.key) : !row.conflict) next.add(row.key);
@@ -477,9 +489,8 @@ Alpine.data('screenImport', () => {
     if (!self.canSaveCapture) return;
     self.applying = true;
     try {
-      const { count, undo } = applyCapture(state.review, [...state.selected], { store, hash: account.hash });
-      if (guest()) guestUndo = undo;
-      else { guestUndo = null; view.undo = { value: undo, report: false }; }
+      const { count, undo } = applyCapture(state.review, [...state.selected], { store, hash: account.hash, slotId: slotId() });
+      rememberUndo(undo);
       if (state.accounts.some(account => account.island)) {
         buildCaptureReview(entry);
         self.rev++;
@@ -558,11 +569,12 @@ Alpine.data('screenImport', () => {
         }
         persistView();
       });
-      queueReady = window.ImportQueue.open().then(async opened => {
+      const opening = scope.kind === 'guest' ? Promise.resolve(window.ImportQueue.memory()) : window.ImportQueue.open(database);
+      queueReady = opening.then(async opened => {
         queue = opened;
         const saved = await queue.all();
         const addedSinceOpen = entries;
-        entries = saved.filter(e => e.status !== 'applied').concat(addedSinceOpen.filter(e => !saved.some(s => s.id === e.id)));
+        entries = saved.filter(e => e.status !== 'applied' && !isCapture(e)).concat(addedSinceOpen.filter(e => !saved.some(s => s.id === e.id)));
         for (const entry of entries) {
           added = Math.max(added, entry.added || 0);
           if (view.edits[entry.id]) Object.assign(entry.edits, view.edits[entry.id]);
@@ -575,6 +587,13 @@ Alpine.data('screenImport', () => {
     },
 
     get expanded() { return inbox().expanded; },
+    get guestInbox() { return scope.kind === 'guest'; },
+    get guestWithoutSheet() { return this.guestInbox && !globalThis.PageSheet?.current; },
+    loadMine() {
+      const url = new URL(location.href);
+      url.searchParams.delete('guest');
+      location.assign(url.href);
+    },
     syncDock(dock) {
       dock.hidden = !this.expanded;
       if (!dock.hidden && focusOnOpen) {
@@ -591,8 +610,9 @@ Alpine.data('screenImport', () => {
     get screenText() { return screenName(this.entry); },
     get destinationText() {
       if (!this.reviewing) return '';
-      if (destinationOf(this.entry) === 'battle-report') return tr('import.simDraft', 'Simulator draft');
-      return guest() ? tr('import.guestSheet', 'Guest sheet') : tr('gov.sheet.sourceSame', 'Your save.');
+      this.rev;
+      const target = guest() ? tr('import.guestSheet', 'Guest sheet') : Alpine.store('saveSlot').name;
+      return destinationOf(this.entry) === 'battle-report' ? `${tr('import.simDraft', 'Simulator draft')} · ${target}` : target;
     },
     get files() {
       this.queueRev;
@@ -612,7 +632,7 @@ Alpine.data('screenImport', () => {
     },
     get canRetry() { return this.entry?.status === 'failed' && !isCapture(this.entry); },
     get canRemove() { return Boolean(this.entry && (this.entry.status !== 'reading' || isCapture(this.entry))); },
-    get canUndo() { this.rev; return Boolean(guestUndo || view.undo && (!guest() || view.undo.report)); },
+    get canUndo() { this.rev; return matchesUndo(view.undo, scope); },
     get captureAccounts() {
       const state = this.entry?.capture;
       return state?.accounts.map((account, index) => ({
@@ -642,6 +662,11 @@ Alpine.data('screenImport', () => {
     showIslandCopy() {
       const island = capturedAccount(this.entry)?.island;
       if (!island || this.applying) return;
+      if (this.guestInbox || !slotIsCurrent()) {
+        if (this.guestInbox) say('import.island.guest', 'Load mine to open an Island copy you can adopt.');
+        else say(...ERRORS.changed);
+        return;
+      }
       try {
         if (openIslandCopy(island, new URL('island/', site))) this.close();
         else say(...ERRORS.invalid);
@@ -673,11 +698,12 @@ Alpine.data('screenImport', () => {
     },
     get captureRevisionChanged() {
       const state = this.entry?.capture;
-      return state?.review && (state.store !== ledger() || state.review.revision !== Alpine.store('ledger').snapshot?.revision);
+      const destination = state?.review?.destination;
+      return !!destination && (!slotIsCurrent() || destination.slotId !== slotId() || destination.store !== ledger() || destination.revision !== Alpine.store('ledger').snapshot?.revision);
     },
     get canSaveCapture() {
       const state = this.entry?.capture;
-      return Boolean(state?.confirmed && state.store === ledger() && state.selected.size && !this.captureRevisionChanged);
+      return Boolean(state?.confirmed && state.review && state.selected.size && !this.captureRevisionChanged);
     },
     chooseCaptureAccount(id) {
       if (!this.reviewingCapture || this.applying) return;
@@ -707,7 +733,7 @@ Alpine.data('screenImport', () => {
     },
     confirmCaptureTarget(checked) {
       if (!this.reviewingCapture || this.applying) return;
-      active().capture.confirmed = checked;
+      active().capture.confirmed = checked && !this.captureRevisionChanged;
       this.rev++;
     },
     refreshCapture() {
@@ -734,6 +760,7 @@ Alpine.data('screenImport', () => {
       return { max: total || 1, value: total > 1 ? done : null };
     },
     get statusText() {
+      if (this.replacing) return `${tr(...ERRORS.replace)} ${this.destinationText}`;
       this.progressRev;
       if (this.msg) return tr(this.msg.key, this.msg.fallback, this.msg.vars);
       if (this.reading) {
@@ -848,6 +875,7 @@ Alpine.data('screenImport', () => {
     async apply(replace) {
       const entry = active();
       if (!this.reviewing || this.applying || (replace && !this.replacing)) return;
+      if (!slotIsCurrent()) { say(...ERRORS.changed); return; }
       if (isCapture(entry)) return saveCapture(entry);
       this.replacing = false;
       const later = laterValues(entry);
@@ -870,9 +898,7 @@ Alpine.data('screenImport', () => {
       this.applying = true;
       try {
         const { count, savedIds, pendingIds, undo } = applyDestination(entry, selected, { store: ledger(), replace });
-        const report = destinationOf(entry) === 'battle-report';
-        if (!report && guest()) guestUndo = undo;
-        else { guestUndo = null; view.undo = { value: undo, report }; }
+        rememberUndo(undo);
         removeSuperseded(entry, savedIds);
         if (pendingIds?.length) {
           await clearSaved(entry, pendingIds);
@@ -887,9 +913,10 @@ Alpine.data('screenImport', () => {
     },
     undo() {
       if (!this.canUndo || this.applying) return;
+      if (!slotIsCurrent()) { say(...ERRORS.changed); return; }
       try {
-        const result = undoDestination(guestUndo || view.undo.value, { store: ledger() });
-        if (guestUndo) guestUndo = null; else view.undo = null;
+        const result = undoDestination(view.undo.value, { store: ledger() });
+        view.undo = null;
         say(...(result?.skipped ? ERRORS.changed : ['import.undone', 'Undone.']));
         persistView();
         refresh();

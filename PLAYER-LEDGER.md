@@ -115,13 +115,19 @@ store.setBalance('unreadable-item', null);
 const unsubscribe = store.subscribe(next => render(next));
 ```
 
-Writes notify subscribers and emit `player-ledger:change`. Browser storage events refresh other tabs, invalidate their pending plans and clear stale undo state. `player-ledger:error` reports an unreadable external storage update. Writes compare the expected revision to reject stale plans; localStorage does not provide an atomic compare-and-swap across simultaneously writing tabs.
+Writes notify subscribers and emit `player-ledger:change`. Browser storage events refresh other tabs on the same save slot. `player-ledger:error` reports an unreadable external storage update. Writes compare the expected revision to reject stale plans. `localStorage` does not provide an atomic compare-and-swap across simultaneously writing tabs.
 
 `heroGear(engine)` projects equipment, resources and preferences into the existing engine format. `writeHeroGear(input, engine, options)` accepts `expectedRevision`, explicit `resource`/`piece` edits, provenance `source`, `all` for an intentional reset, and confirmed screenshot `records`.
 
+## Each tab stays on one save slot
+
+Open **Save slots** from the page deck or its fallback menu to name the current save, create an empty one or open another. The tab keeps its choice when it reloads. The default slot keeps the original storage keys, and named slots have separate ledgers, history, planner drafts, screenshot queues and Undo. Switching slots does not move any data.
+
+Guest sheets keep their ledger changes, inbox and simulator draft in memory. **Load mine** returns to the tab's selected save. **Save as mine** shows the destination before writing. Backups export one slot's ledger and inventory history, without the slot's name or ID.
+
 ## Migration and recovery
 
-The first store read migrates a valid `bh:hero-gear:v1` save, even when a different tool accesses the store first. It retains gear, resource balances, XP parts and preferences. The original storage entry is kept unchanged, so migration is reversible and repeat reads do not import it again. Invalid legacy saves, corrupt unified saves, future schema versions and storage failures are surfaced without replacing the saved bytes with defaults.
+The default store's first read migrates a valid `bh:hero-gear:v1` save, even when another tool accesses the store first. It retains gear, resource balances, XP parts and preferences. The original entry remains unchanged. Named slots never read that entry. Invalid legacy saves, corrupt unified saves, future schema versions and storage failures do not replace the saved bytes with defaults.
 
 `exportJSON()` exports the whole player ledger with its inventory history beside it, as a top-level `history` (`{ schemaVersion: 1, entries }`, see [Inventory history](#inventory-history)). The existing export button downloads `kingshot-player.json`. `importJSON(data, engine, expectedRevision)` validates a unified save before replacing it. It also accepts the old hero-gear format and updates only hero equipment, resources and preferences. A valid file history replaces the local history; a malformed history or unknown history version changes nothing. A file without `history` preserves the local history and records the import like any other write. `backup()` returns the same object that `exportJSON()` serialises. Save-file undo uses that backup. Hero gear reset affects only that tool's equipment, resources and preferences.
 

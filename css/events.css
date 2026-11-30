@@ -94,11 +94,7 @@ html, body { overscroll-behavior-x: none; }
   color: var(--amber);
   border-color: var(--amber);
 }
-/* The drawer replaces the strip wherever the strip can't fit (see .ev-switch),
-   not just on phones — a squeezed strip is worse than an honest drawer. */
-@media (min-width: 1800px) {
-  .ledger-btn { display: none; }
-}
+/* The same trigger opens the fallback menu beside the desktop page links. */
 .ledger {
   position: absolute;
   top: var(--topbar-h);
@@ -221,6 +217,7 @@ html.deck-open { overflow-y: hidden; scrollbar-gutter: stable; }
    under the dialog is the deck's own night colour. */
 html.deck-open, html.deck-open body { background: #090d14; }
 html.deck-open body > :not(.page-deck) { visibility: hidden; }
+html.deck-open body > .save-slots:modal { visibility: visible; }
 .deck-sheet {
   position: relative;
   z-index: 1;
@@ -1069,6 +1066,25 @@ html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="
 .deck-guide { margin-inline-start: auto; padding: 0.6rem 0.2rem; color: var(--ink-dim); font-style: italic; font-size: var(--step--1); text-decoration: none; white-space: nowrap; }
 .deck-guide:hover, .deck-guide:focus-visible { color: var(--amber); text-decoration: underline; text-underline-offset: 0.25em; }
 .ledger a.ledger-guide { margin-top: 0.7rem; border-bottom: 0; color: var(--ink-dim); font-style: italic; text-transform: none; letter-spacing: 0.02em; font-weight: 400; }
+.deck-save-slots { min-width: 0; min-height: 44px; padding: .2rem .45rem; border: 1px solid var(--signal-line); background: var(--void-2); color: var(--amber); font: inherit; font-size: var(--step--1); cursor: pointer; }
+.deck-save-slots:disabled { opacity: .65; cursor: default; }
+.deck-save-slots span { display: block; }
+.deck-save-slots [data-save-slot-name] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.save-slots { position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: min(24rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); height: fit-content; padding: 1rem; border: 1px solid var(--signal-line); background: var(--void-2); color: var(--ink); }
+.save-slots::backdrop { background: rgba(10, 8, 6, .8); }
+.save-slots h2 { margin: 0 0 .8rem; font-size: 1.2rem; }
+.save-slots form { display: grid; gap: .4rem; margin-block: .8rem; }
+.save-slots form[method="dialog"] { justify-items: end; margin-block-end: 0; }
+.save-slots select, .save-slots input { box-sizing: border-box; width: 100%; min-width: 0; padding: .4rem; border: 1px solid var(--signal-line); background: var(--void-2); color: var(--ink); font: inherit; }
+.save-slots button { min-height: 44px; padding: .3rem .6rem; border: 1px solid var(--signal-line); background: var(--void-2); color: var(--amber); font: inherit; cursor: pointer; }
+.save-slots-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.save-slots [data-slot-status]:empty { display: none; }
+@media (max-width: 420px) {
+  .deck-header { gap: .35rem; }
+  .deck-header .deck-guide { min-width: 0; margin-inline-start: 0; padding: .15rem; white-space: normal; line-height: 1.1; }
+  .deck-header .deck-save-slots { flex: 1 1 auto; min-width: 0; padding-inline: .25rem; font-size: var(--step--1); line-height: 1.1; }
+  .deck-header :is(.deck-town, .deck-close) { padding-inline: .4rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   .deck-rail.is-waking .deck-pip::before { animation: none; }
 }

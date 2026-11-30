@@ -1,5 +1,18 @@
 window.__BH_I18N_DATA = window.__BH_I18N_DATA || {};
 window.__BH_I18N_DATA["ko"] = {
+  "saveSlots.default": "내 저장 데이터",
+  "saveSlots.title": "저장 슬롯",
+  "saveSlots.choose": "저장 데이터 선택",
+  "saveSlots.open": "저장 데이터 열기",
+  "saveSlots.name": "저장 이름",
+  "saveSlots.rename": "현재 저장 이름 변경",
+  "saveSlots.create": "빈 저장 만들기",
+  "saveSlots.failed": "전환하지 못했습니다. 현재 저장 데이터가 열려 있습니다.",
+  "saveSlots.invalid": "1~40자로 이름을 입력하세요.",
+  "saveSlots.renamed": "이름을 변경했습니다.",
+  "saveSlots.guest": "저장 슬롯을 바꾸려면 내 데이터를 불러오세요.",
+  "saveSlots.destination": "저장 대상",
+  "import.island.guest": "내 데이터를 불러오면 저장할 수 있는 섬 사본을 열 수 있습니다.",
   "seasonal.nav": "시즌 이벤트",
   "leads.damageRange": "랠리마다: 합류 영웅 없이 {lo}, 최고의 4명으로 {hi} ({names}).",
   "seasonal.lede": "현재 진행 상황에 맞춘 시즌 이벤트 계획.",

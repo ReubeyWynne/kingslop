@@ -13,6 +13,7 @@
    outside guest mode, are kept on this device (bh:building-goals, bh:construction) so the page
    opens as it was left. */
 import { Alpine } from '../alpine.mjs';
+import { slotId, slotStorage } from '../save-slots.mjs';
 
 // Read when the page starts: the engine, its data and the sheet are classic scripts listed after
 // this module, which runs earlier.
@@ -25,8 +26,8 @@ const PLANNED = ['town-center', 'embassy', 'barracks', 'range', 'stable', 'comma
 const NAMES = { 'hero-hall': 'Hero Hall', watchtower: 'Watchtower' };
 const ICONS = { bread: 'img/items/bread.webp', wood: 'img/items/wood.webp', stone: 'img/items/stone.webp', iron: 'img/items/iron.webp', truegold: 'img/kingshot/truegold.png', 'tempered-truegold': 'img/items/tempered-truegold.webp' };
 
-function stored(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (ignored) { return null; } }
-function keep(key, value) { if (!guest) try { localStorage.setItem(key, JSON.stringify(value)); } catch (ignored) {} }
+function stored(key) { try { return JSON.parse(slotStorage().getItem(key)); } catch (ignored) { return null; } }
+function keep(key, value) { if (!guest) try { slotStorage().setItem(key, JSON.stringify(value)); } catch (ignored) {} }
 const store = () => globalThis.PlayerLedger.current();
 const tier = id => { const m = /^TG ?(\d+)/.exec(id); return m ? Number(m[1]) : 0; };
 
@@ -71,7 +72,7 @@ Alpine.data('buildingPaths', () => ({
     else {
       const savedSpeed = stored('bh:construction');
       if (savedSpeed && typeof savedSpeed === 'object') Object.keys(cs).forEach(k => { if (k in savedSpeed) cs[k] = savedSpeed[k]; });
-      else cs.overview = Number(stored('bh:construction-speed')) || null;
+      else if (slotId() === 'default') cs.overview = Number(stored('bh:construction-speed')) || null;
     }
     const snapshot = Alpine.store('ledger').snapshot;
     if (cs.pan === null && snapshot) {

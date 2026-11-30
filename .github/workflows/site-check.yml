@@ -57,6 +57,9 @@ jobs:
               - js/common.js
               - js/page-chrome.js
               - js/page-deck.js
+              - js/save-slots.mjs
+              - js/pages/save-picker.mjs
+              - js/simulator-draft.mjs
               - js/roster-form.mjs
               - js/governor-view.js
               - js/pages/governor-profile.mjs
@@ -462,6 +465,7 @@ jobs:
               - css/screen-import.css
               - img/screen-import/**
               - .dsh/island-capture-ui-check.mjs
+              - .dsh/save-slots-ui-check.mjs
               - island/**
               - js/island*.js
               - js/island*.mjs
@@ -651,6 +655,8 @@ jobs:
           node .dsh/capture-kernel-check.mjs
           node .dsh/capture-proposals-check.mjs
           node .dsh/capture-ledger-check.mjs
+          node .dsh/kingshot-ledger-check.mjs
+          npm pack ./packages/kingshot --dry-run
       - name: Check unit inputs
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/unit-input-check.cjs
@@ -867,6 +873,9 @@ jobs:
       - name: Check that a local capture opens an editable Island copy
         if: matrix.group == 'import'
         run: node .dsh/island-capture-ui-check.mjs
+      - name: Check slot isolation, switching and guest writes
+        if: matrix.group == 'import'
+        run: node .dsh/save-slots-ui-check.mjs
       - name: Upload previews
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -1,12 +1,15 @@
 {
   "_note": "Scripts every page runs, around its own list in pages.json (scripts): before, then the page's, then after. Bundled, `before` and `shared` (which every page lists among its own) become js/site.bundle.js, which every page shares, and the rest the page's own js/page-<page>.bundle.js. See .eleventy/bundles.mjs.",
   "before": [
+    "js/save-slots.mjs",
+    "js/pages/save-picker.mjs",
     "js/player-ledger.mjs",
     "js/alpine.mjs",
     "js/pages/kingdom.mjs",
     "js/pages/widgets.mjs",
     "js/unit-input.js",
     "js/import-queue.js",
+    "js/simulator-draft.mjs",
     "js/pages/screen-import.mjs",
     "js/server-age.js",
     "js/pages/site-guide.mjs"
@@ -34,6 +37,8 @@
     "js/hero-gear-view.mjs": "HeroGearView",
     "js/lead-inputs.mjs": "LeadInputs",
     "js/lead-account.mjs": "LeadAccount",
+    "js/save-slots.mjs": "SiteSaveSlots",
+    "js/simulator-draft.mjs": "SimulatorDraft",
     "js/player-ledger.mjs": "PlayerLedger",
     "js/event-rules.mjs": "EventRules",
     "js/governor-engine.mjs": "Governor",

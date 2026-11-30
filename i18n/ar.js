@@ -1,5 +1,18 @@
 window.__BH_I18N_DATA = window.__BH_I18N_DATA || {};
 window.__BH_I18N_DATA["ar"] = {
+  "saveSlots.default": "حفظك",
+  "saveSlots.title": "ملفات الحفظ",
+  "saveSlots.choose": "اختر ملف حفظ",
+  "saveSlots.open": "افتح ملف الحفظ",
+  "saveSlots.name": "اسم ملف الحفظ",
+  "saveSlots.rename": "غيّر اسم الحفظ الحالي",
+  "saveSlots.create": "أنشئ ملف حفظ فارغًا",
+  "saveSlots.failed": "تعذّر تبديل الحفظ. لا يزال الحفظ الحالي مفتوحًا.",
+  "saveSlots.invalid": "أدخل اسمًا من 1 إلى 40 حرفًا.",
+  "saveSlots.renamed": "تم تغيير اسم الحفظ.",
+  "saveSlots.guest": "حمّل حفظك لتبديل ملفات الحفظ.",
+  "saveSlots.destination": "الوجهة",
+  "import.island.guest": "حمّل حفظك لفتح نسخة من الجزيرة يمكنك الاحتفاظ بها.",
   "seasonal.nav": "الموسمية",
   "leads.damageRange": "بين الحشود: من {lo} دون أبطال منضمين إلى {hi} مع أفضل أربعة ({names}).",
   "seasonal.lede": "خطط للفعاليات الموسمية انطلاقًا من تقدمك الحالي.",

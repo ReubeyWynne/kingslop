@@ -119,6 +119,7 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await page.locator('[data-import="undo"]').click();
     assert.equal(await page.evaluate(() => PlayerLedger.current().balance('forgehammer').amount), null);
 
+    await show(page, origin + '/governor-gear/?lang=en');
     // Keep an edited screenshot selected while a sizeable on-disk capture reads in the background.
     const dir = await mkdtemp(path.join(tmpdir(), 'kingslop-capture-'));
     try {

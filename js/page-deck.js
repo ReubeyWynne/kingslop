@@ -16,7 +16,7 @@
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       var t = e.target;
-      if (t && t.closest && t.closest('input, select, textarea, [contenteditable], #lang-menu, #lang-btn, #ledger, #toc, #page-deck')) return;
+      if (t && t.closest && t.closest('input, select, textarea, [contenteditable], #lang-menu, #lang-btn, #ledger, #toc, #page-deck, #save-slots')) return;
       var url = neighbor(e.key === 'ArrowLeft' ? -1 : 1);
       if (url) { e.preventDefault(); window.location.href = url; }
     });

@@ -330,8 +330,9 @@ self: town
   <section class="section town-notes" id="town-save">
     <details id="save-backups" x-data="saveTransfer" data-status-scope="town" data-import-success="gear.loaded" data-import-failure="gear.invalidSave">
       <summary data-i18n="gear.manageSave">your save &amp; backups</summary>
+      <p><span data-i18n="saveSlots.destination">Destination</span>: <bdi data-save="destination" x-text="transferName"></bdi></p>
       <button type="button" data-save="export" @click="transferExport()" data-i18n="gear.export">download backup</button>
-      <button type="button" data-save="choose" @click="$refs.file.click()" data-i18n="gear.load">import backup</button>
+      <button type="button" data-save="choose" :disabled="!transferCanImport" @click="$refs.file.click()" data-i18n="gear.load">import backup</button>
       <input type="file" accept="application/json,.json" hidden data-save="file" x-ref="file" @change="transferImport($el)">
     </details>
     <details id="town-maths">

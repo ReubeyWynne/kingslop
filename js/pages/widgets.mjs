@@ -11,6 +11,7 @@
    saveTransfer       download, choose and import the whole player save.
    troopRoster        the troops you own, one row per type, tier and TG. */
 import { Alpine, words } from '../alpine.mjs';
+import { isGuest, slotId, slotIsCurrent } from '../save-slots.mjs';
 
 const store = () => Alpine.store('ledger').store;
 const Ledger = () => globalThis.PlayerLedger;
@@ -102,6 +103,8 @@ Alpine.data('ledgerForm', () => ({
 Alpine.data('saveTransfer', () => ({
   transferSequence: 0, transferTick: 0,
   init() { try { Ledger().shared().subscribe(() => { this.transferTick++; }); } catch (cause) { /* no store: the seal already says so */ } },
+  get transferName() { return this.$store.saveSlot.name; },
+  get transferCanImport() { return !isGuest() && slotIsCurrent(); },
   // The seal is your own save on this device, even on a guest sheet.
   get transferSeal() {
     this.transferTick;
@@ -113,21 +116,24 @@ Alpine.data('saveTransfer', () => ({
   },
   transferStatus(key) { this.$root.dispatchEvent(new CustomEvent('player-status', { bubbles: true, detail: { scope: this.$root.dataset.statusScope || 'player', key } })); },
   transferExport() {
-    const url = URL.createObjectURL(new Blob([store().exportJSON()], { type: 'application/json' })), link = document.createElement('a');
+    if (!slotIsCurrent()) return;
+    const url = URL.createObjectURL(new Blob([Ledger().shared().exportJSON()], { type: 'application/json' })), link = document.createElement('a');
     link.href = url; link.download = 'kingshot-player.json'; document.body.appendChild(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     this.$root.dispatchEvent(new CustomEvent('player-save:exported', { bubbles: true, detail: {} }));
   },
   async transferImport(input) {
-    const file = input.files[0], token = ++this.transferSequence, root = this.$root, s = store();
+    const file = input.files[0], token = ++this.transferSequence, root = this.$root;
+    const destination = slotId(), s = Ledger().shared();
     input.value = '';
-    if (!file) return;
+    if (!file || !this.transferCanImport) return;
     try {
       // The backup carries the history too, so undoing an import restores both.
       const before = s.backup ? s.backup() : s.snapshot();
       if (file.size > 1024 * 1024) throw new Error('Too large');
       const data = JSON.parse(await file.text());
       if (token !== this.transferSequence || !root.isConnected) return;
+      if (!this.transferCanImport || destination !== slotId() || s !== Ledger().shared() || s.snapshot().revision !== before.revision) throw new Error('Save changed while reading the backup');
       const after = s.importJSON(data, globalThis.HeroGear, before.revision);
       this.transferStatus(root.dataset.importSuccess);
       root.dispatchEvent(new CustomEvent('player-save:imported', { bubbles: true, detail: { before, after } }));

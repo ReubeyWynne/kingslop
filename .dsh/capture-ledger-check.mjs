@@ -248,4 +248,13 @@ const initial = failingStore.snapshot();
 throws('storage', () => save(reviewCapture(rows, initial, other), ['inventory:bread'], failingStore, other));
 assert.deepEqual(failingStore.snapshot(), initial);
 
+const slotA = create(memory()), slotB = create(memory());
+const boundRows = [proposal('islandBuffs', '10101', 1)];
+const boundReview = reviewCapture(boundRows, slotA.snapshot(), hash, null, { slotId: 'a', revision: 0, store: slotA });
+const applyBound = (store, slotId) => applyCapture(boundReview, ['islandBuffs:10101'], { store, hash, slotId });
+throws('changed', () => applyBound(slotA, 'b'));
+throws('changed', () => applyBound(slotB, 'a'));
+assert.equal(applyBound(slotA, 'a').count, 1);
+assert.equal(slotB.snapshot().revision, 0);
+
 console.log('capture ledger: atomic destinations, provenance, partial confirmation, backup and scoped undo');

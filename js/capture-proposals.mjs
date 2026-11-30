@@ -1,5 +1,6 @@
 import data from '../_data/capture-catalogue.json' with { type: 'json' };
 import islandData from './island-buffs.json' with { type: 'json' };
+import { islandBuffSources } from './island-buff-sources.mjs';
 
 const GEAR_IDS = new Set(data.governorGear);
 const CHARM_IDS = new Set(data.governorCharms);
@@ -204,48 +205,11 @@ function addResearch(rows, section, prefix) {
 }
 
 function addIslandBuffs(rows, section) {
-  if (!Array.isArray(section?.buildings) || !section.buildings.length) return;
-  // The client starts with no owned skins if the full snapshot omits the list.
-  const ownedSkins = section.ownedSkins ?? [];
-  if (!Array.isArray(ownedSkins)) return;
-  const placed = new Map(), totals = {};
-  // An unrecognised contributor can affect any stat, so partial totals are not proposals.
-  for (const building of section.buildings) {
-    const id = building?.id;
-    if (!Number.isSafeInteger(id) || !Object.hasOwn(islandData.buildings, id)) return;
-    const rule = islandData.buildings[id];
-    if (!rule.length) continue;
-    const level = building.level;
-    if (!Number.isSafeInteger(level) || !Object.hasOwn(rule[1], level)) return;
-    if (!placed.has(id)) placed.set(id, []);
-    placed.get(id).push(level);
-  }
-  const add = effects => {
-    for (let i = 0; i < effects.length; i += 2) {
-      const key = effects[i];
-      totals[key] = (totals[key] ?? 0) + effects[i + 1];
-    }
-  };
-  // GardenHelper.GetEffectiveBuildings takes the highest placed levels within each ID's effect cap.
-  for (const [id, levels] of placed) {
-    const [cap, effects] = islandData.buildings[id];
-    levels.sort((a, b) => b - a);
-    for (let i = 0; i < Math.min(cap, levels.length); i++) add(effects[levels[i]]);
-  }
-  const seen = new Set();
-  // GetTotalBuff adds owned scene skins, including ones that are not equipped.
-  for (const skin of ownedSkins) {
-    const id = skin?.id;
-    if (!Number.isSafeInteger(id) || !Object.hasOwn(islandData.skins, id) || seen.has(id)) return;
-    seen.add(id);
-    const effects = islandData.skins[id];
-    if (!Object.keys(effects).length) continue;
-    if (!Number.isSafeInteger(skin.level) || !Object.hasOwn(effects, skin.level)) return;
-    add(effects[skin.level]);
-  }
+  const sources = islandBuffSources(section);
+  if (!sources) return;
   const at = time(section.at);
   for (const [id, label] of islandAttributes) {
-    propose(rows, 'islandBuffs', id, (totals[id] ?? 0) / islandData.scale, at, ...label);
+    propose(rows, 'islandBuffs', id, (sources.get(Number(id))?.points ?? 0) / islandData.scale, at, ...label);
   }
 }
 

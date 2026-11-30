@@ -21,3 +21,20 @@ The result never contains packets, addresses, raw account IDs, credentials or a 
 `warnings` contains only codes: `truncated`, `unsupportedLink`, `malformed`, `flowLimit`, `unattributed` or `encrypted`. A file that cannot be read rejects with `error.code` set to `invalid`, `truncated`, `cancelled` or `read`. The caller gets no raw error payload. A file without the recorded game login cannot provide attributable account snapshots.
 
 From the Kingslop root, run `node .dsh/capture-kernel-check.mjs` for the synthetic format and transport cases. Use `npm pack ./packages/kingshot --dry-run` to inspect the publication contents. No captures or client schemas belong in the archive.
+
+## Player ledger
+
+`@kingslop/kingshot/ledger` creates, validates and updates v1 snapshots without reading the clock or accessing storage. Pass ISO timestamps when creating a snapshot, applying a review or undoing a receipt.
+
+```js
+import { createSnapshot, reviewImport, applyImport, undoImport } from '@kingslop/kingshot/ledger';
+
+const snapshot = createSnapshot({ at });
+const review = reviewImport(snapshot, observations, { hash, legacyHash });
+const applied = applyImport(snapshot, review, { selected: review.rows.map(row => row.key), at });
+const undone = undoImport(applied.snapshot, applied.receipt, { at: undoAt });
+```
+
+Observations contain `{ kind, id, value, at }`, where the observation's `at` is in epoch milliseconds or is `null`. The caller supplies the capture fingerprint as a lowercase 64-character hexadecimal hash. Reviews exclude fields that the same capture already confirmed. Apply checks the review's revision and selected fields. Undo restores only fields that still match the receipt and returns the next snapshot with `restored` and `skipped` counts. `validateSnapshot(snapshot)` returns a validated copy with any in-format upgrades applied. The functions never change their inputs.
+
+Run `node .dsh/kingshot-ledger-check.mjs` from the site root.

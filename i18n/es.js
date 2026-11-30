@@ -1,5 +1,18 @@
 window.__BH_I18N_DATA = window.__BH_I18N_DATA || {};
 window.__BH_I18N_DATA["es"] = {
+  "saveSlots.default": "Tu partida",
+  "saveSlots.title": "Partidas guardadas",
+  "saveSlots.choose": "Elige una partida",
+  "saveSlots.open": "Abrir partida",
+  "saveSlots.name": "Nombre de la partida",
+  "saveSlots.rename": "Renombrar partida actual",
+  "saveSlots.create": "Crear partida vacía",
+  "saveSlots.failed": "No se pudo cambiar de partida. La partida actual sigue abierta.",
+  "saveSlots.invalid": "Escribe un nombre de 1 a 40 caracteres.",
+  "saveSlots.renamed": "Partida renombrada.",
+  "saveSlots.guest": "Carga tu partida para cambiar de guardado.",
+  "saveSlots.destination": "Destino",
+  "import.island.guest": "Carga tu partida para abrir una copia de la isla que puedas conservar.",
   "seasonal.nav": "Temporada",
   "leads.damageRange": "Según el rally: de {lo} sin héroes de apoyo a {hi} con los cuatro mejores ({names}).",
   "seasonal.lede": "eventos de temporada, según tu progreso actual.",

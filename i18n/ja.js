@@ -1,5 +1,18 @@
 window.__BH_I18N_DATA = window.__BH_I18N_DATA || {};
 window.__BH_I18N_DATA["ja"] = {
+  "saveSlots.default": "自分のセーブ",
+  "saveSlots.title": "セーブスロット",
+  "saveSlots.choose": "セーブを選択",
+  "saveSlots.open": "セーブを開く",
+  "saveSlots.name": "セーブ名",
+  "saveSlots.rename": "現在のセーブの名前を変更",
+  "saveSlots.create": "空のセーブを作成",
+  "saveSlots.failed": "切り替えできませんでした。現在のセーブを開いたままにします。",
+  "saveSlots.invalid": "1〜40文字の名前を入力してください。",
+  "saveSlots.renamed": "名前を変更しました。",
+  "saveSlots.guest": "切り替えるには自分のセーブを読み込んでください。",
+  "saveSlots.destination": "保存先",
+  "import.island.guest": "自分のセーブを読み込むと、保存できる島のコピーを開けます。",
   "seasonal.nav": "季節イベント",
   "leads.damageRange": "ラリーごと: 参加英雄なしで{lo}、最良の4人で{hi}（{names}）。",
   "seasonal.lede": "現在の進行状況から季節イベントを計画。",
