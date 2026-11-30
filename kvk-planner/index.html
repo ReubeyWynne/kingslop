@@ -82,7 +82,7 @@ self: kvkplan
 
   <section class="section" id="refinement">
     <h2 data-i18n="kvkp.refinement">Pet refinement</h2>
-    <p data-i18n="kvkp.refineIntro">Copy each slot from the pet's Refine screen.</p>
+    <p data-i18n="kvkp.refineIntro">Copy each slot from the pet's Refine screen as it shows, such as 4.71/6.03.</p>
     <div class="kp-marks"><template x-for="m in view.refine.marks" :key="m.id">
       <label class="kp-mark"><img :src="'../img/items/' + (m.id === 'advanced-taming-mark' ? 'taming-mark-advanced' : 'taming-mark-common') + '.webp'" width="40" height="40" alt=""><span class="kp-name"><b x-text="m.name"></b><small x-text="m.points"></small></span>
         <input type="number" min="0" step="1" inputmode="numeric" placeholder="?" :data-tally="m.unknown ? 'unknown' : null" :value="m.have" :aria-label="m.name" :disabled="!writable" @change="setMarks(m.id, $el)"></label>
@@ -90,14 +90,14 @@ self: kvkplan
     <p class="note" x-show="view.refine.none" x-text="view.refine.none"></p>
     <div class="kp-pets"><template x-for="pet in view.refine.pets" :key="pet.id">
       <div class="kp-pet" role="group" :aria-labelledby="'refine-' + pet.id + '-name'" :data-open="pet.open ? '' : null" :id="'refine-' + pet.id">
-        <p class="kp-pet-head"><img :src="pet.art" width="40" height="40" alt=""><span :id="'refine-' + pet.id + '-name'" x-text="pet.title"></span></p>
+        <p class="kp-pet-head"><img :src="pet.art" width="40" height="40" alt=""><span class="kp-name"><span :id="'refine-' + pet.id + '-name'" x-text="pet.title"></span><small x-text="pet.top"></small></span></p>
         <p class="note" x-show="!pet.open" x-text="say('refine.closed')"></p>
         <div class="kp-slots" x-show="pet.open">
           <span></span><span class="sheet-label" x-text="say('Troop.inf')"></span><span class="sheet-label" x-text="say('Troop.cav')"></span><span class="sheet-label" x-text="say('Troop.arc')"></span>
           <span class="sheet-label" x-text="say('refine.lethality')"></span>
-          <template x-for="cell in pet.cells.filter(c => c.slot.endsWith('lethality'))" :key="cell.slot"><input type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="?" :value="cell.value" :aria-label="cell.label" :disabled="!writable" @change="setSlot(pet.id, cell.slot, $el)"></template>
+          <template x-for="cell in pet.cells.filter(c => c.slot.endsWith('lethality'))" :key="cell.slot"><span class="kp-slot" :data-band="cell.band" :style="cell.style"><input type="text" inputmode="decimal" autocomplete="off" placeholder="?" :value="cell.value" :aria-label="cell.label" :disabled="!writable" @change="setSlot(pet.id, cell, $el)"><span class="kp-bar" aria-hidden="true"><span></span></span><small dir="ltr" x-text="cell.capText"></small><small x-text="cell.note"></small></span></template>
           <span class="sheet-label" x-text="say('refine.health')"></span>
-          <template x-for="cell in pet.cells.filter(c => c.slot.endsWith('health'))" :key="cell.slot"><input type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="?" :value="cell.value" :aria-label="cell.label" :disabled="!writable" @change="setSlot(pet.id, cell.slot, $el)"></template>
+          <template x-for="cell in pet.cells.filter(c => c.slot.endsWith('health'))" :key="cell.slot"><span class="kp-slot" :data-band="cell.band" :style="cell.style"><input type="text" inputmode="decimal" autocomplete="off" placeholder="?" :value="cell.value" :aria-label="cell.label" :disabled="!writable" @change="setSlot(pet.id, cell, $el)"><span class="kp-bar" aria-hidden="true"><span></span></span><small dir="ltr" x-text="cell.capText"></small><small x-text="cell.note"></small></span></template>
         </div>
       </div>
     </template></div>
@@ -117,9 +117,10 @@ self: kvkplan
     </details>
     <details id="how-refinement">
       <summary data-i18n="kvkp.how.refineTitle">Refinement and Taming Marks</summary>
-      <p data-i18n="kvkp.how.refine">From level 10, each pet has six slots: lethality and health for each troop. Every slot is already in your Bonus Overview. Each roll uses one mark, and only kept refines score.</p>
-      <p data-i18n="kvkp.how.refineCaps">Roll odds are not published, so the page does not plan marks per slot.</p>
+      <p data-i18n="kvkp.how.refine">From level 10, each pet has six slots: lethality and health for each troop. Every slot is already in your Bonus Overview. Each refine uses one mark and rerolls all six slots, and only kept refines score.</p>
+      <p data-i18n="kvkp.how.bands">Each slot sits in a band: Common, Uncommon, Rare, Epic, Mythic or Legendary. The number after the slash is the band's cap, and it is higher on rarer pets. Bands open at pet levels 10, 20, 30, 40 and 50, and Mythic and Legendary both open at 50.</p>
+      <p data-i18n="kvkp.how.refineCaps">The server rolls the slots, and how a roll turns into a % is not confirmed. So the page does not plan marks per slot.</p>
     </details>{% endcapture %}
   {% include page-notes.html part="how" own=own %}
-  {% include page-notes.html part="sources" sources=site.data.pets.sources checked="2026-11-29" note="kvkp.sourceNote" note_en="Event points come from the in-game event lists, checked on 2 Nov 2026. Refinement is what you copy from the Refine screen." %}
+  {% include page-notes.html part="sources" sources=site.data.pets.sources checked="2026-11-29" note="kvkp.sourceNote" note_en="Event points come from the in-game event lists, checked on 2 Nov 2026. Refinement caps come from the game's client tables (version 1.14.27) and match the Refine screen." %}
 </main>

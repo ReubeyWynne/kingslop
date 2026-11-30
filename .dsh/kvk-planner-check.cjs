@@ -18,6 +18,19 @@ assert.deepEqual(store.pets().refine, { 'gray-wolf': { 'arc-lethality': 4.69 } }
 assert.throws(() => store.setPetRefine('gray-wolf', { 'arc-lethality': 1.234 }), 'two decimals at most');
 assert.throws(() => store.setPetRefine('gray-wolf', { 'arc-attack': 1 }), 'only the six slots');
 assert.throws(() => store.setPetRefine('gray-wolf', { 'arc-health': 101 }));
+// A slot with its cap read: [percentage, cap], never above the cap; the cap names the band.
+store.setPetRefine('gray-wolf', { 'cav-health': [1.06, 2.01] });
+assert.deepEqual(store.pets().refine['gray-wolf']['cav-health'], [1.06, 2.01]);
+assert.throws(() => store.setPetRefine('gray-wolf', { 'cav-health': [2.5, 2.01] }), 'not above the cap');
+assert.throws(() => store.setPetRefine('gray-wolf', { 'cav-health': [1, 2, 3] }));
+store.setPetRefine('gray-wolf', { 'cav-health': null });
+// The caps from the client tables match the Refine screens read on 30 Nov 2026.
+[['gray-wolf', 2.01, 1], ['lynx', 4.02, 1], ['bison', 4.02, 1], ['cheetah', 6.03, 1], ['moose', 6.03, 1], ['moose', 10.06, 2], ['grizzly-bear', 8.72, 1], ['lion', 14.53, 2]]
+  .forEach(([pet, cap, band]) => assert.equal(K.bandOf(pet, cap), band, pet + ' ' + cap));
+assert.equal(K.bandOf('lion', 6.03), null, 'a cap that is not the pet\'s has no band');
+assert.deepEqual([K.topBand(9), K.topBand(10), K.topBand(29), K.topBand(50)], [null, 0, 1, 5], 'Mythic and Legendary both open at 50');
+const pets = require('../_data/pets.json').pets.map(p => p.id), grouped = require('../_data/pet_refinement.json').groups.flatMap(g => g.pets);
+assert.deepEqual(grouped.slice().sort(), pets.slice().sort(), 'every pet has one refinement group');
 // Priorities: Keep up is the default and is never stored.
 store.setKvkTier('hero', 'amadeus', 1); store.setKvkTier('pet', 'gray-wolf', 0); store.setKvkTier('pet', 'gray-wolf', 2);
 assert.deepEqual(store.kvk(), { tiers: { 'hero:amadeus': 1 } });

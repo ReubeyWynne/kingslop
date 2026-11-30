@@ -9,8 +9,8 @@ Data and KS h5joy. The profiles agree on every row but three cells, where the tw
 that agree win (see research/progression/pets.md). Ironclad War Bear has no KS h5joy page.
 
 Left out on purpose: the passive attack and defence bonus (KS h5joy only; it needs an
-in-game check first) and refinement (the guides disagree on the tiers and no source gives
-roll odds). The pages only need the levels, their prices, the Advances and the skills."""
+in-game check first). Refinement caps come from the client tables and live in
+_data/pet_refinement.json. The pages only need the levels, their prices, the Advances and the skills."""
 import json, sys
 from pathlib import Path
 
