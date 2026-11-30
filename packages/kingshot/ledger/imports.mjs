@@ -20,6 +20,11 @@ function importMaps(next, kind, init) {
     return next.island && { values: next.island.buffs, facts: next.island.provenance };
   }
   let section;
+  if (kind === 'petRefineDelta') {
+    if (!next.pets && init) next.pets = { roster: {}, provenance: {} };
+    if (next.pets && !next.pets.refine && init) { next.pets.refine = {}; next.pets.refineProvenance = {}; }
+    return next.pets && next.pets.refine && { values: next.pets.refine, facts: next.pets.refineProvenance };
+  }
   if (kind === 'petDelta' || kind === 'heroesDelta' || kind === 'mastersDelta' || kind === 'researchDelta') {
     const name = kind === 'petDelta' ? 'pets' : kind.slice(0, -5);
     const field = name === 'research' ? 'levels' : 'roster';
@@ -150,7 +155,7 @@ export function applyRecord(snapshot, record, { expected, reversible = true, at 
         if (kind === 'inventoryDelta') {
           value = { amount: value, status: 'confirmed', provenance: rowFacts };
           if (key === ITEMS.xp) { xpParts = next.heroGear.parts; next.heroGear.parts = null; }
-        } else if (kind === 'petDelta') {
+        } else if (kind === 'petDelta' && !capture) {
           const prior = maps.values[key];
           value = { level: value, advanced: !!(prior && prior.advanced && prior.level === value) };
         } else if (kind === 'governorGearDelta' || kind === 'governorCharmsDelta') value = { level: value };
@@ -205,7 +210,8 @@ export function undoRecord(snapshot, undo, { at }) {
     if (!IMPORT_DELTAS.includes(kind) || skipped.has(kind)) return;
     const maps = importMaps(next, kind, false);
     if (!maps || Object.keys(maps.values).length) return;
-    if (kind === 'petDelta') delete next.pets;
+    if (kind === 'petDelta') { if (!next.pets.refine) delete next.pets; }
+    else if (kind === 'petRefineDelta') { delete next.pets.refine; delete next.pets.refineProvenance; if (!Object.keys(next.pets.roster).length) delete next.pets; }
     else if (kind === 'overviewDelta') { delete next.combat.overview; delete next.combat.overviewProvenance; }
     else if (kind === 'governorGearDelta') next.governorGear = { status: 'unsupported', pieces: {} };
     else if (kind === 'governorCharmsDelta') next.governorCharms = { status: 'unsupported', slots: {} };

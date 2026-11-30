@@ -90,6 +90,15 @@ assert.deepEqual(projectCapture({ sections: {
   currencies: { at, rows: [{ id: 101, count: 230575 }, { id: 107, count: 9 }] },
   backpack: { at, rows: [{ id: 600027, count: 3 }] }
 } }).rows.map(({ id, value }) => [id, value]), [['lucky-chip', 3], ['gems', 230575]], 'gems and Lucky Chips import');
+assert.deepEqual(projectCapture({ sections: { pets: { at, rows: [
+  { id: 55006, level: 80, breaks: 7, tamed: 1, refine: [{ id: 10111, value: 956 }, { id: 10108, value: 873 }, { id: 99999, value: 5 }] },
+  { id: 55007, level: 50, breaks: 5, tamed: 1, refine: [] },
+  { id: 55001, level: 10, breaks: 0, tamed: 0 }
+] } } }).rows.map(({ kind, id, value, label }) => [kind, id, value, label]), [
+  ['pets', 'lion', { level: 80, advanced: false }, 'Lion'],
+  ['petRefine', 'lion', { 'arc-lethality': 9.56, 'cav-health': 8.73 }, 'Lion'],
+  ['pets', 'grizzly-bear', { level: 50, advanced: true }, 'Grizzly Bear']
+], 'tamed pets import their level, advance and refinement in hundredths of a %');
 assert.deepEqual(projectCapture({ sections: { heroes: { rows: [{ id: 50011, level: 1, stars: 22, training: 80 }] } } })
   .rows.map(row => row.value), [{ level: 80, stars: 22 }], 'a trained hero fights at the training level');
 const [captured] = (await readCapture(makeCapture({

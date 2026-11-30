@@ -142,6 +142,9 @@ const snapshots = new Map([
     0: num('id'), 1: ['charms', list({ 0: num('slot'), 1: num('id') })],
   }) }, (row) => positive(row.slot) && row.equipment !== undefined))],
   [30461, snapshot('masters', list({ 0: num('id'), 2: num('level'), 3: num('classLevel'), 7: num('research'), 8: ['skills', skillList] }, validId))],
+  // notify_pet_info: level, advances done, the refinement in effect (1/10000 of a %) and whether tamed.
+  [15351, snapshot('pets', list({ 0: num('id'), 1: num('level'), 2: num('breaks'),
+    3: ['refine', list({ 0: num('id'), 1: num('value') }, (row) => validId(row) && row.value >= 0)], 5: num('tamed') }, validId))],
   [4151, snapshot('academy', researchList)],
   [12731, snapshot('warAcademy', researchList)],
   [20060, ['island', islandSchema]],

@@ -153,7 +153,7 @@ function createSnapshot({ at }) {
 }
 // An import records the before/after values of the facts that it supplied.
 const IMPORT_SOURCES = ['hero-gear', 'backpack', 'pets', 'governor', 'bonus-overview', 'capture'];
-const IMPORT_DELTAS = ['inventoryDelta', 'itemDelta', 'petDelta', 'governorGearDelta', 'governorCharmsDelta', 'overviewDelta', 'heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta'];
+const IMPORT_DELTAS = ['inventoryDelta', 'itemDelta', 'petDelta', 'petRefineDelta', 'governorGearDelta', 'governorCharmsDelta', 'overviewDelta', 'heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta'];
 const GEAR_FIELDS = ['quality', 'level', 'mastery'];
 function governorLevel(spec, value) { return count(value) && value <= spec.max; }
 function researchLevel(value) { return count(value) && value <= RESEARCH.level; }
@@ -179,6 +179,11 @@ const CAPTURE_SPECS = {
     delta: 'mastersDelta', key: heroKey, value: masterRecord, fields: MASTER.fields,
     blank: { affinity: null, ready: false, skills: Array(MASTER.skills).fill(null) }, slots: MASTER.skills
   },
+  pets: {
+    delta: 'petDelta', key: id, value: petRecord, fields: PET.fields, blank: { level: null, advanced: false }
+  },
+  // Refinement in effect, slot by slot; a capture carries the percentages without the band caps.
+  petRefine: { delta: 'petRefineDelta', key: id, value: refineRecord, fields: REFINE, blank: {} },
   research: { delta: 'researchDelta', key: researchKey, value: researchLevel },
   islandBuffs: { delta: 'islandBuffsDelta', key: islandBuffKey, value: percent }
 };
@@ -241,7 +246,7 @@ function importError(code, message) { return Object.assign(new Error(message), {
 function importRecord(record) {
   if (!(object(record) && id(record.id) && IMPORT_SOURCES.includes(record.sourceType) && timestamp(record.at) && /^[a-f0-9]{64}$/.test(record.contentHash) && record.confirmation === 'confirmed')) return false;
   if (record.sourceType === 'capture') return captureRecord(record);
-  if (['heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta'].some(function (kind) { return Object.hasOwn(record, kind); })) return false;
+  if (['heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta', 'petRefineDelta'].some(function (kind) { return Object.hasOwn(record, kind); })) return false;
   const gear = record.itemDelta === undefined ? {} : record.itemDelta, stock = record.inventoryDelta === undefined ? {} : record.inventoryDelta, pets = record.petDelta === undefined ? {} : record.petDelta;
   if (!object(gear) || !object(stock) || !object(pets) || (record.sourceType === 'hero-gear' && !object(record.itemDelta))) return false;
   const petLevel = function (level) { return count(level) && level >= 1 && level <= PET.level; };

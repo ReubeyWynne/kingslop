@@ -215,11 +215,33 @@ function addIslandBuffs(rows, section) {
   }
 }
 
+/* Tamed pets: level, whether the pet has advanced at its current cap (a cap every ten levels, one
+   advance each), and the refinement in effect. The capture gives 1/10000 of a %, so 873 is 8.73. */
+function addPets(rows, section) {
+  const seen = new Map();
+  for (const pet of section.rows) {
+    if (Number.isSafeInteger(pet?.id) && Object.hasOwn(data.pets, pet.id) && pet.tamed === 1) unique(seen, pet.id, pet);
+  }
+  const at = time(section.at);
+  for (const [id, pet] of seen) {
+    if (!pet || !integer(pet.level, 1, 100)) continue;
+    const [key, name] = data.pets[id], capped = pet.level % 10 === 0;
+    propose(rows, 'pets', key, { level: pet.level, advanced: capped && integer(pet.breaks, 0, 10) && pet.breaks >= pet.level / 10 }, at, name);
+    const slots = new Map();
+    for (const slot of pet.refine ?? []) {
+      if (Object.hasOwn(data.petRefine, slot?.id)) unique(slots, data.petRefine[slot.id], integer(slot.value, 0, 10000) ? slot.value / 100 : null);
+    }
+    const refine = Object.fromEntries([...slots].filter(([, value]) => value !== null));
+    if (Object.keys(refine).length) propose(rows, 'petRefine', key, refine, at, name);
+  }
+}
+
 export function projectCapture(account) {
   const rows = [];
   const backpack = snapshot(account, 'backpack');
   const resources = snapshot(account, 'resources');
   const currencies = snapshot(account, 'currencies');
+  const pets = snapshot(account, 'pets');
   const heroes = snapshot(account, 'heroes');
   const masters = snapshot(account, 'masters');
   const heroGear = snapshot(account, 'heroGear');
@@ -240,6 +262,7 @@ export function projectCapture(account) {
   }
   if (currencies) addInventory(rows, currencies, data.currency);
   if (heroes) addRoster(rows, heroes, 'heroes', data.heroes, heroPatch);
+  if (pets) addPets(rows, pets);
   if (masters) addRoster(rows, masters, 'masters', data.masters, masterPatch);
   if (governor) addGovernor(rows, governor);
   if (academy) addResearch(rows, academy, 'a');
