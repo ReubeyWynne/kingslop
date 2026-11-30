@@ -24,7 +24,13 @@ store.setBalance('bread', 10);
 store.setHero('jabel', { level: 50, stars: 8, skills: [2, 3] });
 store.setMaster('chenko', { affinity: 20, ready: true, skills: [4, 2, null, 0] });
 store.setResearch({ a1001: 2 });
+store.setCombat({
+  stats: { inf: { attack: 183, lethality: 142, defense: 177, health: 126 } },
+  overview: { inf: { attack: 136.25, lethality: 121, defense: 130, health: 110 } }
+});
 const before = store.snapshot();
+assert.equal(Object.hasOwn(before, 'island'), false);
+assert.deepEqual(store.islandBuffs(), { buffs: {}, provenance: {} });
 const readAt = Date.parse(before.inventory.bread.provenance.at);
 const rows = [
   proposal('inventory', 'bread', 20, readAt - 1, {
@@ -37,6 +43,7 @@ const rows = [
   proposal('masters', 'chenko', { research: 1, skills: { 2: 3 } }),
   proposal('research', 'a1001', 3),
   proposal('research', 'w5001', 7),
+  proposal('islandBuffs', '10101', 12.34),
   proposal('inventory', 'wood', 14, null)
 ];
 const review = reviewCapture(rows, before, hash);
@@ -64,10 +71,13 @@ noWrite('invalid', () => save(review, [selected[0], 'research:a5555']));
 const invalidReview = clone(review);
 invalidReview.rows.find(row => row.key === 'heroes:jabel').value.stars = null;
 noWrite('invalid', () => save(invalidReview, selected));
+const invalidIslandReview = clone(review);
+invalidIslandReview.rows.find(row => row.key === 'islandBuffs:10101').value = 100000.01;
+noWrite('invalid', () => save(invalidIslandReview, selected));
 
 const beforeWrites = disk.writes.filter(key => key === KEY).length;
 const first = save(review, selected), saved = store.snapshot();
-assert.equal(first.count, 8);
+assert.equal(first.count, 9);
 assert.equal(first.undo.type, 'ledger');
 assert.equal(saved.revision, before.revision + 1);
 assert.equal(disk.writes.filter(key => key === KEY).length, beforeWrites + 1);
@@ -77,6 +87,7 @@ assert.equal(store.governor('charms')['inf-1-2'], 22);
 assert.deepEqual(store.heroes().roster.jabel, { level: 51, stars: 8, widget: null, skills: [4, 3, 1] });
 assert.deepEqual(store.masters().roster.chenko, { affinity: 20, ready: true, skills: [4, 2, 3, 0], research: 1 });
 assert.deepEqual(store.research().levels, { a1001: 3, w5001: 7 });
+assert.deepEqual(saved.combat, before.combat);
 const receipt = saved.imports[0], facts = store.balance('bread').provenance;
 assert.equal(receipt.sourceType, 'capture');
 assert.equal(facts.source, 'capture');
@@ -84,6 +95,9 @@ assert.equal(facts.at, receipt.at);
 assert.equal(facts.observedAt, iso(readAt - 1));
 assert.equal(facts.importId, receipt.id);
 assert.deepEqual(receipt.inventoryDelta.bread, { before: 10, after: 20, observedAt: iso(readAt - 1) });
+const islandFacts = { source: 'capture', at: receipt.at, observedAt: iso(at), importId: receipt.id };
+assert.deepEqual(store.islandBuffs(), { buffs: { '10101': 12.34 }, provenance: { '10101': islandFacts } });
+assert.deepEqual(receipt.islandBuffsDelta['10101'], { before: null, after: 12.34, observedAt: iso(at) });
 assert.equal(store.history('bread').at(-1).source, 'capture');
 assert.equal(Date.parse(store.history('bread').at(-1).at) >= Date.parse(facts.at), true);
 assert.doesNotMatch(JSON.stringify(store.backup()), /personal\.pcap|raw-account-id|items\.bread|bread\.webp/);
@@ -119,12 +133,25 @@ for (const section of ['heroes', 'masters', 'research']) assert.equal(Object.has
 assert.equal(guest.balance('wood').amount, 14);
 
 const restored = create(memory());
-restored.importJSON(JSON.stringify(store.backup()));
+restored.importJSON(store.exportJSON());
+assert.deepEqual(restored.islandBuffs(), saved.island);
+assert.deepEqual(restored.snapshot().combat, before.combat);
+const mismatchedBuffs = store.backup();
+delete mismatchedBuffs.island.provenance['10101'];
+assert.throws(() => restored.importJSON(mismatchedBuffs), /Invalid player ledger/);
+const malformedBuffs = store.backup();
+malformedBuffs.island.buffs['10101'] = '12.34';
+assert.throws(() => restored.importJSON(malformedBuffs), /Invalid player ledger/);
+const hostileBuffs = store.backup();
+Object.defineProperty(hostileBuffs.island, '__proto__', { value: {}, enumerable: true });
+assert.throws(() => restored.importJSON(hostileBuffs), /Invalid player ledger/);
 restored.setHero('jabel', { ...restored.heroes().roster.jabel, widget: 5 });
 restored.setBalance('stone', 51);
 restored.setResearchSpeed(42);
 restored.setGovernor('gear', { 'arc-1': 17 });
-assert.deepEqual(restored.undoImport(clone(first.undo.change)), { count: 7, skipped: 1 });
+assert.deepEqual(restored.undoImport(clone(first.undo.change)), { count: 8, skipped: 1 });
+assert.equal(Object.hasOwn(restored.snapshot(), 'island'), false);
+assert.deepEqual(restored.snapshot().combat, before.combat);
 assert.equal(restored.balance('bread').amount, 10);
 assert.equal(restored.balance('wood').amount, 14);
 assert.equal(restored.balance('stone').amount, 51);
@@ -145,10 +172,30 @@ assert.equal(store.balance('bread').amount, 20);
 assert.deepEqual(restored.undoImport(clone(second.undo.change)), { count: 1, skipped: 0 });
 assert.equal(restored.balance('wood').amount, null);
 
-const laterRows = [proposal('inventory', 'bread', 24, readAt + 1)];
-const later = save(reviewCapture(laterRows, store.snapshot(), other), undefined, store, other);
+const staleIsland = reviewCapture([proposal('islandBuffs', '10101', 0, at - 1)], store.snapshot(), other).rows[0];
+assert.equal(staleIsland.conflict, true);
+const laterRows = [proposal('inventory', 'bread', 24, readAt + 1), proposal('islandBuffs', '10101', 0, at + 1)];
+const laterReview = reviewCapture(laterRows, store.snapshot(), other);
+assert.equal(laterReview.rows[1].conflict, false);
+assert.equal(laterReview.rows[1].before, 12.34);
+const later = save(laterReview, undefined, store, other);
 assert.equal(store.balance('bread').amount, 24);
-assert.deepEqual(store.undoImport(later.undo.change), { count: 1, skipped: 0 });
+const zeroIsland = create(disk).islandBuffs(), laterReceipt = store.snapshot().imports.at(-1);
+assert.deepEqual(zeroIsland, {
+  buffs: { '10101': 0 },
+  provenance: { '10101': { source: 'capture', at: laterReceipt.at, observedAt: iso(at + 1), importId: laterReceipt.id } }
+});
+assert.deepEqual(laterReceipt.islandBuffsDelta['10101'], { before: 12.34, after: 0, observedAt: iso(at + 1) });
+assert.deepEqual(store.undoImport(later.undo.change), { count: 2, skipped: 0 });
+assert.deepEqual(store.islandBuffs(), saved.island);
+assert.deepEqual(store.snapshot().combat, before.combat);
+
+// A file confirmed before Island support can add its buffs without reviving the older account rows.
+const withIsland = reviewCapture([
+  proposal('inventory', 'bread', 10), proposal('inventory', 'iron', 45),
+  proposal('islandBuffs', '10102', 1.25), proposal('islandBuffs', '10105', 0)
+], store.snapshot(), '3'.repeat(64), hash);
+assert.deepEqual(withIsland.rows.map(row => row.key), ['inventory:iron', 'islandBuffs:10102']);
 assert.deepEqual(store.balance('bread').provenance, facts);
 
 const badRows = [
@@ -165,6 +212,11 @@ const badRows = [
   proposal('heroGear', 'inf-helm', { level: 80 }),
   proposal('research', 'a1001', 101),
   proposal('research', 'z1234', 10),
+  proposal('islandBuffs', '__proto__', 5),
+  proposal('islandBuffs', 10101, 5),
+  proposal('islandBuffs', '1010', 5),
+  proposal('islandBuffs', '10101', -1),
+  proposal('islandBuffs', '10101', '12.34'),
   proposal('masters', 'chenko', { affinity: 30 }),
   proposal('masters', 'chenko', { affinity: 21 }),
   proposal('masters', 'newmaster', { affinity: 20 }),

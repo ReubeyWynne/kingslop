@@ -124,6 +124,7 @@ jobs:
               - js/pages/island.mjs
               - _includes/island-*.html
               - css/island.css
+              - img/island/**
               - vikings-vengeance/**
               - vv/**
               - js/vikings*.js
@@ -460,6 +461,14 @@ jobs:
               - js/governor-ocr.js
               - css/screen-import.css
               - img/screen-import/**
+              - .dsh/island-capture-ui-check.mjs
+              - island/**
+              - js/island*.js
+              - js/island*.mjs
+              - js/island-buffs.json
+              - js/pages/island.mjs
+              - css/island.css
+              - img/island/**
               - town-centre/**
       - id: plan
         shell: bash
@@ -855,6 +864,9 @@ jobs:
       - name: Check local capture imports in the shared inbox
         if: matrix.group == 'import'
         run: node .dsh/capture-ui-check.mjs
+      - name: Check that a local capture opens an editable Island copy
+        if: matrix.group == 'import'
+        run: node .dsh/island-capture-ui-check.mjs
       - name: Upload previews
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -881,6 +893,7 @@ jobs:
             .dsh/sim-preview/
             .dsh/ascii-preview/
             .dsh/import-preview/
+            .dsh/island-preview/
             .dsh/buildings-preview/
             .dsh/vikings-preview/
 

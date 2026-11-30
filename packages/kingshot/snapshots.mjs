@@ -61,12 +61,12 @@ function struct(bytes, schema, target = {}) {
   return offset;
 }
 
-function list(schema, validate = () => true) {
+function list(schema, validate = () => true, limit = 8192) {
   return (bytes) => {
     if (!(bytes instanceof Uint8Array)) malformed();
     const rows = [], data = dataView(bytes);
     for (let offset = 0; offset < bytes.length;) {
-      if (offset + 4 > bytes.length || rows.length >= 8192) malformed();
+      if (offset + 4 > bytes.length || rows.length >= limit) malformed();
       const size = data.getUint32(offset, true), start = offset + 4;
       offset = start + size;
       if (offset > bytes.length) malformed();
@@ -90,6 +90,48 @@ const validLevel = (row) => validId(row) && row.level >= 0;
 const skillList = list({ 0: num('id'), 1: num('level') }, validLevel);
 const researchList = list({ 0: num('id'), 1: num('level') }, validLevel);
 const snapshot = (key, readRows) => [key, { 0: ['rows', readRows] }];
+
+const nonnegative = (value) => Number.isSafeInteger(value) && value >= 0;
+const optionalNumber = (value) => value === undefined || nonnegative(value);
+const bool = (name) => [name, (value) => {
+  if (value !== 0 && value !== 1) malformed();
+  return value === 1;
+}];
+const islandBuildings = list({
+  0: num('id'), 1: num('level'), 2: nested('point', { 0: num('x'), 1: num('y') }), 3: num('facing'),
+}, (row) => validId(row) && optionalNumber(row.level) && optionalNumber(row.facing)
+  && Number.isSafeInteger(row.point?.x) && Number.isSafeInteger(row.point?.y), 7200);
+const islandWarehouse = list({ 0: num('id'), 1: num('level'), 2: num('count') },
+  (row) => validId(row) && optionalNumber(row.level) && nonnegative(row.count), 4096);
+const islandOwnedSkins = list({ 0: num('id'), 1: num('level') },
+  (row) => validId(row) && optionalNumber(row.level), 128);
+// Only building and skin facts are portable. Skip timers, shop, items and NPCs.
+const islandSchema = { 0: nested('island', {
+  0: nested('inventory', { 0: ['warehouse', islandWarehouse], 2: ['ownedSkins', islandOwnedSkins] }),
+  1: nested('map', {
+    0: ['buildings', islandBuildings],
+    1: ['clearing', list({ 0: num('id'), 1: num('value') },
+      (row) => validId(row) && nonnegative(row.value), 3600)],
+    2: ['skins', list({ 0: num('scene'), 1: num('id') },
+      (row) => positive(row.scene) && nonnegative(row.id), 128)],
+    6: bool('cleared'),
+  }),
+  4: bool('unlocked'),
+}) };
+
+function islandSection(at, snapshot) {
+  const { map, inventory, unlocked } = snapshot.island ?? {};
+  if (unlocked === false) return;
+  if (!map?.buildings || !inventory?.warehouse) malformed();
+  return {
+    at, ...map,
+    buildings: map.buildings.map(({ point, ...row }) => ({ ...row, ...point })),
+    warehouse: inventory.warehouse,
+    ...(inventory.ownedSkins === undefined ? {} : { ownedSkins: inventory.ownedSkins }),
+  };
+}
+
+// 20060 is the owner notification. Visit responses and all Island delta tags stay outside this allowlist.
 const snapshots = new Map([
   [1101, snapshot('backpack', list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && row.count >= 0))],
   [1901, snapshot('resources', list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && row.count >= 0))],
@@ -101,6 +143,7 @@ const snapshots = new Map([
   [30461, snapshot('masters', list({ 0: num('id'), 2: num('level'), 3: num('classLevel'), 7: num('research'), 8: ['skills', skillList] }, validId))],
   [4151, snapshot('academy', researchList)],
   [12731, snapshot('warAcademy', researchList)],
+  [20060, ['island', islandSchema]],
 ]);
 const packetHeader = { 0: num('tag'), 1: num('session'), 2: nested('encryption', { 0: num('method'), 1: num('length') }) };
 const localIdentity = { 0: ['name', (value) => value instanceof Uint8Array && value.length <= 192 ? text.decode(value) : undefined], 3: num('uid'), 5: num('kingdom') };
@@ -189,6 +232,20 @@ export function snapshotDecoder(accountFor, warn) {
       return;
     }
     const [kind, schema] = spec, snapshot = {};
+    if (kind === 'island') {
+      // The frame was already consumed. A malformed Island body must not discard later frames.
+      try {
+        struct(body, schema, snapshot);
+        const section = islandSection(at, snapshot);
+        const prior = account.sections.island;
+        if (section && (!prior || prior.at === null || (at !== null && at >= prior.at))) {
+          account.sections.island = section;
+        }
+      } catch {
+        warn('malformed');
+      }
+      return;
+    }
     struct(body, schema, snapshot);
     if (!snapshot.rows) return;
     const prior = account.sections[kind];

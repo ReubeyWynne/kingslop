@@ -6,8 +6,12 @@
 import { Alpine } from '../alpine.mjs';
 import IslandModel from '../island-model.mjs';
 import { islandBoard, thumb, loadScript } from '../island-board.mjs';
+import { projectIsland } from '../island-capture.mjs';
+import { OPEN_ISLAND_COPY, takeIslandCopy } from '../island-handoff.mjs';
+import islandBuffs from '../island-buffs.json' with { type: 'json' };
 
-const DATA = globalThis.ISLAND_DATA, N = DATA.size;
+const DATA = globalThis.ISLAND_DATA, N = DATA.size, ORIGIN = DATA.origin;
+const BY_ID = new Map(DATA.pieces.map(piece => [piece.id, piece]));
 const PLAN_KEY = 'bh:island-plan:v1', RECENT_KEY = 'bh:island-recent:v1', TAUGHT_KEY = 'bh:island-taught:v1';
 const CLEAR = '__clear', FOUNTAIN = 'build_7000'; // every island has exactly one Fountain
 const KINDS = [['building', 'Buildings'], ['decor', 'Small buildings'], ['hedge', 'Hedges & lamps'], ['surface', 'Paths & water'], ['tree', 'Trees']].map(([kind, label]) => ({ kind, label }));
@@ -15,37 +19,119 @@ const BLANK = { pieces: [[27 * N + 27, FOUNTAIN, 0]], surfaces: [] };
 
 function read(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
-const fmt = n => new Intl.NumberFormat('en-GB').format(n);
+const fmt = new Intl.NumberFormat('en-GB').format;
+const fmtBuff = new Intl.NumberFormat('en-GB', { style: 'percent', maximumFractionDigits: 2 }).format;
+const dateFmt = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const capText = d => !d.limit ? '' : d.limit === 1 ? 'One per island.' : 'Up to ' + fmt(d.limit) + ' per island.';
 const ownKey = d => 'island-piece-' + d.id;
 const byAuthored = (a, b) => (b.authored ? 1 : 0) - (a.authored ? 1 : 0);
 
+function readPlan(model) {
+  const saved = read(PLAN_KEY, null);
+  if (saved && model.load(saved) >= 0) return Array.isArray(saved.capture?.warehouse) ? saved.capture : null;
+  model.load(BLANK);
+  return null;
+}
+
+function warehouseEvidence(copy) {
+  const { at, warehouse, clearing, cleared, skins } = copy;
+  return { at, warehouse, clearing, cleared, skins };
+}
+
 Alpine.data('island', (artBase, examplesSrc) => {
   // The plan and the board stay outside Alpine's reactivity; `rev` is what bindings track.
-  const model = IslandModel.create(DATA.pieces, N), def = model.def;
+  const model = IslandModel.create(DATA.pieces, N, ORIGIN), def = model.def;
   let board = null, hintTimer = 0, guardTimer = 0, examples = null;
+  let evidence = readPlan(model);
   const store = (() => { try { const s = globalThis.PlayerLedger.current(); s.snapshot(); return s; } catch (e) { return null; } })();
-  const saved = read(PLAN_KEY, null);
-  if (!saved || model.load(saved) === -1) model.load(BLANK);
+  const onCapture = event => { if (view.openCapture(event.detail)) event.preventDefault(); };
+  let view;
 
   return {
     rev: 0, owns: {}, hasStore: !!store,
     owner: { mine: true }, full: true, deckOpen: false, jump: false, examples: [],
     brush: null, pending: null, lifted: null, cardId: null, ground: null,
+    islandInfoOpen: false,
     hint: '', hintShown: false, status: '', guarded: false,
     sheetOpen: false, kind: 'building', query: '', kinds: KINDS,
-    recent: read(RECENT_KEY, ['garden_path', 'lush_elegy', 'tree_fir', 'build_7035']).filter(s => s === CLEAR || def(s)),
+    recent: read(RECENT_KEY, ['garden_path', 'lush_elegy', 'tree_fir', 'build_7035']).filter(s => s === CLEAR || def(s) && !def(s).archived),
 
+    fmtCount: fmt,
     init() {
+      view = this;
       Alpine.effect(() => { Alpine.store('ledger').v; this.readOwns(); });
       board = islandBoard(this.$refs.board, this.$refs.canvas, this, model, artBase, { pop: this.$refs.pop, confirm: this.$refs.confirm, quick: this.$refs.quick, deck: this.$refs.deck, drop: this.$refs.drop });
       if (!read(TAUGHT_KEY, false)) this.say('Tap open ground to see what fits there', true);
       this.setFull(this.full);
       if (read(TAUGHT_KEY, false)) this.overLimits();
+      document.addEventListener(OPEN_ISLAND_COPY, onCapture);
+      const incoming = takeIslandCopy();
+      if (incoming && !this.openCapture(incoming)) this.say('This Island snapshot could not be placed on the board.');
       const later = globalThis.requestIdleCallback || (fn => setTimeout(fn, 400));
       later(() => this.loadExamples());
     },
-    destroy() { if (board) board.destroy(); },
+    destroy() {
+      document.removeEventListener(OPEN_ISLAND_COPY, onCapture);
+      if (board) board.destroy();
+    },
+
+    get savedBuffRows() {
+      const buffs = Alpine.store('ledger').snapshot?.island?.buffs;
+      return Object.entries(buffs || {}).map(([id, value]) => ({
+        id, label: islandBuffs.attributes[id]?.[0] || `Buff #${id}`, value: fmtBuff(value / 100)
+      }));
+    },
+
+    /* The capture only creates a local draft. Adopting it never writes player inventory. */
+    openCapture(section) {
+      const copy = projectIsland(section, DATA);
+      if (!copy || !(copy.counts.pieces + copy.counts.surfaces)) return false;
+      this.closeAll(); this.closeDeck(); this.unloadBrush(); this.reject();
+      this.lifted = null;
+      this.islandInfoOpen = false;
+      if (model.load(copy.plan) < 0) return false;
+      evidence = warehouseEvidence(copy);
+      this.owner = { mine: false, capture: true, name: 'Imported Island' };
+      this.rev++;
+      this.setFull(true, true);
+      this.$nextTick(() => this.$refs.captureDetails?.focus({ preventScroll: true }));
+      this.overLimits();
+      return true;
+    },
+    get islandEvidence() {
+      this.rev;
+      return !!(evidence && Array.isArray(evidence.warehouse)) || model.unmapped.length > 0;
+    },
+    get evidenceFacts() {
+      this.rev;
+      const at = evidence?.at;
+      const clearing = evidence?.cleared === true ? 'All trees cleared' : evidence?.clearing?.length ? fmt(evidence.clearing.length) + ' clearing entries recorded' : '';
+      const skins = evidence?.skins?.length ? 'Scene skin: ' + evidence.skins.map(skin => '#' + fmt(skin.id)).join(', ') : '';
+      return {
+        placed: model.pieces.size + model.surfaces.size + model.unmapped.length,
+        unmapped: model.unmapped.length,
+        stacks: evidence?.warehouse?.length ?? 0,
+        captured: typeof at === 'number' && Number.isFinite(new Date(at).getTime()) ? dateFmt.format(at) : '',
+        mapNotes: clearing && skins ? clearing + ' · ' + skins : clearing || skins
+      };
+    },
+    get warehouseRows() {
+      this.rev;
+      if (!this.islandInfoOpen || !Array.isArray(evidence?.warehouse)) return [];
+      return evidence.warehouse.map(({id, level, count}, index) => ({
+        index, name: BY_ID.get(id)?.name || 'Piece #' + id, level: level == null ? '—' : fmt(level), count: fmt(count)
+      }));
+    },
+    get unresolvedRows() {
+      this.rev;
+      if (!this.islandInfoOpen) return [];
+      return model.unmapped.map((row, index) => ({
+        index, name: BY_ID.get(row.id)?.name || (row.id != null ? 'Piece #' + row.id : String(row.slot?.[1] ?? 'Unknown piece')),
+        at: row.x != null ? fmt(row.x) + ', ' + fmt(row.y) : row.cell != null ? fmt(row.cell % N + ORIGIN) + ', ' + fmt(Math.floor(row.cell / N) + ORIGIN) : '—',
+        level: row.level == null ? '—' : fmt(row.level),
+        facing: row.facing == null ? '—' : fmt(row.facing)
+      }));
+    },
 
     /* ---- yours ---- */
     readOwns() {
@@ -53,9 +139,9 @@ Alpine.data('island', (artBase, examplesSrc) => {
       if (store) try { const inv = store.snapshot().inventory; DATA.pieces.forEach(d => { const e = inv[ownKey(d)]; if (e && e.status === 'confirmed') owns[d.slug] = e.amount; }); } catch (e) { /* unreadable: nothing marked */ }
       this.owns = owns;
     },
-    owned(slug) { return Object.prototype.hasOwnProperty.call(this.owns, slug) ? this.owns[slug] : null; },
+    owned(slug) { return !this.owner.capture && Object.prototype.hasOwnProperty.call(this.owns, slug) ? this.owns[slug] : null; },
     isYours(slug) { return this.owned(slug) > 0; },
-    get anyOwned() { return Object.keys(this.owns).some(s => this.owns[s] > 0); },
+    get anyOwned() { return !this.owner.capture && Object.keys(this.owns).some(s => this.owns[s] > 0); },
     get ownedNote() {
       const n = Object.keys(this.owns).filter(s => this.owns[s] > 0).length;
       return store ? (n ? n + ' kind' + (n === 1 ? '' : 's') + ' of piece marked as yours.' : 'Nothing marked yet.') : 'Your save can’t be read in this browser.';
@@ -67,7 +153,12 @@ Alpine.data('island', (artBase, examplesSrc) => {
     },
 
     /* ---- the plan ---- */
-    save() { if (this.owner.mine) write(PLAN_KEY, model.toJSON()); },
+    save() {
+      if (!this.owner.mine) return false;
+      const plan = model.toJSON();
+      if (evidence) plan.capture = evidence;
+      return write(PLAN_KEY, plan);
+    },
     touched() { this.rev++; },
     redraw() { this.$nextTick(() => board && board.invalidate()); },
     committed() { this.save(); this.rev++; this.redraw(); },
@@ -100,13 +191,15 @@ Alpine.data('island', (artBase, examplesSrc) => {
     get groundView() {
       const g = this.ground; this.rev;
       if (!g) return null;
-      const fitting = DATA.pieces.filter(d => d.kind !== 'surface' && d.slug !== FOUNTAIN && model.room(d.slug) > 0 && model.anchorFor(d.w, d.h, g.r, g.c, -1)).sort((a, b) => this.rankRecent(a, b));
+      const fitting = DATA.pieces.filter(d => !d.archived && d.kind !== 'surface' && d.slug !== FOUNTAIN && model.room(d.slug) > 0 && model.anchorFor(d.w, d.h, g.r, g.c, -1)).sort((a, b) => this.rankRecent(a, b));
       const size = d => this.piece(d, d.w + '×' + d.h);
       const path = this.recent.filter(s => s !== CLEAR && model.isSurface(s))[0] || 'garden_path';
+      const surface = model.surfaceDetails(g.r * N + g.c);
       return {
         yours: fitting.filter(d => this.isYours(d.slug)).map(size),
         others: fitting.filter(d => !this.isYours(d.slug)).slice(0, 24).map(size),
         othersLabel: this.anyOwned ? 'Not yours yet · plan anyway' : 'Fits here',
+        surface: surface && def(surface.slug).name + (surface.level == null ? '' : ' · Level ' + fmt(surface.level)),
         empty: !fitting.length, path, pathLabel: def(path).name + ' from here'
       };
     },
@@ -143,16 +236,25 @@ Alpine.data('island', (artBase, examplesSrc) => {
       const p = this.cardId != null ? model.pieces.get(this.cardId) : null;
       if (!p) return null;
       const d = def(p.slug), placedN = model.counts()[p.slug] || 0, own = this.owned(p.slug), notes = [], fountain = p.slug === FOUNTAIN;
-      if (fountain) notes.push({ text: 'Every island has one Fountain, in the middle.' });
-      else if (d.effect) notes.push(placedN > d.effect ? { warn: true, text: placedN + ' on this plan, and only ' + (d.effect === 1 ? 'the first adds' : 'the first ' + d.effect + ' add') + ' its buff.' } : { text: 'The first ' + (d.effect === 1 ? 'copy adds' : d.effect + ' copies add') + ' its buff; more are decoration.' });
+      const level = d.levelData?.find(row => row.level === p.level);
+      const prosperity = level?.prosper ?? (p.level == null && !evidence ? d.prosper : null);
+      const turnable = model.canTurn(p.id);
+      if (fountain) notes.push({ text: 'The Fountain is fixed in a plan.' });
+      else if (d.effect) notes.push({
+        warn: placedN > d.effect,
+        text: d.effect === 1 ? 'Only the highest-level placed copy contributes.' : 'Up to ' + fmt(d.effect) + ' of the highest-level placed copies contribute.'
+      });
       if (!fountain && d.limit) notes.push(placedN > d.limit ? { warn: true, text: capText(d) + ' This plan has ' + fmt(placedN) + '.' } : { text: capText(d) });
+      if (d.archived) notes.push({ text: 'Not listed in the game’s current decoration catalogue.' });
       if (own !== null && placedN > own) notes.push({ warn: true, text: 'You own ' + own + '; this plan uses ' + placedN + '.' });
       if (!notes.length) notes.push({ text: 'Decoration.' });
       // Notes run on one line, a space between each.
       notes.forEach((n, i) => { n.gap = i ? ' ' : ''; });
       return {
-        piece: this.piece(d), name: d.name, fountain, notes, own: own === null ? '?' : String(own), square: p.w === p.h, more: !fountain && model.room(p.slug) > 0,
-        meta: d.w + '×' + d.h + (d.prosper ? ' · +' + fmt(d.prosper) + ' prosperity' : '') + ' · ' + (p.c + 45) + ', ' + (p.r + 45)
+        piece: this.piece(d), name: d.name, fountain, notes, own: own === null ? '?' : String(own), turnable, more: !fountain && !d.archived && model.room(p.slug) > 0,
+        meta: p.w + '×' + p.h + (p.level == null ? '' : ' · Level ' + fmt(p.level)) +
+          (turnable && p.facing != null ? ' · Facing ' + p.facing : '') +
+          (prosperity ? ' · +' + fmt(prosperity) + ' prosperity' : '') + ' · ' + (p.c + ORIGIN) + ', ' + (p.r + ORIGIN)
       };
     },
     turn() { const id = this.cardId; if (!model.edit(() => model.turn(id))) this.say('No room to turn it here'); this.committed(); },
@@ -213,7 +315,7 @@ Alpine.data('island', (artBase, examplesSrc) => {
     get sheet() {
       this.rev;
       const q = this.query.trim().toLowerCase(), counts = model.counts();
-      const list = DATA.pieces.filter(d => d.slug !== FOUNTAIN).filter(d => q ? d.name.toLowerCase().indexOf(q) >= 0 : d.kind === this.kind);
+      const list = DATA.pieces.filter(d => !d.archived && d.slug !== FOUNTAIN).filter(d => q ? d.name.toLowerCase().includes(q) : d.kind === this.kind);
       const row = d => {
         const n = counts[d.slug] || 0, own = this.owned(d.slug), placed = n ? (d.limit ? n + '/' + d.limit : n) + ' placed' : (d.limit === 1 ? 'one only' : '');
         return this.piece(d, (own > 0 ? 'yours ×' + own : own === 0 ? 'not owned' : '') + (placed ? (own !== null ? ' · ' : '') + placed : ''));
@@ -284,24 +386,37 @@ Alpine.data('island', (artBase, examplesSrc) => {
     openPreset(slug) {
       const ex = examples.find(e => e.slug === slug);
       if (!ex) return;
-      if (this.owner.mine) this.save();
       this.closeAll(); this.unloadBrush(); this.reject();
       this.owner = { mine: false, name: ex.name, slug: ex.slug };
-      model.load({ pieces: ex.pieces.map(e => [e[0], e[1], 0]), surfaces: ex.surfaces });
+      evidence = null;
+      model.load(ex);
       this.committed();
       this.setFull(true, true);
       this.overLimits();
     },
     backToMine() {
       this.owner = { mine: true };
-      model.load(read(PLAN_KEY, BLANK));
-      this.closeAll(); this.committed(); this.$nextTick(() => board.fit(false));
+      evidence = readPlan(model);
+      this.islandInfoOpen = false;
+      this.unloadBrush(); this.reject();
+      this.lifted = null;
+      this.closeAll(); this.rev++; this.redraw();
+      this.$nextTick(() => board.fit(false));
     },
     preset(slug) { this.loadExamples().then(() => { this.openPreset(slug); this.openDeck(); }); },
     pickPreset(slug) { if (slug) this.openPreset(slug); else if (!this.owner.mine) this.backToMine(); },
     keep() {
       if (!window.confirm('Replace your saved plan with this copy?')) return;
-      this.owner = { mine: true }; this.save(); this.say('Kept as your plan');
+      const previous = this.owner;
+      this.owner = { mine: true };
+      if (!this.save()) {
+        this.owner = previous;
+        this.say('Your saved plan could not be replaced.');
+        return;
+      }
+      this.islandInfoOpen = false;
+      this.rev++;
+      this.say('Kept as your plan');
       if (this.deckOpen) this.closeDeck();
     },
 

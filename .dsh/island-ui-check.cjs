@@ -43,14 +43,15 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
 
   // The catalogue: kinds and search, then a brush that paints.
   await page.locator('.island-all').click();
-  assert(await page.locator('dialog.island-sheet').evaluate(d => d.open));
+  const catalogue = page.getByRole('dialog', { name: 'All pieces' });
+  assert(await catalogue.isVisible());
   await page.locator('.island-kinds [role=tab]', { hasText: 'Paths & water' }).click();
   assert.equal(await page.locator('.island-kinds [aria-selected=true]').textContent(), 'Paths & water');
   await page.locator('.island-search input').fill('zzz');
   assert.equal(await page.locator('.island-sheet .island-empty').innerText(), 'Nothing by that name.');
   await page.locator('.island-search input').fill('pond');
   await page.locator('.island-sheet .island-piece').first().click();
-  assert.equal(await page.locator('dialog.island-sheet').evaluate(d => d.open), false);
+  await catalogue.waitFor({ state: 'hidden' });
   assert.match(await page.locator('.island-brush').innerText(), /Pond[\s\S]*0 \/ 500 · 0 gems · drag to paint/);
   await cv.focus(); await key('ArrowDown', 12); await key('Enter');
   assert.match(await page.locator('.island-brush').innerText(), /1 \/ 500 · 200 gems/);
@@ -66,7 +67,8 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   assert.equal(await page.locator('.island-owner-name').textContent(), preset + ' ▾');
   assert(await page.locator('.island-owner').evaluate(n => n.classList.contains('loose-leaf')));
   await page.locator('.island-owner button', { hasText: 'Back to mine' }).click();
-  assert.equal(await page.locator('.island-owner').textContent(), 'Your plan ▾ Saved');
+  assert.equal(await page.locator('.island-owner-name').textContent(), 'Your plan ▾');
+  assert.equal(await page.locator('.island-owner [data-state="saved"]').textContent(), 'Saved');
   await page.locator('.island-deck .island-close').click();
   assert.equal(await page.locator('.island-deck').isVisible(), false);
 

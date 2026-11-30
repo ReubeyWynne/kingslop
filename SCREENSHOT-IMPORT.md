@@ -37,9 +37,9 @@ For Governor Profile, geometry gates a single prepared descriptor file. Rebuild 
 
 Later widget chests, Tempered Truegold, Truegold Dust and newer pets have catalogue art. They still need labelled, rendered tiles before they can be added to the Backpack or Pet List matcher. Atlas sprites do not include the tile backgrounds and placement in screenshots. The governor corpus also needs red profiles and charms beyond level 6. Keep unverified matches out of the confirmed defaults.
 
-## One capture can update several tools in the same save
+## One capture can update your account and open your Island
 
-Choose or drop a `.pcap` or `.pcapng` of your own game session, up to 256 MiB. It must include the game login and the account snapshots. If the file contains several accounts, choose one for review. Compare the capture time and changed values, then confirm the destination and save. On a guest sheet, the save and undo stay on that sheet.
+Choose or drop a `.pcap` or `.pcapng` of your own game session, up to 256 MiB. It must include the game login and the account snapshots. If the file contains several accounts, choose one for review. Compare the capture time and changed values, then confirm the destination and save. On a guest sheet, account saves and undo stay on that sheet.
 
 | Captured data | What the inbox proposes |
 | --- | --- |
@@ -50,8 +50,13 @@ Choose or drop a `.pcap` or `.pcapng` of your own game session, up to 256 MiB. I
 | Masters | Affinity, Relationship Advancement, the four configured skill levels and the Special Research level where observed. The talent is not one of the four skills. |
 | Research | Completed Academy and War Academy levels. The capture does not set a queued research level or research speed. |
 | Resources | Bread, wood, stone and iron as the Overview's In Stock: the login's resource snapshot (the secured part included, as the town's Owns figure does) plus the backpack's packs, so they need a backpack snapshot too; gold from the snapshot alone. The packs' part (`pack-bread` …) and resource chests (`chest-custom-1` …) are proposed as well. |
+| The Island | **Island buffs** proposes percentages from placed decorations, the Fountain and owned scenery. Review and save them as separate ledger facts. **Open Island copy** previews the layout and warehouse without changing the ledger. |
 
-The lazily loaded `js/capture-import-worker.mjs` streams the file into the [portable reader](packages/kingshot/README.md). It returns only mapped account snapshots and warnings. Unrelated traffic and credentials never leave the reader. The inbox does not upload the file or put it in IndexedDB. Leaving the page clears unsaved capture reviews.
+The lazily loaded `js/capture-import-worker.mjs` streams the file into the [portable reader](packages/kingshot/README.md). It returns only supported account snapshots and warnings. The inbox does not upload the file or put it in IndexedDB. Leaving the page clears pending capture reviews.
+
+Use **Open Island copy** to inspect or edit the layout without replacing the saved plan. Opening it from another page transfers only the Island snapshot through one-time storage in this tab. If the capture also has account values that you want to keep, save those before opening the copy. Use **Replace saved plan** in the Island details to adopt the copy, or **Back to mine** to keep the previous plan. Warehouse stacks do not say how many copies you own, since some copies can already be placed.
+
+Saved percentages appear under **Saved Island buffs** in the Island's Page view. The importer skips the buff totals if it cannot identify a contributor or read its level. It can still open the layout. Stored building stacks do not grant buffs, and flat bonuses such as deployment capacity do not enter the percentage list.
 
 `js/capture-proposals.mjs` uses `_data/capture-catalogue.json`. Regenerate it with `python .dsh/build-capture-data.py` and the sibling `game-of-kingshot-re/data` tables, or pass that directory as an argument. The catalogue contains selected mined IDs, labels and level bounds, not the full client tables or any observed player data.
 
@@ -72,3 +77,5 @@ node .dsh/import-destinations-check.mjs
 The corpus check runs the real worker against labelled English and Japanese screenshots and an unsupported arena crop. It logs cold and warm read times at 4× CPU throttling without timing gates. This emulates a slower mobile viewport; it does not measure a physical phone. `node .dsh/screen-import-check.cjs` checks adapters against recorded words. Use `node .dsh/import-record.cjs <fixture-name>` to record worker output and `node .dsh/import-signatures.cjs <adapter> <fixtures…>` to compare tile signatures. Manually verify ground truth before promoting recorded output to a test expectation.
 
 Run `node .dsh/capture-kernel-check.mjs`, `node .dsh/capture-proposals-check.mjs`, `node .dsh/capture-ledger-check.mjs` and `node .dsh/capture-ui-check.mjs` for capture support. The browser check exercises the shipped worker, real screenshot review during a capture read, guest isolation and 320 px RTL. To compare a private recording with an independently decoded archive, run `node .dsh/capture-parity-check.mjs <capture> <timed-jsonl>`. It prints counts, not captured values. Do not add real recordings or decoded archives to the checkout.
+
+After `npm run build`, run `node .dsh/island-capture-ui-check.mjs` for the Island copy round trip. It exercises both capture formats, account selection, cross-page and same-page opening, warehouse review, cancelling and confirming replacement, and reloading the plan.

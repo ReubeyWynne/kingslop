@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { projectCapture } from '../js/capture-proposals.mjs';
+import { readCapture } from '../packages/kingshot/capture.mjs';
+import { makeCapture } from './capture-fixture.mjs';
 
 const at = 1795000000000;
 const { rows, gearSets } = projectCapture({ sections: {
@@ -84,4 +86,27 @@ assert.deepEqual(projectCapture({ sections: {
   academy: { rows: [{ id: 3092, level: 4 }, { id: 3092, level: 5 }] }
 } }), { rows: [], gearSets: [] });
 assert.deepEqual(projectCapture({}), { rows: [], gearSets: [] });
+const [captured] = (await readCapture(makeCapture({
+  accounts: [{ sections: ['island'], islandCase: 'buffs' }]
+}))).accounts;
+const island = captured.sections.island;
+const perks = (section) => projectCapture({ sections: { island: section } }).rows;
+const values = Object.fromEntries(perks(island).filter(row => row.value).map(row => [row.id, row.value]));
+assert.deepEqual(values, {
+  '10101': 1.5, // Only the higher placed Windmill counts, not either in the warehouse.
+  '10115': 2, '10116': 2, // Owned Golden Sunset counts even when not equipped.
+  '10408': 60, // The Fountain grants both level 1 and level 3 Healing Speed.
+});
+assert.equal(perks(island).find(row => row.id === '10101').at, island.at);
+assert.equal(perks(island).find(row => row.id === '10113').value, 0);
+assert.equal(perks(island).some(row => row.id === '10506'), false, 'flat deployment capacity is not a percentage');
+assert.equal(perks({ ...island, ownedSkins: [...island.ownedSkins, { id: 8512, level: 3 }] })
+  .find(row => row.id === '10115').value, 5, 'two owned scenery bonuses add together');
+assert.deepEqual(perks({ ...island, buildings: [...island.buildings, { id: 7008 }] }), [],
+  'an unreadable decoration level cannot yield a total');
+assert.deepEqual(perks({ ...island, ownedSkins: [{ id: 9000, level: 1 }] }), [],
+  'an unrecognised skin cannot confirm a partial total');
+assert.equal(perks({ ...island, buildings: [...island.buildings, { id: 7062 }] }).find(row => row.id === '10101').value, 1.5,
+  'a known path needs no level to rule out a buff');
+
 console.log('Capture proposals check passed');

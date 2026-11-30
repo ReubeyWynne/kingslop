@@ -7,19 +7,40 @@ self: island
     <h1>The Island</h1>
   </section>
 
+  <template x-if="!full">
+    <details class="island-saved-buffs" :hidden="!savedBuffRows.length" data-island-buffs>
+      <summary>Saved Island buffs <bdi x-text="fmtCount(savedBuffRows.length)"></bdi></summary>
+      <p class="note">These come from captures, not the plan. The game already includes them in its totals.</p>
+      <dl>
+        <template x-for="row in savedBuffRows" :key="row.id">
+          <div :data-island-buff="row.id"><dt x-text="row.label"></dt><dd x-text="row.value"></dd></div>
+        </template>
+      </dl>
+    </details>
+  </template>
+
   <section class="island-work" id="plan" aria-label="Your island plan">
     <div class="island-board" x-ref="board" data-swipe-ignore>
       <canvas x-ref="canvas" tabindex="0" role="application" aria-roledescription="island board" aria-label="Island board. Arrow keys move the cursor, Enter acts on the cell, Delete removes, R turns, Escape cancels." aria-describedby="island-status"></canvas>
       <noscript><p class="island-noscript">Turn on JavaScript to plan your island.</p></noscript>
 
-      <div class="island-chip island-owner" :class="!owner.mine && 'loose-leaf'"><button type="button" class="island-owner-name" :aria-expanded="String(deckOpen)" aria-controls="island-deck" title="Switch preset" @click="browse()"><span x-text="owner.mine ? 'Your plan' : owner.name"></span> <span aria-hidden="true">▾</span></button> <template x-if="owner.mine"><output class="seal" data-state="saved">Saved</output></template><template x-if="!owner.mine"><span class="island-contents"><button type="button" @click="keep()">Keep it</button> <button type="button" @click="backToMine()">Back to mine</button></span></template></div>
-      <div class="island-corner">
-        <button type="button" class="island-fit" aria-label="Show the whole island" @click="fitWhole()">⤢</button>
-        <button type="button" class="island-full" :aria-pressed="String(full)" :aria-label="full ? 'Leave full screen and show the page' : 'Fill the screen with the board'" @click="setFull(!full)" x-text="full ? 'Page' : 'Full screen'">Page</button>
+      <div class="island-tools">
+        <div class="island-chip island-owner" :class="!owner.mine && 'loose-leaf'">
+          <button type="button" class="island-owner-name" x-ref="captureDetails" :aria-expanded="String(owner.capture ? islandInfoOpen : deckOpen)" :aria-controls="owner.capture ? 'island-evidence' : 'island-deck'" @click="owner.capture ? islandInfoOpen = true : browse()"><span x-text="owner.mine ? 'Your plan' : owner.name"></span> <span aria-hidden="true">▾</span></button>
+          <template x-if="owner.mine"><output class="seal" data-state="saved">Saved</output></template>
+          <template x-if="!owner.mine"><span class="island-contents"><button type="button" :hidden="owner.capture" @click="keep()">Keep it</button> <button type="button" @click="backToMine()">Back to mine</button></span></template>
+          <template x-if="islandEvidence && !owner.capture"><button type="button" @click="islandInfoOpen = true" aria-controls="island-evidence">Plan details</button></template>
+        </div>
+        <div class="island-corner">
+          <button type="button" class="island-import" :aria-expanded="String($store.importInbox.expanded)" aria-controls="screenshot-import" data-screen-import="toggle">Import</button>
+          <button type="button" class="island-fit" aria-label="Show the whole island" @click="fitWhole()">⤢</button>
+          <button type="button" class="island-full" :aria-pressed="String(full)" :aria-label="full ? 'Leave full screen and show the page' : 'Fill the screen with the board'" @click="setFull(!full)" x-text="full ? 'Page' : 'Full screen'">Page</button>
+        </div>
       </div>
       <p class="island-hint" :hidden="!hintShown" x-text="hint" hidden></p>
 
       <div class="island-pop" x-ref="pop" role="dialog" aria-label="What fits here" :class="guarded && 'is-guarded'" :hidden="!ground" hidden><template x-if="groundView"><div class="island-contents">
+        <p class="island-label" x-show="groundView.surface" x-text="groundView.surface"></p>
         <template x-if="groundView.yours.length"><div class="island-contents"><p class="island-label">Yours · fits here</p><ul class="island-pieces"><template x-for="d in groundView.yours" :key="d.slug">{% include island-piece.html click="pick(d.slug)" %}</template></ul></div></template>
         <template x-if="groundView.others.length"><div class="island-contents"><p class="island-label" x-text="groundView.othersLabel"></p><ul class="island-pieces"><template x-for="d in groundView.others" :key="d.slug">{% include island-piece.html click="pick(d.slug)" %}</template></ul></div></template>
         <template x-if="groundView.empty"><p class="island-empty">Only paths fit on this spot.</p></template>
@@ -38,8 +59,8 @@ self: island
         <div class="island-card-head"><template x-if="card.piece.img"><img :src="card.piece.img" width="128" height="128" alt="" loading="lazy" decoding="async"></template><template x-if="!card.piece.img"><i class="island-swatch" :style="card.piece.swatch"></i></template><h3 x-text="card.name"></h3><p x-text="card.meta"></p></div>
         <p class="island-card-note"><template x-for="n in card.notes"><span class="island-contents"><span x-text="n.gap"></span><span :class="n.warn && 'is-warn'" x-text="n.text"></span></span></template></p>
         <div class="island-card-foot">
-          <template x-if="hasStore && !card.fountain"><span class="island-own">You own <span class="island-step"><button type="button" aria-label="One fewer" @click="own(-1)">−</button><output aria-live="polite" x-text="card.own"></output><button type="button" aria-label="One more" @click="own(1)">+</button></span></span></template>
-          <button type="button" class="island-act" :disabled="card.square" :title="card.square ? 'Square pieces keep their footprint' : null" @click="turn()">⟳ Turn</button>
+          <template x-if="hasStore && !card.fountain && !owner.capture"><span class="island-own">You own <span class="island-step"><button type="button" aria-label="One fewer" @click="own(-1)">−</button><output aria-live="polite" x-text="card.own"></output><button type="button" aria-label="One more" @click="own(1)">+</button></span></span></template>
+          <button type="button" class="island-act" :disabled="!card.turnable" @click="turn()">⟳ Turn</button>
           <template x-if="card.more"><button type="button" class="island-act" @click="more()">Place more</button></template>
           <template x-if="!card.fountain"><button type="button" class="island-act is-warn" @click="removeSelected()">Remove</button></template>
         </div>
@@ -84,6 +105,41 @@ self: island
       <template x-if="sheet.empty"><p class="island-empty">Nothing by that name.</p></template>
     </div></template></div>
   </dialog>
+  <dialog class="island-sheet island-evidence" id="island-evidence" aria-labelledby="island-evidence-title" x-effect="islandInfoOpen ? $el.open || $el.showModal() : $el.open && $el.close()" @close="islandInfoOpen = false">
+    <div class="island-sheet-head">
+      <div><h2 id="island-evidence-title" x-text="owner.capture ? 'Imported Island' : 'Plan details'"></h2><p class="note" x-text="evidenceFacts.captured"></p></div>
+      <button type="button" class="island-close" aria-label="Close" @click="islandInfoOpen = false">✕</button>
+    </div>
+    <div class="island-sheet-body">
+      <dl class="island-facts">
+        <div><dt>On the plan</dt><dd x-text="fmtCount(evidenceFacts.placed)"></dd></div>
+        <div><dt>Warehouse stacks</dt><dd x-text="fmtCount(evidenceFacts.stacks)"></dd></div>
+        <div :hidden="!evidenceFacts.unmapped"><dt>Unmapped</dt><dd x-text="fmtCount(evidenceFacts.unmapped)"></dd></div>
+      </dl>
+      <p class="note" :hidden="!evidenceFacts.mapNotes" x-text="evidenceFacts.mapNotes"></p>
+      <details :hidden="!evidenceFacts.stacks">
+        <summary>Warehouse</summary>
+        <p class="note">Stored pieces only. Placed pieces are counted separately.</p>
+        <table>
+          <thead><tr><th scope="col">Piece</th><th scope="col">Level</th><th scope="col">Stored</th></tr></thead>
+          <tbody><template x-for="row in warehouseRows" :key="row.index"><tr data-island-stock><td x-text="row.name"></td><td x-text="row.level"></td><td x-text="row.count"></td></tr></template></tbody>
+        </table>
+      </details>
+      <details :hidden="!evidenceFacts.unmapped">
+        <summary>Unmapped placements</summary>
+        <p class="note">These placements stay in the plan, but the board cannot draw their full footprint.</p>
+        <table>
+          <thead><tr><th scope="col">Piece</th><th scope="col">Position</th><th scope="col">Level</th><th scope="col">Facing</th></tr></thead>
+          <tbody><template x-for="row in unresolvedRows" :key="row.index"><tr data-island-unmapped><td x-text="row.name"></td><td x-text="row.at"></td><td x-text="row.level"></td><td x-text="row.facing"></td></tr></template></tbody>
+        </table>
+      </details>
+    </div>
+    <div class="island-evidence-actions" :hidden="!owner.capture">
+      <p class="note">Edits to this copy leave your saved plan alone.</p>
+      <button type="button" class="island-act" @click="backToMine()">Back to mine</button>
+      <button type="button" class="island-act is-warn" data-island-replace @click="keep()">Replace saved plan</button>
+    </div>
+  </dialog>
 
   <section class="island-more" id="presets" aria-labelledby="presets-title">
     <h2 id="presets-title">Start from a preset</h2>
@@ -92,13 +148,12 @@ self: island
 
   <section class="island-more" id="island-owned" aria-labelledby="owned-title">
     <h2 id="owned-title">What's yours</h2>
-    <p>Many decorations only come from event packs. Tap a piece and set how many you have.</p>
-    <p>Each pond costs 200 gems, once: a pond you buy stays yours, so 100,000 gems buys all 500.</p>
+    <p>Tap a piece to mark how many you own. Island captures show warehouse stacks separately.</p>
     <p class="note" x-text="ownedNote"></p>
   </section>
 
   <section class="island-more" id="island-sources" aria-labelledby="sources-title">
     <h2 id="sources-title">Sources &amp; confidence</h2>
-    <p class="note">Piece art, sizes and limits, and the five game layouts, come from the KS Companion island catalogue (October 2026) and are not yet checked in game. Crazy golf, Harbour market, Deep woods and Royal gardens are our own designs. Which ground is buildable is still unknown. Decorations (trees, hedges, fences and lamps) and ponds go up to 500 each, and event buildings are generally one each, or as many as their buff counts. Paths have no limit: the game's own layouts use up to 1,255 of one kind.</p>
+    <p class="note">Building and placement data come from the Kingshot client. The board distinguishes pieces on the plan, stored warehouse stacks and placement or buff limits. Captures show the record at login; they do not change anything in the game.</p>
   </section>
 </main>

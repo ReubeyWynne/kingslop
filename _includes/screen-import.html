@@ -68,9 +68,18 @@
               </label>
             </template>
             <p class="import-destination" :hidden="!entry?.capture?.partial" x-text="t('import.capture.partial', 'Partial capture. Only complete records are shown.')"></p>
-            <p class="import-destination" :hidden="!captureAccount || captureHasChanges || captureSets.some(set => !set.current) || captureRevisionChanged" data-import="capture-empty" x-text="t('import.capture.noChanges', 'No new values for this save.')"></p>
+            <p class="import-destination" :hidden="!captureAccount || captureHasChanges || captureIsland || captureSets.some(set => !set.current) || captureRevisionChanged" data-import="capture-empty" x-text="t('import.capture.noChanges', 'No new values for this save.')"></p>
             <button type="button" class="import-prompt" :hidden="!captureRevisionChanged" @click="refreshCapture()" x-text="t('import.changed', 'Saved data changed. Check again.')"></button>
           </div>
+          <template x-if="captureIsland">
+            <section class="import-island" data-import="island">
+              <div>
+                <h4 x-text="t('import.island.title', 'The Island')"></h4>
+                <p x-text="t('import.island.summary', 'Placed: {placed} · Warehouse stacks: {stacks}', captureIsland)"></p>
+              </div>
+              <button type="button" class="import-prompt" data-import="open-island" @click="showIslandCopy()" x-text="t('import.island.open', 'Open Island copy')"></button>
+            </section>
+          </template>
           <template x-for="group in captureGroups" :key="group.key">
             <details class="import-capture-group" :data-capture-group="group.key" :open="group.open" @toggle="toggleCaptureGroup(group.key, $el.open)">
               <summary><span x-text="group.label"></span><bdi x-text="group.count"></bdi></summary>
@@ -121,7 +130,7 @@
       <button type="button" class="import-prompt" data-import="discard" :hidden="!canRemove || replacing" @click="discard()" data-i18n="import.discard">Remove</button>
       <button type="button" class="import-prompt" data-import="undo" :hidden="!canUndo || replacing" @click="undo()" data-i18n="import.undo">Undo</button>
       <button type="button" class="import-prompt" :hidden="!replacing" @click="cancelReplace()" data-i18n="gear.cancel">Cancel</button>
-      <button type="button" class="import-apply" data-import="apply" :hidden="!reviewing || replacing" :disabled="reviewingCapture && !canSaveCapture" @click="apply(false)" data-i18n="import.apply">Save</button>
+      <button type="button" class="import-apply" data-import="apply" :hidden="!reviewing || replacing || (captureIsland && !captureHasChanges && !captureRevisionChanged)" :disabled="reviewingCapture && !canSaveCapture" @click="apply(false)" data-i18n="import.apply">Save</button>
       <button type="button" class="import-apply" data-import="replace" :hidden="!replacing" @click="apply(true)" data-i18n="import.replace">Replace report</button>
     </footer>
     <input type="file" accept="image/*,.pcap,.pcapng,application/vnd.tcpdump.pcap,application/x-pcapng" multiple hidden data-import="files" x-ref="files" @change="add($el)">

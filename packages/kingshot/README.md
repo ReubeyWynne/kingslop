@@ -10,7 +10,11 @@ const { accounts, warnings } = await readCapture(file.stream(), { signal });
 
 `readCapture(input, options)` accepts a `Uint8Array`, an async iterable of byte chunks, or a `ReadableStream<Uint8Array>`. A Node caller can pass a file stream. `options.onProgress` receives the cumulative byte count and `options.signal` can cancel the read. The parser limits packet and block sizes, concurrent flows and queued TCP data. The browser application sets its own file-size limit.
 
-Each `accounts` entry has a capture-local `id`, optional display `name` and `kingdom`, and a `sections` object. A section holds `at`, the packet time in epoch milliseconds or `null`, and `rows` with numeric game catalogue IDs. Sections are `backpack`, `resources` (the city's resources, `notify_produced_resource_init`), `heroGear`, `governor`, `heroes`, `masters`, `academy` and `warAcademy`. The reader reports the latest complete account snapshot that it can attribute for each section. It does not treat deltas as balances or infer values for absent rows. Missing fields are omitted.
+Each `accounts` entry has a capture-local `id`, optional display `name` and `kingdom`, and a `sections` object. Sections `backpack`, `resources`, `heroGear`, `governor`, `heroes`, `masters`, `academy` and `warAcademy` hold `at` and `rows` keyed by numeric game catalogue IDs. The `resources` rows come from the city's `notify_produced_resource_init`. `at` is the packet time in epoch milliseconds or `null`.
+
+`sections.island` holds `at`, `buildings: [{ id, x, y, level?, facing? }]` and `warehouse: [{ id, count, level? }]`. It can also include `clearing: [{ id, value }]`, `cleared: boolean`, equipped `skins: [{ scene, id }]` and `ownedSkins: [{ id, level? }]`. The reader keeps the observed Island data without skin upgrade timers. The caller calculates buffs.
+
+The reader returns the latest complete snapshot that it can attribute for each section. It ignores incremental updates and other players' Island layouts. It does not infer values for absent fields.
 
 The result never contains packets, addresses, raw account IDs, credentials or a generic message dump. Account names and game facts are still private. The caller controls how to display and retain them. The package opens no files or connections and makes no writes. Kingslop's worker adds the mined ID mappings; the site handles review, storage and undo.
 

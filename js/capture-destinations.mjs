@@ -32,17 +32,20 @@ function confirmed(record, delta, id) {
   return !!record && (record.sourceType !== 'capture' || Object.hasOwn(record[delta] || {}, id));
 }
 
-export function reviewCapture(rows, snapshot, hash) {
+export function reviewCapture(rows, snapshot, hash, legacyHash) {
   if (!Array.isArray(rows) || !validHash(hash) || !validRevision(snapshot?.revision) || !Array.isArray(snapshot.imports)) fail('invalid');
   const previous = previousImport(snapshot, hash), reviewed = new Map();
+  const legacy = validHash(legacyHash) ? previousImport(snapshot, legacyHash) : null;
   for (const row of rows) {
     const delta = row && captureTarget(row.kind, row.id);
     if (!delta || !validTime(row.at) || confirmed(previous, delta, row.id)) continue;
+    if (row.kind !== 'islandBuffs' && confirmed(legacy, delta, row.id)) continue;
     const labels = metadata(row);
     if (!labels) continue;
     const observation = captureObservation(snapshot, row.kind, row.id, row.value);
     if (!observation) continue;
     const { before, value, provenance } = observation;
+    if (row.kind === 'islandBuffs' && before === null && value === 0) continue;
     const priorTime = Date.parse(provenance?.source === 'capture' ? provenance.observedAt : provenance?.at);
     const conflict = before !== null && (row.at === null || !Number.isFinite(priorTime) || row.at <= priorTime);
     const { kind, id, at } = row, key = `${kind}:${id}`;

@@ -27,6 +27,13 @@ html[data-page="island"] {
 .island-intro { padding: var(--space-l) 0 var(--space-m); }
 .island-intro h1 { font-size: clamp(2.2rem, 1.2rem + 5vw, 4rem); line-height: 1.05; }
 
+.island-saved-buffs { margin-block-end: var(--space-m); }
+.island-saved-buffs summary { padding-block: .45rem; }
+.island-saved-buffs summary bdi { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.island-saved-buffs dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .25rem 1rem; margin: .5rem 0 0; }
+.island-saved-buffs dl > div { display: flex; justify-content: space-between; gap: .75rem; padding-block: .2rem; border-block-end: 1px solid var(--signal-line); }
+.island-saved-buffs dd { margin: 0; color: var(--amber); font-variant-numeric: tabular-nums; }
+
 /* The board runs edge to edge and fills the screen under the topbar. */
 .island-work { margin-inline: calc(50% - 50vw); }
 .island-board { position: relative; height: calc(100svh - var(--topbar-h)); min-height: 30rem; max-height: 64rem; overflow: hidden; background: var(--island-sea); border-block: 1px solid var(--signal-line); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -36,25 +43,26 @@ html[data-page="island"] {
 .island-board [hidden], .island-page [hidden] { display: none !important; }
 .island-noscript { inset: 40% 1rem auto; text-align: center; color: var(--ink-dim); }
 
+.island-tools { inset: .6rem .6rem auto; display: flex; align-items: flex-start; justify-content: space-between; gap: .4rem; pointer-events: none; }
+.island-tools > * { pointer-events: auto; }
 .island-chip, .island-hint { padding: .2rem .6rem; background: var(--chrome); border: 1px solid var(--ink-muted); border-radius: 2px; font-size: .95rem; line-height: 1.35; color: var(--ink-dim); }
 .island-chip b { color: var(--ink); }
 /* A preset on the board is a loose leaf (css/motifs.css), kept to the chip's own size. */
 .island-chip.loose-leaf { --rule: 1.6rem; background-color: var(--chrome); padding: calc(var(--tooth) + .1rem) .6rem .2rem 2rem; border: 0; color: var(--ink-dim); }
-.island-owner { inset-block-start: .6rem; inset-inline-start: .6rem; max-width: calc(100% - 4.5rem); }
+.island-owner { position: relative; min-width: 0; }
 .island-owner button { margin-inline-start: .3rem; padding: 0; border: 0; background: none; color: var(--amber); font: inherit; text-decoration: underline 1px; text-underline-offset: .2em; cursor: pointer; }
-.island-corner { inset-block-start: .6rem; inset-inline-end: .6rem; display: flex; gap: .4rem; }
-.island-fit, .island-full { height: var(--island-tap); border: 1px solid var(--ink-muted); border-radius: 2px; background: var(--chrome); color: var(--ink-dim); cursor: pointer; }
+.island-corner { display: flex; flex: none; gap: .4rem; }
+.island-fit, .island-full, .island-import { height: var(--island-tap); border: 1px solid var(--ink-muted); border-radius: 2px; background: var(--chrome); color: var(--ink-dim); cursor: pointer; }
 .island-fit { width: var(--island-tap); font: 1.3rem/1 var(--display-2); }
-.island-full { padding: 0 .7rem; font: 700 .76rem var(--body); letter-spacing: .12em; text-transform: uppercase; }
-.island-fit:hover, .island-fit:focus-visible, .island-full:hover, .island-full:focus-visible { color: var(--amber); border-color: var(--amber-dim); }
-.island-owner { max-width: calc(100% - 14rem); }
-.island-page[data-full] .island-owner { max-width: calc(100% - 10.5rem); }
+.island-full, .island-import { padding: 0 .55rem; font: 700 .76rem var(--body); letter-spacing: .09em; text-transform: uppercase; }
+.island-corner button:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--amber); border-color: var(--amber-dim); }
 
 /* Full screen is the default: the board covers the page, its chrome and the page carousel. */
 html:has(.island-page[data-full]), html:has(.island-page[data-full]) body { overflow: hidden; overscroll-behavior: none; }
 .island-page[data-full] { z-index: 96; } /* main is its own stacking context; lift it over the topbar */
 .island-page[data-full] .island-board { position: fixed; inset: 0; z-index: 95; height: 100dvh; min-height: 0; max-height: none; border: 0; }
-.island-page[data-full] .island-owner, .island-page[data-full] .island-corner { inset-block-start: max(.6rem, env(safe-area-inset-top)); }
+.island-page[data-full] .island-tools { inset-block-start: max(.6rem, env(safe-area-inset-top)); }
+html[data-page="island"]:has(.island-page[data-full]) .import-dock { z-index: 98; }
 .island-hint { inset-block-end: 5.2rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 1.5rem); text-align: center; font-style: italic; pointer-events: none; }
 
 /* Cards that float over the board: a hairline and a lift, as DESIGN.md's floats do. */
@@ -173,6 +181,19 @@ html:has(.island-page[data-full]), html:has(.island-page[data-full]) body { over
 .island-sheet-body .island-pieces { flex-wrap: wrap; overflow: visible; }
 .island-sheet-body .island-pieces > li { width: calc((100% - 3 * .3rem) / 4); }
 .island-sheet-body .island-piece { width: 100%; }
+
+.island-evidence .note { margin: .35rem 0; }
+.island-facts { display: flex; gap: .7rem; margin: 0 0 .65rem; }
+.island-facts > div { flex: 1; min-width: 0; }
+.island-facts dt { color: var(--ink-dim); font-size: var(--step--1); line-height: 1.1; }
+.island-facts dd { margin: .2rem 0 0; color: var(--amber); font: 700 var(--step-1) / 1.15 var(--display-2); font-variant-numeric: tabular-nums; }
+.island-evidence details { margin: .7rem 0 0; border-block-start: 1px solid var(--signal-line); }
+.island-evidence details > summary { min-block-size: 2.2rem; align-content: center; }
+.island-evidence table { inline-size: 100%; border-collapse: collapse; font-size: var(--step--1); }
+.island-evidence :is(th, td) { padding: .25rem .35rem; border-block-end: 1px solid var(--signal-line); text-align: end; font-variant-numeric: tabular-nums; }
+.island-evidence :is(th, td):first-child { text-align: start; overflow-wrap: anywhere; }
+.island-evidence-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .15rem .55rem; border-block-start: 1px solid var(--signal-line); }
+.island-evidence-actions p { flex: 1 0 100%; margin: .45rem 0 0; }
 
 /* Below the board. */
 .island-more { padding: var(--space-l) 0 0; }

@@ -3,6 +3,8 @@
    picked, staged or lifted from the page's state (`ui`), calls back into it for what a tap or a key
    means, and places the floating controls (the ground card, the ✓/✕ box, the quick remove) against
    the piece or cell they belong to. Everything you read or press besides the canvas is markup. */
+import { connectedMask, islandArt, pieceFrame, tileFrames } from './island-art.mjs';
+
 var DATA = globalThis.ISLAND_DATA, N = DATA.size, TW = 32, TH = 16;
 var CLEAR = '__clear', FOUNTAIN = 'build_7000';
 var LONG_PRESS = 420, SLOP_TOUCH = 9, SLOP_MOUSE = 4;
@@ -21,11 +23,12 @@ export function thumb(cv, ex, def) {
   function diamond(m, col) { x.fillStyle = col; x.beginPath(); x.moveTo(ox + 0 * w, oy - 2 * m * h); x.lineTo(ox + (N + 2 * m) * w, oy + N * h); x.lineTo(ox, oy + (2 * N + 2 * m) * h); x.lineTo(ox - (N + 2 * m) * w, oy + N * h); x.fill(); }
   x.fillStyle = SEA_MID; x.fillRect(0, 0, cv.width, cv.height);
   diamond(6, LAGOON); diamond(3, SAND);
-  (ex.surfaces || []).forEach(function (e) { if (!def(e[1])) return; cell(Math.floor(e[0] / N), e[0] % N, def(e[1]).swatch); });
+  (ex.surfaces || []).forEach(function (e) { var d = def(e[1]); if (d) cell(Math.floor(e[0] / N), e[0] % N, d.swatch); });
   (ex.pieces || []).forEach(function (e) {
     var d = def(e[1]); if (!d) return;
     var r0 = Math.floor(e[0] / N), c0 = e[0] % N;
-    for (var r = r0; r < r0 + d.h; r++) for (var c = c0; c < c0 + d.w; c++) cell(r, c, e[1] === 'build_7000' ? '#F1E3C2' : shade(d.swatch, d.kind === 'tree' ? 0.8 : 1));
+    var transpose = ex.v === 2 ? e[2] === 1 : e[2];
+    for (var r = r0; r < r0 + (transpose ? d.w : d.h); r++) for (var c = c0; c < c0 + (transpose ? d.h : d.w); c++) cell(r, c, e[1] === FOUNTAIN ? '#F1E3C2' : shade(d.swatch, d.kind === 'tree' ? 0.8 : 1));
   });
 }
 
@@ -42,18 +45,9 @@ export function loadScript(src) {
    (js/island-model.mjs); artBase: where piece art lives; parts: the floating controls by name. */
 export function islandBoard(board, canvas, ui, model, artBase, parts) {
   var def = model.def;
-    var images = {};
-    function image(d) {
-      if (!d.icon) return null;
-      if (!(d.id in images)) {
-        images[d.id] = null;
-        var im = new Image();
-        im.decoding = 'async';
-        im.onload = function () { images[d.id] = im; invalidate(); };
-        im.src = artBase + d.id + '.webp';
-      }
-      return images[d.id];
-    }    var ctx = canvas.getContext('2d');
+    var art = islandArt(artBase, invalidate), ctx = canvas.getContext('2d');
+    var pieces = [], waterEdges = [], preview = {};
+    var left = 0, right = 0, top = 0, bottom = 0;
     var cam = { x: 0, y: N * TH / 2, s: 1 }, vw = 0, vh = 0, dpr = 1, queued = false;
     var cursor = null;
     var deck = parts.deck;
@@ -71,6 +65,16 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
       return [[gx(r, c), gy(r, c)], [gx(r, c + w), gy(r, c + w)], [gx(r + h, c + w), gy(r + h, c + w)], [gx(r + h, c), gy(r + h, c)]];
     }
     function poly(pts) { ctx.beginPath(); pts.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.closePath(); }
+    function diamond(r, c, h, w, lift) {
+      ctx.beginPath();
+      ctx.moveTo(gx(r, c), gy(r, c) - lift);
+      ctx.lineTo(gx(r, c + w), gy(r, c + w) - lift);
+      ctx.lineTo(gx(r + h, c + w), gy(r + h, c + w) - lift);
+      ctx.lineTo(gx(r + h, c), gy(r + h, c) - lift);
+      ctx.closePath();
+    }
+    function visible(x, y, w, h) { return x + w >= left && x <= right && y + h >= top && y <= bottom; }
+    function byDepth(a, b) { return (a.r + a.h + a.c + a.w) - (b.r + b.h + b.c + b.w) || a.c - b.c; }
     function clampScale(s) { return Math.max(0.2, Math.min(4, s)); }
 
     function resize() {
@@ -110,15 +114,14 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
       ctx.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * (vw / 2 - cam.x * cam.s), dpr * (vh / 2 - cam.y * cam.s));
       drawSea();
 
-      var tl = toWorld(-TW * cam.s, -TH * 8 * cam.s), br = toWorld(vw + TW * cam.s, vh + TH * 2 * cam.s);
-      function visible(r, c) { var x = gx(r, c + 0.5), y = gy(r, c + 0.5); return x > tl[0] - TW && x < br[0] + TW && y > tl[1] - TH * 8 && y < br[1] + TH; }
-
-      model.surfaces.forEach(function (slug, idx) {
-        var r = Math.floor(idx / N), c = idx % N;
-        if (!visible(r, c)) return;
-        ctx.fillStyle = def(slug).swatch;
-        poly(corners(r, c)); ctx.fill();
-      });
+      left = cam.x - vw / (2 * cam.s); right = cam.x + vw / (2 * cam.s);
+      top = cam.y - vh / (2 * cam.s); bottom = cam.y + vh / (2 * cam.s);
+      waterEdges.length = 0;
+      model.surfaces.forEach(drawSurfaceCell);
+      if (waterEdges.length) {
+        var tileSheet = art.image('board-tiles.webp');
+        for (var i = 0; i < waterEdges.length; i += 3) drawTile(waterEdges[i], waterEdges[i + 1], waterEdges[i + 2], tileSheet);
+      }
 
       // Grid lines while something is being placed or the view is close.
       if (cam.s > 1.3 || ui.brush || ui.pending || ui.lifted) {
@@ -132,22 +135,40 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
       }
 
       drawShore(false);
-      var list = Array.from(model.pieces.values()).sort(function (a, b) { return (a.r + a.h + a.c + a.w) - (b.r + b.h + b.c + b.w) || a.c - b.c; });
-      list.forEach(function (p) {
-        if (!visible(p.r + p.h - 1, p.c + p.w - 1) && !visible(p.r, p.c)) return;
-        drawPiece(p, ui.lifted && ui.lifted.id === p.id ? 0.25 : 1);
-      });
+      pieces.length = 0;
+      for (var p of model.pieces.values()) {
+        var span = (p.w + p.h) * TW / 2;
+        var px = gx(p.r + p.h / 2, p.c + p.w / 2), py = gy(p.r + p.h / 2, p.c + p.w / 2);
+        if (visible(px - span, py - span * 2, span * 2, span * 2 + TH)) pieces.push(p);
+      }
+      pieces.sort(byDepth);
+      for (var i = 0; i < pieces.length; i++) {
+        var p = pieces[i];
+        drawPiece(p, ui.lifted?.id === p.id ? 0.25 : 1);
+      }
 
       drawShore(true);
+      for (var marker of model.unmapped) {
+        if (marker.cell == null) continue;
+        var r = Math.floor(marker.cell / N), c = marker.cell % N;
+        var x = gx(r, c), y = gy(r, c);
+        if (!visible(x - TW / 2, y, TW, TH)) continue;
+        outline(r, c, 1, 1, 'rgba(225,169,87,0.32)', '#FFE0A2');
+        ctx.fillStyle = '#5E381A';
+        ctx.beginPath(); ctx.arc(x, y + TH / 2, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
       if (ui.cardId != null && model.pieces.has(ui.cardId)) {
         var sp = model.pieces.get(ui.cardId);
         outline(sp.r, sp.c, sp.h, sp.w, 'rgba(125,189,240,0.22)', '#7DBDF0');
         drawPiece(sp, 1); // over its neighbours, so a selected piece is never hidden
       }
       if (ui.ground) outline(ui.ground.r, ui.ground.c, 1, 1, 'rgba(125,189,240,0.3)', '#7DBDF0');
-      if (ui.pending) ghost(ui.pending.slug, ui.pending.r, ui.pending.c, ui.pending.w, ui.pending.h, ui.pending.ok);
-      if (ui.lifted) { var lp = model.pieces.get(ui.lifted.id); ghost(lp.slug, ui.lifted.r, ui.lifted.c, lp.w, lp.h, ui.lifted.ok && !ui.lifted.overDrop); }
-      if (hover) ghost(hover.slug, hover.r, hover.c, hover.w, hover.h, hover.ok);
+      if (ui.pending) ghost(ui.pending, ui.pending.r, ui.pending.c, ui.pending.ok);
+      if (ui.lifted) {
+        var lp = model.pieces.get(ui.lifted.id);
+        if (lp) ghost(lp, ui.lifted.r, ui.lifted.c, ui.lifted.ok && !ui.lifted.overDrop);
+      }
+      if (hover) ghost(hover, hover.r, hover.c, hover.ok);
       if (cursor) outline(cursor.r, cursor.c, 1, 1, null, '#F1E3C2');
       place();
     }
@@ -243,6 +264,7 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
     function drawShore(front) {
       (front ? shore.front : shore.back).forEach(function (o) {
         var x = gx(o.r, o.c), y = gy(o.r, o.c), u = TW * o.size;
+        if (!visible(x - u, y - u * 1.6, u * 2, u * 2)) return;
         if (o.kind === 'rock') {
           ctx.fillStyle = '#7D6E62';
           ctx.beginPath(); ctx.ellipse(x, y - u * 0.08, u * 0.36, u * 0.2, 0, 0, Math.PI * 2); ctx.fill();
@@ -275,33 +297,74 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
     }
 
     function outline(r, c, h, w, fill, stroke) {
-      ctx.lineWidth = 2 / cam.s; poly(corners(r, c, h, w));
+      ctx.lineWidth = 2 / cam.s; diamond(r, c, h, w, 0);
       if (fill) { ctx.fillStyle = fill; ctx.fill(); }
       ctx.strokeStyle = stroke; ctx.stroke();
     }
-    function ghost(slug, r, c, w, h, ok) {
-      outline(r, c, h, w, ok ? 'rgba(125,189,240,0.28)' : 'rgba(224,122,106,0.35)', ok ? '#7DBDF0' : '#E07A6A');
-      if (slug && slug !== CLEAR && !model.isSurface(slug)) drawPiece({ slug: slug, r: r, c: c, w: w, h: h }, ok ? 0.8 : 0.4);
+    function ghost(p, r, c, ok) {
+      if (p.slug && p.slug !== CLEAR) {
+        if (model.isSurface(p.slug)) {
+          ctx.globalAlpha = ok ? 0.65 : 0.35;
+          drawSurface(def(p.slug), r, c);
+          ctx.globalAlpha = 1;
+        } else {
+          preview.slug = p.slug; preview.r = r; preview.c = c;
+          preview.w = p.w; preview.h = p.h; preview.facing = p.facing; preview.level = p.level;
+          drawPiece(preview, ok ? 0.8 : 0.4);
+        }
+      }
+      outline(r, c, p.h, p.w, ok ? 'rgba(125,189,240,0.28)' : 'rgba(224,122,106,0.35)', ok ? '#7DBDF0' : '#E07A6A');
+    }
+    function drawTile(index, x, y, image) {
+      var f = art.tile(index);
+      if (f) ctx.drawImage(image, f[0], f[1], f[2], f[3], x + f[4], y + f[5], f[2] / 2, f[3] / 2);
+    }
+    function drawTileFamily(d, r, c, deferWaterEdge) {
+      var frames = tileFrames(d.tileType, connectedMask(model, r, c, d), r * N + c);
+      if (!frames) return false;
+      var image = art.image('board-tiles.webp');
+      if (!image) return false;
+      var x = gx(r + 0.5, c + 0.5), y = gy(r + 0.5, c + 0.5);
+      drawTile(frames[0], x, y, image);
+      if (deferWaterEdge && frames[0] >= 0 && frames[1] >= 0) waterEdges.push(frames[1], x, y);
+      else drawTile(frames[1], x, y, image);
+      return true;
+    }
+    function drawSurfaceCell(slug, idx) {
+      var r = Math.floor(idx / N), c = idx % N;
+      if (visible(gx(r, c) - TW, gy(r, c) - TH, TW * 2, TH * 3)) drawSurface(def(slug), r, c, true);
+    }
+    function drawSurface(d, r, c, deferWaterEdge) {
+      if (d.tileType && drawTileFamily(d, r, c, deferWaterEdge)) return;
+      ctx.fillStyle = d.swatch;
+      diamond(r, c, 1, 1, 0); ctx.fill();
+    }
+    function drawFrame(frame, filename, x, y, w) {
+      var im = art.image(filename);
+      if (!im) return false;
+      var h = w * frame[3] / frame[2];
+      ctx.drawImage(im, frame[0], frame[1], frame[2], frame[3], x - w * frame[4], y - h * frame[5], w, h);
+      return true;
     }
     function drawPiece(p, alpha) {
-      var d = def(p.slug), im = image(d);
-      var bx = gx(p.r + p.h, p.c + p.w), by = gy(p.r + p.h, p.c + p.w), span = (p.w + p.h) * TW / 2;
+      var d = def(p.slug), span = (p.w + p.h) * TW / 2;
+      var x = gx(p.r + p.h / 2, p.c + p.w / 2);
+      var y = gy(p.r + p.h / 2, p.c + p.w / 2) + Math.min(p.w, p.h) * TH / 2;
       ctx.globalAlpha = alpha;
-      if (d.kind === 'hedge') {
-        // Hedges and fences are short blocks so a run of them reads as one border.
-        var lift = 5, top = corners(p.r, p.c, p.h, p.w).map(function (q) { return [q[0], q[1] - lift]; });
-        ctx.fillStyle = shade(d.swatch, 0.62);
-        poly([top[3], top[2], [top[2][0], top[2][1] + lift], [top[3][0], top[3][1] + lift]]); ctx.fill();
-        ctx.fillStyle = shade(d.swatch, 0.78);
-        poly([top[1], top[2], [top[2][0], top[2][1] + lift], [top[1][0], top[1][1] + lift]]); ctx.fill();
-        ctx.fillStyle = shade(d.swatch, 1.08);
-        poly(top); ctx.fill();
-      } else if (im) {
-        var size = span * (d.kind === 'tree' ? 1.1 : 1);
-        ctx.drawImage(im, bx - size / 2, by - size * 0.96, size, size);
-      } else {
-        ctx.fillStyle = d.swatch;
-        poly(corners(p.r, p.c, p.h, p.w).map(function (q) { return [q[0], q[1] - 6]; })); ctx.fill();
+      var drawn = d.kind === 'hedge' && d.tileType && drawTileFamily(d, p.r, p.c);
+      if (!drawn) {
+        var frame = pieceFrame(d, p.level, p.facing);
+        drawn = frame && drawFrame(frame, 'board-pieces.webp', x, y, span);
+      }
+      if (!drawn) {
+        var im = d.icon && art.image(d.id + '.webp');
+        if (im) {
+          var w = span * (d.kind === 'tree' ? 1.1 : 1), h = w * im.naturalHeight / im.naturalWidth;
+          ctx.drawImage(im, x - w / 2, y - h * 0.96, w, h);
+        } else {
+          ctx.fillStyle = d.swatch;
+          diamond(p.r, p.c, p.h, p.w, 6); ctx.fill();
+        }
       }
       ctx.globalAlpha = 1;
     }
@@ -455,7 +518,7 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
         var s = toScreen(gx(cursor.r + 0.5, cursor.c + 0.5), gy(cursor.r + 0.5, cursor.c + 0.5));
         if (s[0] < 40 || s[0] > vw - 40 || s[1] < 60 || s[1] > vh - 100) { cam.x = gx(cursor.r + 0.5, cursor.c + 0.5); cam.y = gy(cursor.r + 0.5, cursor.c + 0.5); }
         var under = model.pieceAt(cursor.r, cursor.c);
-        ui.status = (cursor.c + 45) + ', ' + (cursor.r + 45) + (under ? ': ' + def(under.slug).name : '');
+        ui.status = (cursor.c + DATA.origin) + ', ' + (cursor.r + DATA.origin) + (under ? ': ' + def(under.slug).name : '');
         invalidate(); return;
       }
       if (k === 'Enter' || k === ' ') { if (cursor) { e.preventDefault(); if (ui.pending) ui.accept(); else ui.tap(cursor.r, cursor.c); } return; }
@@ -465,7 +528,10 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
       if ((k === 'Delete' || k === 'Backspace') && ui.cardId != null && !cursor) { e.preventDefault(); ui.removeSelected(); return; }
       var at = cursor && model.pieceAt(cursor.r, cursor.c);
       if ((k === 'Delete' || k === 'Backspace') && at && at.slug !== FOUNTAIN) { model.edit(function () { model.remove(at.id); }); ui.closeAll(); ui.committed(); ui.say(def(at.slug).name + ' removed'); }
-      if (k.toLowerCase() === 'r' && at) { if (!model.edit(function () { return model.turn(at.id); })) ui.say('No room to turn it'); ui.committed(); }
+      if (k.toLowerCase() === 'r' && at && model.canTurn(at.id)) {
+        if (!model.edit(function () { return model.turn(at.id); })) ui.say('No room to turn it');
+        ui.committed();
+      }
     });
 
 
@@ -477,6 +543,6 @@ export function islandBoard(board, canvas, ui, model, artBase, parts) {
       invalidate: invalidate, fit: fit, resize: resize, look: look,
       // Puts down whatever a hovering mouse showed.
       forget: function () { hover = null; invalidate(); },
-      destroy: function () { if (ro) ro.disconnect(); else window.removeEventListener('resize', resize); }
+      destroy: function () { art.destroy(); if (ro) ro.disconnect(); else window.removeEventListener('resize', resize); }
     };
 }

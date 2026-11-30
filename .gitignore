@@ -30,6 +30,9 @@ node_modules/
 !.dsh/capture-parity-check.mjs
 !.dsh/capture-proposals-check.mjs
 !.dsh/capture-ui-check.mjs
+!.dsh/build-island-art.py
+!.dsh/mine-island-data.py
+!.dsh/island-capture-ui-check.mjs
 !.dsh/import-destinations-check.mjs
 !.dsh/screen-import-corpus-check.cjs
 !.dsh/screen-import-global-check.cjs
