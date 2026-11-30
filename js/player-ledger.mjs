@@ -31,10 +31,12 @@ var MASTER = { fields: ['affinity', 'ready', 'skills', 'research'], optional: ['
    (only at levels 10, 20 … 100, where the level cap breaks). The skill level is the number of Advances. */
 var PET = { fields: ['level', 'advanced'], level: 100 };
 /* Pet refinement: each pet's six slots, rolled with Taming Marks from pet level 10, as the
-   percentage the game shows on the pet's Refine screen. A slot not read is absent. */
+   Refine screen shows them: the percentage alone, or [percentage, cap] when the cap after the
+   slash was read too (the cap names the slot's band). A slot not read is absent. */
 var REFINE = ['inf-lethality', 'inf-health', 'cav-lethality', 'cav-health', 'arc-lethality', 'arc-health'];
 function refineValue(value) { return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 && Math.abs(Math.round(value * 100) - value * 100) < 1e-6; }
-function refineRecord(value) { return object(value) && Object.keys(value).length > 0 && Object.keys(value).every(function (key) { return REFINE.includes(key) && refineValue(value[key]); }); }
+function refineSlot(value) { return refineValue(value) || Array.isArray(value) && value.length === 2 && refineValue(value[0]) && refineValue(value[1]) && value[1] > 0 && value[0] <= value[1]; }
+function refineRecord(value) { return object(value) && Object.keys(value).length > 0 && Object.keys(value).every(function (key) { return REFINE.includes(key) && refineSlot(value[key]); }); }
 /* KvK priorities: a tier for each hero, master and pet, keyed kind:id. 1 Lead, 2 Keep up,
    3 Spare, 0 Skip; an absent key is Keep up. */
 var KVK_TIER = /^(?:hero|master|pet):[a-z][a-z0-9-]{0,39}$/;
@@ -676,14 +678,15 @@ function create(storage, events) {
     var section = snapshot().pets || { roster: {}, provenance: {} };
     return { roster: copy(section.roster), provenance: copy(section.provenance), refine: copy(section.refine || {}), refineProvenance: copy(section.refineProvenance || {}) };
   }
-  /* A pet's refinement slots ({ 'arc-lethality': 4.69 }), merged over what is saved; a slot set
+  /* A pet's refinement slots ({ 'arc-lethality': 4.69 } or { 'arc-lethality': [4.69, 6.03] }),
+     merged over what is saved; a slot set
      to null is forgotten, and null for the whole record forgets every slot. */
   function setPetRefine(key, slots, source, expected) {
-    valid(id(key) && (slots === null || object(slots) && Object.keys(slots).every(function (slot) { return REFINE.includes(slot) && (slots[slot] === null || refineValue(slots[slot])); })));
+    valid(id(key) && (slots === null || object(slots) && Object.keys(slots).every(function (slot) { return REFINE.includes(slot) && (slots[slot] === null || refineSlot(slots[slot])); })));
     return transaction(function (value) {
       if (!value.pets) value.pets = { roster: {}, provenance: {} };
       var section = value.pets, next = slots === null ? {} : Object.assign({}, section.refine && section.refine[key]);
-      if (slots !== null) Object.keys(slots).forEach(function (slot) { if (slots[slot] === null) delete next[slot]; else next[slot] = slots[slot]; });
+      if (slots !== null) Object.keys(slots).forEach(function (slot) { if (slots[slot] === null) delete next[slot]; else next[slot] = Array.isArray(slots[slot]) ? slots[slot].slice() : slots[slot]; });
       if (same(section.refine && section.refine[key], Object.keys(next).length ? next : undefined)) return;
       if (!section.refine) { section.refine = {}; section.refineProvenance = {}; }
       if (Object.keys(next).length) { section.refine[key] = next; section.refineProvenance[key] = { source: source || 'manual', at: new Date().toISOString() }; }

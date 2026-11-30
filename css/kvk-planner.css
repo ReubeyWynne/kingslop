@@ -84,14 +84,24 @@ html[data-page="kvkplan"] {
 /* Refinement: the marks held, then each pet's slots as a troop-by-stat grid of ink-line fields. */
 .kp-marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.4rem var(--space-m); margin: var(--space-s) 0; }
 .kp-mark { display: grid; grid-template-columns: var(--icon-tile, 40px) minmax(0, 1fr) 5rem; gap: 0.6rem; align-items: center; }
-.kp-mark input, .kp-slots input { min-width: 0; width: 100%; min-height: 44px; padding: 0.2rem 0; border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; background: transparent; color: var(--ink); font: 1.05rem/1.2 var(--display-2); font-variant-numeric: tabular-nums; text-align: end; }
-.kp-mark input:focus-visible, .kp-slots input:focus-visible { outline: none; border-bottom-color: var(--amber); }
+.kp-mark input, .kp-slot input { min-width: 0; width: 100%; min-height: 44px; padding: 0.2rem 0; border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; background: transparent; color: var(--ink); font: 1.05rem/1.2 var(--display-2); font-variant-numeric: tabular-nums; text-align: end; }
+.kp-mark input:focus-visible, .kp-slot input:focus-visible { outline: none; border-bottom-color: var(--amber); }
 .kp-pets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: var(--space-m); margin-block: var(--space-m) 0; }
 .kp-pet { min-width: 0; border-top: 1px solid var(--ink-muted); }
 .kp-pet[data-open] { border-top-color: var(--signal-line); }
 .kp-pet-head { display: flex; align-items: center; gap: 0.6rem; margin: 0.5rem 0 0; font-weight: 700; }
-.kp-slots { display: grid; grid-template-columns: 5.4rem repeat(3, minmax(0, 1fr)); gap: 0.2rem 0.7rem; align-items: end; margin-top: 0.4rem; }
-.kp-slots .sheet-label { font-size: 0.7rem; letter-spacing: 0.12em; color: var(--ink-muted); align-self: center; }
-.kp-slots > span:nth-child(-n+4) { text-align: end; align-self: end; }
+.kp-slots { display: grid; grid-template-columns: 5.4rem repeat(3, minmax(0, 1fr)); gap: 0.2rem 0.7rem; align-items: start; margin-top: 0.4rem; }
+.kp-slot { display: grid; min-width: 0; }
+.kp-slot input { direction: ltr; }
+.kp-slot .kp-bar { height: 0.25rem; }
+.kp-slot:not([style*="--share"]) .kp-bar { visibility: hidden; }
+.kp-slot small { min-height: 0; color: var(--ink-muted); font-size: 0.66rem; letter-spacing: 0.02em; line-height: 1.25; text-align: end; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.kp-slot small[dir] { min-height: 0; }
+.kp-slot small[dir]:empty + small:empty { display: none; }
+.kp-slot[data-band="4"] small, .kp-slot[data-band="5"] small { color: var(--amber); }
+.kp-slot[data-band="4"] .kp-bar span, .kp-slot[data-band="5"] .kp-bar span { background: var(--amber); }
+.kp-pet-head small { font-weight: 400; }
+.kp-slots .sheet-label { font-size: 0.7rem; letter-spacing: 0.12em; color: var(--ink-muted); align-self: start; padding-top: 0.9rem; }
+.kp-slots > span:nth-child(-n+4) { text-align: end; align-self: end; padding-top: 0; }
 .kp-mark .kp-name b { white-space: normal; }
 .kp-pets + .kp-refine-total { margin-top: var(--space-m); }

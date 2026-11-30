@@ -11,6 +11,7 @@ The KvK planner (`kvk-planner/`) reads the shared player save and answers four q
 | `kvk-planner/index.html` | The sections, How it works and Sources |
 | `css/kvk-planner.css` | Herald's Brass (`#E2D46E`, dim `#B0A44E`) and the page's layout |
 | `_data/kvk_planner.json` | The refinement guides cited under Sources |
+| `_data/pet_refinement.json` | The refinement bands, the level that opens each one, and each group's caps |
 | `.dsh/kvk-planner-check.cjs` | The save sections, the arithmetic, the wiring and every `kvkp.*` key in all ten dictionaries |
 
 ## Sections
@@ -26,12 +27,25 @@ Stats follow the battle simulator, as the Research plan does. Attack multiplies 
 
 ## Refinement
 
-From pet level 10, each pet has six refinement slots: lethality and health for each troop type. The game adds every pet's slots into the account's stats, so they are already part of the Bonus Overview. Each roll spends one Taming Mark. An Advanced Taming Mark scores 15,000 in KvK prep (days 3 and 5) and Strongest Governor (days 3 and 7); a Common Taming Mark scores 1,150. Only kept refines score.
+From pet level 10, each pet has six refinement slots: lethality and health for each troop type. The game adds every pet's slots into the account's stats, so they are already part of the Bonus Overview. A Refine costs one Common Taming Mark and an Adv. Refine one Advanced Taming Mark, and each one rerolls all six slots. An Advanced Taming Mark scores 15,000 in KvK prep (days 3 and 5) and Strongest Governor (days 3 and 7); a Common Taming Mark scores 1,150. Only kept refines score.
 
-The page records the percentage in each slot and nothing else. Two questions block anything more and need checking in game:
+Each slot sits in a band: Common, Uncommon, Rare, Epic, Mythic or Legendary. The Refine screen shows a slot as `value/cap`, and the cap names the band. The caps come from the client tables of game version 1.14.27, where refinement is called "wash". They are in `_data/pet_refinement.json`. Each pet belongs to one of seven refinement groups, and the bands open at pet levels 10, 20, 30, 40 and 50, with Mythic and Legendary both at 50. The table below lists the cap of each band for each group.
 
-1. Kingshot Guides describes five value colours per slot (grey, green, blue, purple and gold), while Kingshot Mastery describes six grades (Common to Legendary). Their maximums agree up to purple (Epic) and gold (Mythic), but Mastery adds a Legendary maximum above them. The number of colours and the top maximum per pet must be read from the Refine screen.
-2. Neither guide publishes roll odds, so the page cannot plan how many marks a slot needs.
+| Pets | Common | Uncommon | Rare | Epic | Mythic | Legendary |
+|---|---|---|---|---|---|---|
+| Gray Wolf | 1.01 | 2.01 | 3.35 | 4.69 | 6.70 | 8.70 |
+| Lynx, Bison | 2.01 | 4.02 | 6.70 | 9.39 | 13.41 | 17.40 |
+| Cheetah, Moose | 3.02 | 6.03 | 10.06 | 14.08 | 20.11 | 26.00 |
+| Lion, Grizzly Bear | 4.36 | 8.72 | 14.53 | 20.34 | 29.05 | 38.00 |
+| Giant Rhino, Mighty Bison | 6.70 | 13.41 | 22.35 | 31.28 | 44.69 | 58.00 |
+| Great Moose, Alpha Black Panther, Regal White Lion, Ironclad War Elephant | 7.37 | 14.75 | 24.58 | 34.41 | 49.16 | 63.90 |
+| Ironclad War Bear | 8.72 | 17.43 | 29.05 | 40.67 | 58.10 | 75.50 |
+
+Seven Refine screens read on 30 Nov 2026 match these caps. Titan Roc shares the last group in the client tables, but the site does not list that pet yet.
+
+The page takes a slot as the screen shows it (`4.71/6.03`) and stores `[value, cap]`. A value typed alone keeps the cap already saved, as long as it still fits under it. Each slot shows a bar from 0 to its cap and its band. Each pet shows the highest band that its level opens.
+
+The page does not plan marks per slot. The client has a roll table for each group, band and mark, but the server does the rolling, and how a roll turns into a percentage is not confirmed. The client also has no roll tables for Legendary or for the last two groups.
 
 ## Save
 

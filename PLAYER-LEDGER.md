@@ -51,7 +51,7 @@ store.setPet('gray-wolf', { level: 20, advanced: true });
 store.pets(); // { roster: { 'gray-wolf': { level, advanced } }, provenance, refine, refineProvenance }
 ```
 
-Pet refinement sits beside the roster. `pets.refine` maps a pet ID to its slots as the Refine screen shows them: `inf-lethality`, `inf-health`, `cav-lethality`, `cav-health`, `arc-lethality` and `arc-health`, each a percentage from 0 to 100 with at most two decimals. A slot not read is absent. Each pet's record has its own entry in `pets.refineProvenance`. `setPetRefine(pet, slots)` merges slots over what is saved, a slot set to null is forgotten, and null for the whole record forgets every slot. Forgetting the pet also forgets its slots. Saves without `refine` stay valid. Taming Marks are ordinary inventory balances (`advanced-taming-mark`, `common-taming-mark`).
+Pet refinement sits beside the roster. `pets.refine` maps a pet ID to its slots as the Refine screen shows them: `inf-lethality`, `inf-health`, `cav-lethality`, `cav-health`, `arc-lethality` and `arc-health`, each a percentage from 0 to 100 with at most two decimals. When the cap after the slash was read too, the slot is `[percentage, cap]`, and the percentage is never above the cap. The cap names the slot's band (`_data/pet_refinement.json`). A slot not read is absent. Each pet's record has its own entry in `pets.refineProvenance`. `setPetRefine(pet, slots)` merges slots over what is saved, a slot set to null is forgotten, and null for the whole record forgets every slot. Forgetting the pet also forgets its slots. Saves without `refine` stay valid. Taming Marks are ordinary inventory balances (`advanced-taming-mark`, `common-taming-mark`).
 
 ```js
 store.setPetRefine('gray-wolf', { 'arc-lethality': 4.69 });

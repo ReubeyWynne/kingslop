@@ -7,9 +7,10 @@
      stars, materials become gear and charm levels, and training speedups become troops. The plan
      objects come from the planners the matching pages use; nothing here prices a step itself.
    - Refinement is each tamed pet's six slots (health and lethality per troop), summed across
-     pets because the game applies them account-wide. Taming Marks score per mark; the slots'
-     rolls are random and the guides disagree on the tier caps, so the planner tracks what you
-     have and never plans a number of marks.
+     pets because the game applies them account-wide. Each slot sits in a band, Common to
+     Legendary, whose cap depends on the pet's refinement group (_data/pet_refinement.json, from
+     the client tables). A band opens at a pet level. Taming Marks score per mark. The server
+     rolls the slots, so the planner tracks what you have and never plans a number of marks.
    - Stat weights follow the battle simulator, as the Research plan does: attack multiplies with
      lethality and defence with health, so +1% on a stat whose Bonus Overview total is T% is worth
      1 ÷ (100 + T) of its pair, weighted by troop with the hero gear priority profiles.
@@ -24,6 +25,7 @@ import masterSpend from './master-spend.mjs';
 import petPlan from './pet-plan.mjs';
 import ledger from './player-ledger.mjs';
 import heroData from '../_data/heroes.json' with { type: 'json' };
+import refineData from '../_data/pet_refinement.json' with { type: 'json' };
 
 var TYPES = ['inf', 'cav', 'arc'];
 var SLOTS = ledger.REFINE;
@@ -59,24 +61,42 @@ function petRate(event) {
   return out;
 }
 
-/* Refinement: every tamed pet, its slots (null where not read) and whether refinement is open
-   (level 10 or more), the account totals per troop and stat from the slots read, and the marks
-   held with what they score in `event`. */
+/* Refinement: every tamed pet, its slots (null where not read) with each slot's cap and band
+   where the cap was read, whether refinement is open (level 10 or more), the highest band its
+   level opens and that band's cap, the account totals per troop and stat from the slots read,
+   and the marks held with what they score in `event`. */
+var BANDS = refineData.bands.map(function (band) { return band.id; });
+var GROUP = {};
+refineData.groups.forEach(function (group) { group.pets.forEach(function (id) { GROUP[id] = group.caps; }); });
+// The band whose cap is `cap` for `pet`, or null when the cap is not one of the pet's.
+function bandOf(pet, cap) {
+  var caps = GROUP[pet];
+  if (!caps) return null;
+  var at = caps.findIndex(function (c) { return Math.abs(c - cap) < 0.005; });
+  return at === -1 ? null : at;
+}
+// The highest band that `level` opens: Mythic and Legendary both open at 50.
+function topBand(level) {
+  var top = null;
+  refineData.bands.forEach(function (band, at) { if (level !== null && level >= band.level) top = at; });
+  return top;
+}
 function refinement(snapshot, event) {
   var section = snapshot.pets || { roster: {}, provenance: {} }, saved = section.refine || {};
   var totals = {}, read = 0, open = 0;
   TYPES.forEach(function (t) { totals[t] = { lethality: 0, health: 0 }; });
   var pets = petPlan.PETS.filter(function (pet) { return Object.hasOwn(section.roster, pet.id); }).map(function (pet) {
-    var record = section.roster[pet.id], slots = {}, own = saved[pet.id] || {}, count = 0;
+    var record = section.roster[pet.id], slots = {}, caps = {}, bands = {}, own = saved[pet.id] || {}, count = 0;
     SLOTS.forEach(function (slot) {
-      var value = Object.hasOwn(own, slot) ? own[slot] : null;
-      slots[slot] = value;
+      var entry = Object.hasOwn(own, slot) ? own[slot] : null, value = Array.isArray(entry) ? entry[0] : entry, cap = Array.isArray(entry) ? entry[1] : null;
+      slots[slot] = value; caps[slot] = cap; bands[slot] = cap === null ? null : bandOf(pet.id, cap);
       if (value !== null) { count += 1; var parts = slot.split('-'); totals[parts[0]][parts[1]] += value; }
     });
-    var isOpen = record.level !== null && record.level >= REFINE_LEVEL;
+    var isOpen = record.level !== null && record.level >= REFINE_LEVEL, top = topBand(record.level);
     if (isOpen) open += 1;
     read += count;
-    return { id: pet.id, name: pet.name, generation: pet.generation, level: record.level, open: isOpen, slots: slots, read: count };
+    return { id: pet.id, name: pet.name, generation: pet.generation, level: record.level, open: isOpen, slots: slots, caps: caps, bands: bands, read: count,
+      groupCaps: GROUP[pet.id] ? GROUP[pet.id].slice() : null, top: top, topCap: top === null || !GROUP[pet.id] ? null : GROUP[pet.id][top] };
   });
   TYPES.forEach(function (t) { totals[t].lethality = round(totals[t].lethality); totals[t].health = round(totals[t].health); });
   var marks = MARKS.map(function (id) {
@@ -289,6 +309,6 @@ function bottlenecks(snapshot, event, options) {
   return out;
 }
 
-const api = { TYPES: TYPES, SLOTS: SLOTS, MARKS: MARKS, TIERS: TIERS, REFINE_LEVEL: REFINE_LEVEL, itemRate: itemRate, petRate: petRate, refinement: refinement, tierOf: tierOf, priorities: priorities, keep: keep, weights: weights, overview: overview, bottlenecks: bottlenecks };
-export { TYPES, SLOTS, MARKS, TIERS, REFINE_LEVEL, itemRate, petRate, refinement, tierOf, priorities, keep, weights, overview, bottlenecks };
+const api = { BANDS: BANDS, bandOf: bandOf, topBand: topBand, TYPES: TYPES, SLOTS: SLOTS, MARKS: MARKS, TIERS: TIERS, REFINE_LEVEL: REFINE_LEVEL, itemRate: itemRate, petRate: petRate, refinement: refinement, tierOf: tierOf, priorities: priorities, keep: keep, weights: weights, overview: overview, bottlenecks: bottlenecks };
+export { BANDS, bandOf, topBand, TYPES, SLOTS, MARKS, TIERS, REFINE_LEVEL, itemRate, petRate, refinement, tierOf, priorities, keep, weights, overview, bottlenecks };
 export { api as default, api as 'module.exports' };

@@ -37,7 +37,8 @@ const EN = {
   'next.class': '{n} emblems for the class at {level}', 'next.classHave': '{n} emblems for the class at {level}, {own} held',
   'next.advance': 'Advance at {level}: {points} points', 'next.waiting': 'Advance now: {points} points', own: 'own shards only',
   'level.pet': 'level {n}', 'level.master': 'affinity {n}', unread: '?',
-  'refine.lethality': 'Lethality', 'refine.health': 'Health', 'refine.pet': '{name}, level {level}', 'refine.closed': 'Refinement opens at level 10.',
+  'refine.lethality': 'Lethality', 'refine.health': 'Health', 'refine.pet': '{name}, level {level}', 'refine.closed': 'Refinement opens at level 10.', 'refine.top': 'up to {band}, {cap}%',
+  'band.common': 'Common', 'band.uncommon': 'Uncommon', 'band.rare': 'Rare', 'band.epic': 'Epic', 'band.mythic': 'Mythic', 'band.legendary': 'Legendary',
   'refine.total': 'All pets', 'refine.slot': '{name} {troop} {stat} (%)', 'refine.none': 'Tame a pet on the Pets page to record its refinement.',
   'marks.points': '{points} points {days}', 'marks.unknown': 'Enter how many you hold.',
   'mark.advanced-taming-mark': 'Advanced Taming Marks', 'mark.common-taming-mark': 'Common Taming Marks',
@@ -207,16 +208,34 @@ Alpine.data('kvkPlanner', () => ({
     return {
       none: r.pets.length ? '' : this.say('refine.none'),
       pets: r.pets.map(pet => ({ id: pet.id, title: this.say('refine.pet', { name: pet.name, level: pet.level === null ? '?' : this.fmt(pet.level) }), open: pet.open, art: '../img/pets/' + pet.id + '.webp',
-        cells: K.SLOTS.map(slot => { const [t, stat] = slot.split('-'); return { slot, value: pet.slots[slot] === null ? '' : pet.slots[slot], label: this.say('refine.slot', { name: pet.name, troop: this.troop(t), stat: this.say('stat.' + stat) }) }; }) })),
+        top: pet.open && pet.top !== null && pet.topCap !== null ? this.say('refine.top', { band: this.say('band.' + K.BANDS[pet.top]), cap: this.num(pet.topCap) }) : '',
+        cells: K.SLOTS.map(slot => {
+          const [t, stat] = slot.split('-'), value = pet.slots[slot], cap = pet.caps[slot], band = pet.bands[slot];
+          return { slot, value: value === null ? '' : String(value), cap, band: band === null ? null : String(band),
+            capText: cap === null ? '' : '/' + this.num(cap), note: cap === null ? '' : band === null ? '?' : this.say('band.' + K.BANDS[band]), style: cap ? '--share: ' + (value / cap).toFixed(3) : '',
+            label: this.say('refine.slot', { name: pet.name, troop: this.troop(t), stat: this.say('stat.' + stat) }) };
+        }) })),
       read: r.read,
       totals: K.TYPES.map(t => ({ troop: t, name: this.troop(t, true), lethality: this.num(r.totals[t].lethality) + '%', health: this.num(r.totals[t].health) + '%' })),
       marks: r.marks.map(m => ({ id: m.id, name: this.say('mark.' + m.id), have: m.have === null ? '' : m.have, points: m.points === null ? this.say('marks.unknown') : this.say('marks.points', { points: this.fmt(m.points), days: this.days(m.days) }), unknown: m.have === null }))
     };
   },
-  setSlot(pet, slot, input) {
-    const raw = String(input.value).trim().replace(',', '.'), n = raw === '' ? null : Math.round(Number(raw) * 100) / 100;
-    if (n !== null && (!Number.isFinite(n) || n < 0 || n > 100)) { input.value = ''; return; }
-    this.write(() => store().setPetRefine(pet, { [slot]: n }));
+  // A slot as the Refine screen shows it: "4.71/6.03", or "4.71" alone. The field shows the
+  // value and the cap sits under it with its band. A value above its cap,
+  // or anything that is not a percentage, is refused and the field goes back to what is saved.
+  setSlot(pet, cell, input) {
+    const slot = cell.slot;
+    const parse = text => { const n = Number(text.trim().replace(',', '.').replace(/%$/, '')); return text.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : NaN; };
+    const raw = String(input.value).trim(), parts = raw.split('/');
+    let entry = null;
+    if (raw !== '') {
+      const value = parse(parts[0]), cap = parts.length === 2 ? parse(parts[1]) : null;
+      if (Number.isNaN(value) || parts.length > 2 || Number.isNaN(cap) || cap === 0 || (cap !== null && value > cap)) { this.seal = 'failed'; input.value = cell.value; return; }
+      // A value typed alone keeps the cap already read, while it still fits under it.
+      const kept = cap === null && cell.cap !== null && value <= cell.cap ? cell.cap : cap;
+      entry = kept === null ? value : [value, kept];
+    }
+    this.write(() => store().setPetRefine(pet, { [slot]: entry }));
   },
   setMarks(id, input) {
     const raw = String(input.value).trim(), n = raw === '' ? null : Number(raw);

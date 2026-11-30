@@ -1,0 +1,22 @@
+{
+  "checkedAt": "2026-11-30",
+  "source": "Client tables of game version 1.14.27 (the game calls refinement \"wash\"), checked against seven Refine screens on 30 Nov 2026.",
+  "bands": [
+    { "id": "common", "name": "Common", "level": 10 },
+    { "id": "uncommon", "name": "Uncommon", "level": 20 },
+    { "id": "rare", "name": "Rare", "level": 30 },
+    { "id": "epic", "name": "Epic", "level": 40 },
+    { "id": "mythic", "name": "Mythic", "level": 50 },
+    { "id": "legendary", "name": "Legendary", "level": 50 }
+  ],
+  "groups": [
+    { "caps": [1.01, 2.01, 3.35, 4.69, 6.70, 8.70], "pets": ["gray-wolf"] },
+    { "caps": [2.01, 4.02, 6.70, 9.39, 13.41, 17.40], "pets": ["lynx", "bison"] },
+    { "caps": [3.02, 6.03, 10.06, 14.08, 20.11, 26.00], "pets": ["cheetah", "moose"] },
+    { "caps": [4.36, 8.72, 14.53, 20.34, 29.05, 38.00], "pets": ["lion", "grizzly-bear"] },
+    { "caps": [6.70, 13.41, 22.35, 31.28, 44.69, 58.00], "pets": ["giant-rhino", "mighty-bison"] },
+    { "caps": [7.37, 14.75, 24.58, 34.41, 49.16, 63.90], "pets": ["great-moose", "alpha-black-panther", "regal-white-lion", "ironclad-war-elephant"] },
+    { "caps": [8.72, 17.43, 29.05, 40.67, 58.10, 75.50], "pets": ["ironclad-war-bear"] }
+  ],
+  "marks": { "common-taming-mark": "Refine", "advanced-taming-mark": "Adv. Refine" }
+}
