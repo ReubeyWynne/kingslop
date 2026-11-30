@@ -1,38 +1,26 @@
-# Island designer engineering proposal
+# The Island editor uses the game catalogue and local captures
 
-Status: proposal, 30 October 2026. Separate from the evidence-gathering agent's docs/research/islands work. No editor code is implemented here.
+The Island plan has a 60 × 60 grid. Game coordinates run from 45 to 104 on each axis. The zero-based cell index is `(y - 45) * 60 + x - 45`. The board turns this grid into an isometric view. The pointer, keyboard cursor and placement model use the same cells.
 
-## Priorities
+## The catalogue separates placement limits from buff limits
 
-Build a fast, fluid **cactus-free** Kingshot island editor first, without assuming the other island variants are identical. The reference research reports a 60 × 60 grid, 104 catalogue records (87 building records and 17 surfaces/decorations) and road adjacency rules. Confirm the exact playable mask and cactus-free constraints before implementing placement.
+The shipped catalogue includes 111 pieces from Kingshot 1.14.27. The five official presets come from the same client.
 
-- Design on a phone first. Keep the board dominant, with a compact bottom object palette, category/search filters, thumb-reachable rotate/duplicate/delete/undo and a collapsible inspector. Avoid modal dialogs during placement.
-- Tap to select, tap an empty cell to place, and drag a selected item with a ghost, snapping to cells. Offer pan with one finger when no item is active and pinch zoom with two; distinguish movement from taps with a small movement threshold. Verify behaviour on a real phone before locking gestures.
-- Preview footprint and collisions before release, with a clear legal/illegal indicator. Never silently displace existing buildings. Support fast repeated placement for roads and tiles, rectangular paint/erase, undo/redo, and zoom-to-fit.
-- Show building art and a readable footprint label in the palette. Avoid long textual tables before users can interact with the board. Progressive disclosure for stats, limits and advanced operations.
-- Make keyboard access and pointer/touch semantics intentional: native controls for tool settings; Pointer Events with capture for the drawing surface; Escape/cancel, undo shortcuts and explicit zoom buttons. Reduced-motion mode should have a usable static view.
-- Don't mix separate concepts: catalogue items, owned items, legal placement, effective buff limits and clearing/terrain progression. Do not label all catalogue items obtainable.
+Run `python .dsh/mine-island-data.py <split_game_asset.apk> --patch <64-bit Lua patch>` to update the [selected source facts](research/islands/data/kingshot-island-1.14.27.json). This needs local game files and the sibling UnityFS reader. `python .dsh/build-island.py` needs only the derived facts, legacy slugs and palette images in this repo. The catalogue retains older IDs found in saves and captures, including definitions that do not appear in the game menu.
 
-## Static architecture
+A `build_limit` of zero does not cap placement. `effect_limit` counts how many copies can contribute an effect. Official presets and captured layouts remain intact when they exceed the limits for adding more pieces. `garden_building_block` describes effect occlusion, not buildable terrain. The editor keeps reported clearing facts but does not invent a terrain mask from them.
 
-Use the repo's existing Jekyll/static page layout and CSS conventions, with island-only JS/CSS/data loads. No API or mandatory server-side state. Keep the view as semantic HTML around one specialised renderer, not a huge DOM tree of interactive buttons for 3,600 tiles.
+## The plan preserves observed fields without making them owned counts
 
-Suggested bounded modules (plain browser ES modules, not a runtime framework):
+The capture reader emits numeric IDs, game coordinates, levels and facing values. `js/island-capture.mjs` maps these into the site catalogue. Facing `1` exchanges the footprint axes for a rectangular piece; `0` and `2` keep the original dimensions.
 
-- `model`: canonical grid coordinates, item instances, orientations, terrain/playability mask, occupancy lookup and pure immutable edit operations.
-- `catalogue`: normalised item IDs, footprints, rotations and metadata; generated from sourced research, not copied UI code.
-- `rules`: validation, area limits, collisions, road neighbours, and documented cactus-free assumptions.
-- `commands`: place/move/rotate/erase/paint, transaction batching, bounded undo/redo.
-- `input`: pointer gestures, screen-to-cell hit-testing, keyboard and touch action semantics.
-- `render`: viewport clipping, deterministic depth order, image caches, overlays and dirty-region scheduling.
-- `persistence`: versioned local save and import/export, separate from share codec.
-- `share-codec`: versioned compact binary wire format with round-trip and invalid-input tests.
+`js/island-model.mjs` reads the existing `bh:island-plan:v1` storage key. It loads older plans, including their turned flag, and writes the version 2 format on the next save. Version 2 keeps levels, the full facing value and unresolved rows. For an unresolved row with a board position, the board marks its anchor without inventing its footprint. The plan details retain its available source fields.
 
-Prefer a canvas renderer for large, frequently changing isometric scenery and sprites, with normal HTML for palette, inspector, actions and accessibility. Canvas is not 'static hypermedia' itself; the static hypermedia boundary is a pre-rendered, crawlable page, linkable state and native document UI. An SVG renderer is viable only after measuring item count and mobile hit-test performance. No requestAnimationFrame polling: schedule one render on invalidation, and coalesce pointer updates per frame.
+The inbox opens a draft, not a save. Only explicit replacement adopts the draft and its warehouse and scene metadata. The Island plan is separate from confirmed player inventory. No raw traffic or account identity is needed in the plan. See [File import](../SCREENSHOT-IMPORT.md#one-capture-can-update-your-account-and-open-your-island) for the user flow.
 
-Use a spatial occupancy grid and asset bounds for selection rather than scanning full catalogue on each move. Precompute geometry, orientation footprints, isometric projections, atlas positions and adjacency sprites. Load only visible assets or an appropriate atlas. Keep rendering independent from placement calculations. Ensure device-pixel-ratio clamping, offscreen culling and measured low-end Android performance. Never render the entire board into thousands of absolutely positioned DOM elements.
+The board uses one canvas with event-driven redraws. HTML controls provide the palette, preset browser and plan details. The board uses connected textures for roads, water, hedges and fences, and keeps an illustrative shoreline.
 
-Coordinate projection (adjust orientation to art): `px=(col-row)*tileWidth/2`; `py=(col+row)*tileHeight/2`. Inverse hit-testing needs an explicit policy at diamond edges, tall sprite overlaps and elevations. Store integer grid coordinates only, never projected pixels.
+Run `python .dsh/build-island-art.py --asset-root <local Unity asset data>` to rebuild the textures and catalogue icons. The output uses intact 1.14.27 texture crops where verified and otherwise uses the [recovered research frames](research/islands/ASSETS.md). A building can use representative catalogue art when its exact level or pose is not available. The plan still retains the observed level and facing. The board does not render player-specific shorelines or links between large buildings and adjacent tiles.
 
 ## Share links and compression
 
@@ -58,18 +46,11 @@ Import must preserve unknown future catalogue IDs where possible, or give a prec
 
 Create a representative corpus: empty island, a handful of buildings, dense decorative island, many roads, path-heavy layout, and a near-full island. Measure `encode -> decode` exact equality and final **URL character** count. Set the shared-chat threshold only after in-game verification.
 
-## Test and delivery gates
+## Targeted checks cover the model and the browser workflow
 
-- Pure tests: grid/inverse projection at boundaries, rotated footprint collision, terrain legality, undo/redo, road autotiling and invalid imports.
-- Property-based/random round-trip tests for codec and deterministic serialization.
-- Performance: sustained pan/pinch on a budget Android phone; report long tasks, memory, image decode and first interactive paint. Avoid claiming specific frame rates without measurements.
-- Browser UI checks: 320px viewport, landscape, reduced motion, pointer cancellation, pinch during selection, browser back/forward, reload persistence, chat link import, and no accidental page scroll while manipulating the board.
-- Keep this proposal in a separate file; do not change docs/research/islands files being written by the research agent.
+Run `python .dsh/build-island.py --check` to check the generated catalogue and presets, and `node --test .dsh/island-check.cjs` to check model compatibility. After `npm run build`, run `node .dsh/island-ui-check.cjs` and `node .dsh/island-capture-ui-check.mjs` to exercise placement, editing and capture review in Chromium. Browser viewport checks do not measure performance on a physical phone.
 
-## Decisions pending research
+## Sharing remains a separate design question
 
-- Exact cactus-free playable mask and whether cleared trees have persistent impact.
-- Item placement/orientation semantics, tall-sprite layering and collision dimensions.
-- Which source assets may be redistributed; prefer factual datasets and licensed/original assets.
-- Whether sharing needs only visible layout or also user ownership, progression and other state.
+- Decide whether a shared layout should carry only the board or also ownership and clearing.
 - Kingshot chat's actual clickable URL limit and behaviour with fragment identifiers.

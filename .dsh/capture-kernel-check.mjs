@@ -14,6 +14,21 @@ const expected = {
   } }], warnings: [],
 };
 
+const island = {
+  at,
+  buildings: [
+    { id: 7000, x: 45, y: 45, level: 1, facing: 0 },
+    { id: 7062, x: 45, y: 52 },
+    { id: 7062, x: 46, y: 52, level: 1, facing: 0 },
+    { id: 7001, x: 52, y: 45, level: 2, facing: 2 },
+    { id: 999999, x: 58, y: 58 },
+  ],
+  warehouse: [{ id: 7001, level: 2, count: 3 }, { id: 7062, count: 12 }, { id: 999999, level: 0, count: 0 }],
+  clearing: [{ id: 1, value: 0 }],
+  cleared: true,
+  skins: [{ scene: 1, id: 1 }],
+};
+
 async function* fragment(bytes) {
   let size = 1;
   yield new Uint8Array();
@@ -53,6 +68,39 @@ for (const format of ['pcap', 'pcapng-be']) {
     { id: '1', name: 'Only items', kingdom: 9001, sections: { backpack: expected.accounts[0].sections.backpack } },
     { id: '2', sections: { masters: { at: at + 1, rows: expected.accounts[0].sections.masters.rows } } },
   ], warnings: ['unattributed'] });
+}
+
+for (const format of ['pcap', 'pcapng']) {
+  const [account] = expected.accounts;
+  const valid = await readCapture(makeCapture({ format, accounts: [{ sections: ['island'] }] }));
+  assert.deepEqual(valid, { accounts: [{ ...account, sections: { island } }], warnings: [] }, format);
+
+  const mixed = await readCapture(makeCapture({ format, accounts: [
+    { clientPort: 12345, sections: ['island', 'backpack'], encrypted: false, islandTail: ['partial', 'malformed', 'locked'] },
+    { clientPort: 12345, authenticated: false, sections: ['island'], islandCase: 'visit' },
+  ] }));
+  assert.deepEqual(mixed, {
+    accounts: [{ ...account, sections: { island, backpack: account.sections.backpack } }],
+    warnings: ['malformed', 'unattributed'],
+  }, format);
+
+  const empty = await readCapture(makeCapture({ format, accounts: [{ sections: ['island'], islandCase: 'empty' }] }));
+  assert.deepEqual(empty, {
+    accounts: [{ ...account, sections: { island: { at, buildings: [], warehouse: [], clearing: [], cleared: false, skins: [] } } }],
+    warnings: [],
+  });
+
+  const minimal = await readCapture(makeCapture({ format, accounts: [{ sections: ['island'], islandCase: 'minimal' }] }));
+  assert.deepEqual(minimal, {
+    accounts: [{ ...account, sections: { island: { at, buildings: [], warehouse: [] } } }],
+    warnings: [],
+  });
+
+  const full = await readCapture(makeCapture({ format, accounts: [{ sections: ['island'], islandCase: 'full' }] }));
+  const placements = full.accounts[0].sections.island.buildings;
+  assert.deepEqual(full.warnings, []);
+  assert.equal(placements.length, 2395);
+  assert.deepEqual(placements[59], { id: 7062, x: 104, y: 104, level: 1, facing: 0 });
 }
 
 const complete = makeCapture({ accounts: [{ reorder: false }, { sections: [], reorder: false }] });

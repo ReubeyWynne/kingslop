@@ -3,6 +3,7 @@
 import { Alpine, words } from '../alpine.mjs';
 import { destinationOf, applyDestination, undoDestination } from '../import-destinations.mjs';
 import { applyCapture, reviewCapture } from '../capture-destinations.mjs';
+import { openIslandCopy } from '../island-handoff.mjs';
 
 const script = new URL(document.currentScript.src);
 const site = new URL('../', script);
@@ -254,7 +255,7 @@ Alpine.data('screenImport', () => {
     if (!keep) state.confirmed = false;
     state.review = null;
     const next = new Set();
-    if (account && snapshot && store) {
+    if (account?.hash && snapshot && store) {
       const rows = account.rows.slice();
       for (const group of account.gearSets) {
         const choice = group.choices.find(option => String(option.id) === state.gear[group.type]);
@@ -477,7 +478,10 @@ Alpine.data('screenImport', () => {
       const { count, undo } = applyCapture(state.review, [...state.selected], { store, hash: account.hash });
       if (guest()) guestUndo = undo;
       else { guestUndo = null; view.undo = { value: undo, report: false }; }
-      await forget(entry);
+      if (state.accounts.some(account => account.island)) {
+        buildCaptureReview(entry);
+        self.rev++;
+      } else await forget(entry);
       say('import.applied', 'Saved {n} values.', { n: fmt(count) });
     } catch (error) {
       if (error?.code === 'changed' || error?.code === 'already') {
@@ -628,6 +632,19 @@ Alpine.data('screenImport', () => {
       }));
     },
     get captureHasChanges() { return Boolean(this.entry?.capture?.review?.rows.length); },
+    get captureIsland() {
+      const island = capturedAccount(this.entry)?.island;
+      if (!island) return null;
+      return { placed: fmt(island.buildings.length), stacks: fmt(island.warehouse.length) };
+    },
+    showIslandCopy() {
+      const island = capturedAccount(this.entry)?.island;
+      if (!island || this.applying) return;
+      try {
+        if (openIslandCopy(island, new URL('island/', site))) this.close();
+        else say(...ERRORS.invalid);
+      } catch (_) { say(...ERRORS.storage); }
+    },
     get captureGroups() {
       const state = this.entry?.capture, groups = new Map();
       for (const row of state?.review?.rows || []) {

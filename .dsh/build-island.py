@@ -1,19 +1,17 @@
-"""Build the island page's data and art from the research pack in docs/research/islands.
+"""Build the Island catalogue and examples from the checked-in research tables.
 
-Writes js/island-data.js (the catalogue the editor uses), js/island-examples.js (the
-game-labelled example layouts, loaded only when one is opened) and img/island/<id>.webp.
-Run with --check to compare without writing.
+Run with --check to compare the two JavaScript outputs without writing.
+The catalogue records which palette icons exist. This generator never writes art.
 """
-import csv
 import json
-import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RESEARCH = ROOT / "docs" / "research" / "islands"
 DATA = RESEARCH / "data"
-ICONS = RESEARCH / "assets" / "icons"
+PRIMARY = DATA / "kingshot-island-1.14.27.json"
+PALETTE = ROOT / "img" / "island"
 EXAMPLES = {  # layout id -> (name, what it looks like)
     "kingshot-8900": ("The default", "the Fountain on a grid of paths"),
     "kingshot-8901": ("Garden maze", "sun hedges and winding paths"),
@@ -324,86 +322,121 @@ def kind(r):
     return "building" if r["width"] * r["height"] >= 4 else "decor"
 
 
-POND_GEMS = 200  # each pond is bought once with gems and stays; 100,000 gems buys all 500
+# Preserve the recipes for the four authored examples. These are the design
+# budgets under which the examples were drawn, not limits on the game board.
+def authored_budget(row):
+    if row["category"] == "building":
+        return max(1, row.get("effect_limit") or 0)
+    return 0 if row["category"] == "path" else 500
 
 
-def limit(r, k):
-    """Decorations (trees, hedges, fences, lamps) cap at 500 each, and so do ponds, by their gem
-    cost. Event buildings are generally one each; one whose buff counts several copies
-    (effect_limit) allows that many. Paths have no cap: the game's own layouts use up to 1,255."""
-    if r["category"] == "building":
-        return max(1, r.get("effect_limit") or 0)
-    return 0 if r["category"] == "path" else 500
+LEVEL_FIELDS = {
+    "level": "level", "prosper": "prosper", "model": "model", "garden_icon": "iconKey",
+    "garden_pic": "pictureKey", "add_attr": "addAttr", "link_points": "linkPoints",
+    "upgrade_cost": "upgradeCost", "upgrade_reward": "upgradeReward",
+    "synthesis_cost": "synthesisCost",
+}
+
+
+def level_data(level):
+    return {key: level[src] for src, key in LEVEL_FIELDS.items()
+            if src in level and level[src] not in ("", [])}
+
+
+def catalogue(source, legacy):
+    pieces = []
+    for row in source["pieces"]:
+        bid = row["id"]
+        prior = legacy.get(bid)
+        slug = prior["slug"] if prior else f"build_{bid}"
+        levels = [level_data(level) for level in row["levels"]]
+        base = next((level for level in levels if level["level"] == 1), levels[0])
+        width, height = row["width"], row["height"]
+        # FacilityItem gets the exact variant count from each model. Where
+        # turning is enabled, use the three wire values observed in captures.
+        facings = [0, 1, 2] if row["enable_direct"] else [0]
+        price = row.get("enable_build") or []
+        # IDs 101/102/103 denote gems, bread and wood in the client resource table.
+        tile_type = source["terrain"]["tileTypes"]["Road_7088"] if bid == 7088 else row["tile_type"]
+        piece = {
+            "slug": slug, "id": bid, "name": row["name"],
+            "kind": kind(prior) if prior else "building",
+            "w": width, "h": height, "swatch": (prior or {}).get("swatch") or "#888888",
+            "prosper": base["prosper"], "effect": row["effect_limit"], "limit": row["build_limit"],
+            "gems": price[1] if price and price[0] == 101 else 0,
+            "icon": (PALETTE / f"{bid}.webp").is_file(),
+            "facings": facings, "levelData": levels,
+            "tileType": tile_type, "tileGroup": row["tile_group"], "tileLinks": row["tile_links"],
+        }
+        if row["show_start_day"] == -1:
+            # GardenRead.GetClassifyBids omits these records. Existing players
+            # may own them, and this is not a statement about other regions.
+            piece["archived"] = True
+        if width != height and 1 in facings:
+            # FacilityItem.DirectFront keeps the base size for 0 and 2.
+            piece["facingSizes"] = {"1": [height, width]}
+        for src, key in (("coordinate_offset", "coordinateOffset"),
+                         ("coordinate_offset02", "coordinateOffset02")):
+            if row[src]:
+                piece[key] = row[src]
+        if price:
+            piece["buildCost"] = price
+        pieces.append(piece)
+    return pieces
 
 
 def build():
-    rows = {row["slug"]: row for row in csv.DictReader((DATA / "pieces.csv").open())}
-    pieces = []
-    for r in json.loads((DATA / "garden_catalogue.json").read_text()):
-        row = rows.get(r["slug"], {})
-        if row.get("retired") == "True":
-            continue
-        name = row.get("display_name") or r.get("display_name") or r["slug"].replace("_", " ").capitalize()
-        if name.startswith("Building #"):
-            continue
-        k = kind(r)
-        has_icon = (ICONS / f"{r['build_id']}.webp").exists()
-        if not has_icon and k != "surface":
-            continue
-        pieces.append({
-            "slug": r["slug"], "id": r["build_id"], "name": name, "kind": k,
-            "w": r["width"], "h": r["height"], "swatch": r.get("swatch") or "#888888",
-            "prosper": r.get("prosper") or 0, "effect": r.get("effect_limit") or 0,
-            "limit": limit(r, k),
-            "gems": POND_GEMS if r["slug"] == "pond" else 0,
-            "icon": has_icon,
-        })
-    pieces.sort(key=lambda p: p["id"])
-    known = {p["slug"] for p in pieces}
+    source = json.loads(PRIMARY.read_text(encoding="utf-8"))
+    legacy = {r["build_id"]: r for r in json.loads((DATA / "garden_catalogue.json").read_text(encoding="utf-8"))}
+    pieces = catalogue(source, legacy)
+    by_id = {p["id"]: p for p in pieces}
+    origin, size = source["grid"]["origin"], source["grid"]["size"]
     examples = []
-    for layout in json.loads((DATA / "source-game-layouts.json").read_text()):
-        if layout["slug"] not in EXAMPLES:
-            continue
-        name, note = EXAMPLES[layout["slug"]]
-        examples.append({
-            "slug": layout["slug"], "name": name, "note": note,
-            "pieces": [[int(i), s] for i, s in sorted(layout["default_pieces"].items(), key=lambda e: int(e[0])) if s in known],
-            "surfaces": [[int(i), s] for i, s in sorted(layout["default_surfaces"].items(), key=lambda e: int(e[0])) if s in known],
-        })
-    sizes = {p["slug"]: (p["w"], p["h"]) for p in pieces}
-    limits = {p["slug"]: p["limit"] for p in pieces}
+    for layout_id, placements in source["layouts"].items():
+        slug = f"kingshot-{layout_id}"
+        name, note = EXAMPLES[slug]
+        placed, ground = [], []
+        for x, y, bid, facing in placements:
+            cell = (y - origin) * size + x - origin
+            piece = by_id[bid]
+            if piece["kind"] == "surface":
+                # Surfaces store level before facing; official layouts have no levels.
+                ground.append([cell, piece["slug"], None, facing])
+            else:
+                placed.append([cell, piece["slug"], facing])
+        examples.append({"v": 2, "slug": slug, "name": name, "note": note,
+                         "pieces": sorted(placed), "surfaces": sorted(ground)})
+    sizes = {r["slug"]: (r["width"], r["height"]) for r in legacy.values()}
+    limits = {r["slug"]: authored_budget(r) for r in legacy.values()}
     for slug, name, note, make in AUTHORED:
         placed, ground = make(sizes, limits)
         examples.append({"slug": slug, "name": name, "note": note, "authored": True,
                          "pieces": placed, "surfaces": [[i, s] for i, s in ground]})
     head = "/* Generated by .dsh/build-island.py from docs/research/islands. Do not edit. */\n"
-    data = head + "window.ISLAND_DATA = " + json.dumps({"size": 60, "pieces": pieces}, separators=(",", ":")) + ";\n"
-    ex = head + "window.ISLAND_EXAMPLES = " + json.dumps(examples, separators=(",", ":")) + ";\n"
-    icons = {f"{p['id']}.webp" for p in pieces if p["icon"]}
-    return {"js/island-data.js": data, "js/island-examples.js": ex}, icons
+    # Use one line per piece/plan so future changes remain readable as a diff.
+    encode = lambda value: json.dumps(value, separators=(",", ":"))
+    data = (
+        head + f'window.ISLAND_DATA = {{"size":{size},"origin":{origin},'
+        + '"pieces":[\n' + ",\n".join(map(encode, pieces)) + '\n],'
+        + '"tilePaths":' + encode(source["terrain"]["tilePaths"]) + ','
+        # The game uses these offsets for occlusion effects, not placement.
+        # The table's direction is one-based: add 1 to the wire facing.
+        + '"blocks":' + encode(source["blocks"]) + '};\n'
+    )
+    ex = head + "window.ISLAND_EXAMPLES = [\n" + ",\n".join(map(encode, examples)) + "\n];\n"
+    return {"js/island-data.js": data, "js/island-examples.js": ex}
 
 
 def main():
-    files, icons = build()
+    files = build()
     check = "--check" in sys.argv
     stale = []
     for rel, text in files.items():
         path = ROOT / rel
-        if not path.exists() or path.read_text() != text:
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
             stale.append(rel)
             if not check:
-                path.write_text(text)
-    out = ROOT / "img" / "island"
-    out.mkdir(parents=True, exist_ok=True)
-    have = {p.name for p in out.glob("*.webp")}
-    for name in sorted(icons - have):
-        stale.append(f"img/island/{name}")
-        if not check:
-            shutil.copyfile(ICONS / name, out / name)
-    for name in sorted(have - icons):
-        stale.append(f"img/island/{name} (unexpected)")
-        if not check:
-            (out / name).unlink()
+                path.write_text(text, encoding="utf-8", newline="\n")
     if check and stale:
         sys.exit("Island output is stale: " + ", ".join(stale))
     print(("stale: " if check else "wrote: ") + (", ".join(stale) or "nothing"))
