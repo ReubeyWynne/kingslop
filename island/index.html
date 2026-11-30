@@ -7,6 +7,18 @@ self: island
     <h1>The Island</h1>
   </section>
 
+  <template x-if="!full">
+    <details class="island-saved-buffs" :hidden="!savedBuffRows.length" data-island-buffs>
+      <summary>Saved Island buffs <bdi x-text="fmtCount(savedBuffRows.length)"></bdi></summary>
+      <p class="note">These come from captures, not the plan. The game already includes them in its totals.</p>
+      <dl>
+        <template x-for="row in savedBuffRows" :key="row.id">
+          <div :data-island-buff="row.id"><dt x-text="row.label"></dt><dd x-text="row.value"></dd></div>
+        </template>
+      </dl>
+    </details>
+  </template>
+
   <section class="island-work" id="plan" aria-label="Your island plan">
     <div class="island-board" x-ref="board" data-swipe-ignore>
       <canvas x-ref="canvas" tabindex="0" role="application" aria-roledescription="island board" aria-label="Island board. Arrow keys move the cursor, Enter acts on the cell, Delete removes, R turns, Escape cancels." aria-describedby="island-status"></canvas>

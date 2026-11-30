@@ -1750,6 +1750,7 @@ window.__BH_I18N_DATA["pt-BR"] = {
   "import.capture.classPaid": "Promoção concluída",
   "import.capture.checkTime": "Mais antigo ou sem data",
   "import.island.title": "A Ilha",
+  "import.island.buffs": "Bônus da ilha",
   "import.island.summary": "Colocados: {placed} · Lotes no armazém: {stacks}",
   "import.island.open": "Abrir cópia da ilha",
   "import.queued": "Na fila",

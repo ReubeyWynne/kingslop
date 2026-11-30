@@ -35,6 +35,7 @@ var PET = { fields: ['level', 'advanced'], level: 100 };
    (%) the game shows, absent until given. */
 var RESEARCH = { level: 100 };
 function researchKey(value) { return typeof value === 'string' && /^[aw][0-9]{4,6}$/.test(value); }
+function islandBuffKey(value) { return typeof value === 'string' && /^[0-9]{5}$/.test(value); }
 var GOVERNOR_PREFS = { goal: ['stats', 'score'], focus: ['all', 'inf', 'cav', 'arc'], profile: ['bear', 'growth', 'combat', 'gen4', 'garrison', 'equal', 'custom', 'score', 'even', 'defence'], weights: /^(?:10|\d(?:\.\d)?):(?:10|\d(?:\.\d)?):(?:10|\d(?:\.\d)?)$/, gearTarget: 58, charmTarget: 22, goals: /^[0-9a-zA-Z.]{24}$/, budget: ['1', '1.5', '2', '3', '5'] };
 // Training facts: the Bonus Overview training speed (%) without temporary buffs, troops per batch in one camp, and the highest tier each camp trains.
 var TRAINING = ['speed', 'capacity', 'inf', 'cav', 'arc'];
@@ -148,7 +149,7 @@ function empty() {
 }
 // An import records the before/after values of the facts that it supplied.
 var IMPORT_SOURCES = ['hero-gear', 'backpack', 'pets', 'governor', 'bonus-overview', 'capture'];
-var IMPORT_DELTAS = ['inventoryDelta', 'itemDelta', 'petDelta', 'governorGearDelta', 'governorCharmsDelta', 'overviewDelta', 'heroesDelta', 'mastersDelta', 'researchDelta'];
+var IMPORT_DELTAS = ['inventoryDelta', 'itemDelta', 'petDelta', 'governorGearDelta', 'governorCharmsDelta', 'overviewDelta', 'heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta'];
 var GEAR_FIELDS = ['quality', 'level', 'mastery'];
 function governorLevel(spec, value) { return count(value) && value <= spec.max; }
 function researchLevel(value) { return count(value) && value <= RESEARCH.level; }
@@ -174,7 +175,8 @@ var CAPTURE_SPECS = {
     delta: 'mastersDelta', key: heroKey, value: masterRecord, fields: MASTER.fields,
     blank: { affinity: null, ready: false, skills: Array(MASTER.skills).fill(null) }, slots: MASTER.skills
   },
-  research: { delta: 'researchDelta', key: researchKey, value: researchLevel }
+  research: { delta: 'researchDelta', key: researchKey, value: researchLevel },
+  islandBuffs: { delta: 'islandBuffsDelta', key: islandBuffKey, value: percent }
 };
 var CAPTURE_BY_DELTA = Object.fromEntries(Object.values(CAPTURE_SPECS).map(function (spec) { return [spec.delta, spec]; }));
 var IMPORT_HEADER = ['id', 'sourceType', 'at', 'contentHash', 'confirmation'];
@@ -235,7 +237,7 @@ function importError(code, message) { return Object.assign(new Error(message), {
 function importRecord(record) {
   if (!(object(record) && id(record.id) && IMPORT_SOURCES.includes(record.sourceType) && timestamp(record.at) && /^[a-f0-9]{64}$/.test(record.contentHash) && record.confirmation === 'confirmed')) return false;
   if (record.sourceType === 'capture') return captureRecord(record);
-  if (['heroesDelta', 'mastersDelta', 'researchDelta'].some(function (kind) { return Object.hasOwn(record, kind); })) return false;
+  if (['heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta'].some(function (kind) { return Object.hasOwn(record, kind); })) return false;
   var gear = record.itemDelta === undefined ? {} : record.itemDelta, stock = record.inventoryDelta === undefined ? {} : record.inventoryDelta, pets = record.petDelta === undefined ? {} : record.petDelta;
   if (!object(gear) || !object(stock) || !object(pets) || (record.sourceType === 'hero-gear' && !object(record.itemDelta))) return false;
   var petLevel = function (level) { return count(level) && level >= 1 && level <= PET.level; };
@@ -327,6 +329,12 @@ function validate(value) {
     Object.keys(research.levels).forEach(function (key) { valid(researchKey(key) && researchLevel(research.levels[key]) && provenance(research.provenance[key])); });
     if (research.speed !== undefined) valid(percent(research.speed));
   }
+  if (value.island !== undefined) {
+    var island = value.island;
+    valid(object(island) && Object.keys(island).every(function (key) { return key === 'buffs' || key === 'provenance'; }) &&
+      object(island.buffs) && object(island.provenance) && same(Object.keys(island.buffs).sort(), Object.keys(island.provenance).sort()));
+    Object.keys(island.buffs).forEach(function (key) { valid(islandBuffKey(key) && percent(island.buffs[key]) && provenance(island.provenance[key])); });
+  }
   if (value.training !== undefined) {
     valid(object(value.training) && object(value.training.facts) && object(value.training.provenance) && same(Object.keys(value.training.facts).sort(), Object.keys(value.training.provenance).sort()));
     Object.keys(value.training.facts).forEach(function (key) { valid(TRAINING.includes(key) && trainingFact(key, value.training.facts[key]) && provenance(value.training.provenance[key])); });
@@ -377,6 +385,10 @@ function validate(value) {
 function importMaps(next, kind, init) {
   if (kind === 'inventoryDelta') return { values: next.inventory };
   if (kind === 'itemDelta') return { values: next.heroGear.pieces, facts: next.heroGear.provenance };
+  if (kind === 'islandBuffsDelta') {
+    if (!next.island && init) next.island = { buffs: {}, provenance: {} };
+    return next.island && { values: next.island.buffs, facts: next.island.provenance };
+  }
   var section, field;
   if (kind === 'petDelta' || kind === 'heroesDelta' || kind === 'mastersDelta' || kind === 'researchDelta') {
     var name = kind === 'petDelta' ? 'pets' : kind.slice(0, -5);
@@ -703,6 +715,10 @@ function create(storage, events) {
       if (speed === null) delete value.research.speed; else value.research.speed = speed;
     }, expected);
   }
+  function islandBuffs() {
+    var section = read().island;
+    return section ? copy(section) : { buffs: {}, provenance: {} };
+  }
   function buildings() {
     var section = snapshot().buildings || { levels: {}, provenance: {} };
     return { levels: copy(section.levels), provenance: copy(section.provenance) };
@@ -989,6 +1005,7 @@ function create(storage, events) {
       else if (kind === 'heroesDelta') delete next.heroes;
       else if (kind === 'mastersDelta') delete next.masters;
       else if (kind === 'researchDelta' && next.research.speed === undefined) delete next.research;
+      else if (kind === 'islandBuffsDelta') delete next.island;
     });
     if (!capture && undo.created.includes('combat') && next.combat && !next.combat.overview && !Object.keys(next.combat.stats).length) delete next.combat;
     // Drop the balance history entries for the facts actually restored.
@@ -1023,7 +1040,7 @@ function create(storage, events) {
   if (events && events.addEventListener) events.addEventListener('storage', function (event) {
     if ((event.key === KEY || event.key === null) && (!event.storageArea || event.storageArea === storage)) { try { current = read(); notify(); } catch (error) { if (events.dispatchEvent && typeof CustomEvent === 'function') events.dispatchEvent(new CustomEvent('player-ledger:error', { detail: error.message })); } }
   });
-  return { seasonal: seasonal, setSeasonal: setSeasonal, kingdom: kingdom, setKingdom: setKingdom, snapshot: snapshot, balance: balance, setBalance: setBalance, setHeroGearPart: setHeroGearPart, combat: combat, setCombat: setCombat, heroes: heroes, setHero: setHero, masters: masters, setMaster: setMaster, pets: pets, setPet: setPet, research: research, setResearch: setResearch, setResearchSpeed: setResearchSpeed, buildings: buildings, setBuilding: setBuilding, setBuildings: setBuildings, setBuildingPriorities: setBuildingPriorities, priority: priority, setPriorityRole: setPriorityRole, setPriorityGoals: setPriorityGoals, training: training, setTraining: setTraining, setTrainingPlan: setTrainingPlan, setTrainingBuff: setTrainingBuff, governor: governor, setGovernor: setGovernor, applyGovernor: applyGovernor, setGovernorPreference: setGovernorPreference, resetGovernor: resetGovernor, subscribe: function (listener) { listeners.push(listener); return function () { listeners = listeners.filter(function (item) { return item !== listener; }); }; }, migrate: migrate, heroGear: function (engine) { return project(snapshot(), engine); }, writeHeroGear: writeHeroGear, applyImport: applyImport, undoImport: undoImport, importJSON: importJSON, history: history, backup: backup, exportJSON: function () { return JSON.stringify(backup(), null, 2); } };
+  return { seasonal: seasonal, setSeasonal: setSeasonal, kingdom: kingdom, setKingdom: setKingdom, snapshot: snapshot, balance: balance, setBalance: setBalance, setHeroGearPart: setHeroGearPart, combat: combat, setCombat: setCombat, heroes: heroes, setHero: setHero, masters: masters, setMaster: setMaster, pets: pets, setPet: setPet, research: research, setResearch: setResearch, setResearchSpeed: setResearchSpeed, islandBuffs: islandBuffs, buildings: buildings, setBuilding: setBuilding, setBuildings: setBuildings, setBuildingPriorities: setBuildingPriorities, priority: priority, setPriorityRole: setPriorityRole, setPriorityGoals: setPriorityGoals, training: training, setTraining: setTraining, setTrainingPlan: setTrainingPlan, setTrainingBuff: setTrainingBuff, governor: governor, setGovernor: setGovernor, applyGovernor: applyGovernor, setGovernorPreference: setGovernorPreference, resetGovernor: resetGovernor, subscribe: function (listener) { listeners.push(listener); return function () { listeners = listeners.filter(function (item) { return item !== listener; }); }; }, migrate: migrate, heroGear: function (engine) { return project(snapshot(), engine); }, writeHeroGear: writeHeroGear, applyImport: applyImport, undoImport: undoImport, importJSON: importJSON, history: history, backup: backup, exportJSON: function () { return JSON.stringify(backup(), null, 2); } };
 }
 /* The one inventory rule every calculator reads by: a confirmed amount, or null when the
    balance is unknown, unsupported or missing. Never infer a confirmed zero from an absent entry. */

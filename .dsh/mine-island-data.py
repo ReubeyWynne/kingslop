@@ -26,7 +26,8 @@ GARDEN = 'game_config_default_garden_'
 SYSTEM = 'game_config_default_systemconfig_client'
 DEFINE = 'game_define_moduleDefine_GardenDefine'
 LOCALE = ('game_languages_local_en', 'game_languages_ext_local_en')
-ALLOWED = re.compile(rb'game_(?:config_default_(?:garden_(?:build_config|build_upgrade|build_\d{4}|building_block|config|item|layout(?:_890[0-4])?|scene_(?:config|851[12])|shop|tree)|systemconfig_client)|define_moduleDefine_GardenDefine|languages_(?:ext_)?local_en)')
+BUFF_CONFIG = 'game_config_default_buff_config'
+ALLOWED = re.compile(rb'game_(?:config_default_(?:garden_(?:build_config|build_upgrade|build_\d{4}|building_block|config|item|layout(?:_890[0-4])?|scene_(?:config|851[12])|shop|tree)|buff_config|systemconfig_client)|define_moduleDefine_GardenDefine|languages_(?:ext_)?local_en)')
 
 CONFIG_FIELDS = ('name', 'width', 'height', 'build_limit', 'effect_limit', 'build_type',
                  'build_class', 'build_qulity', 'enable_direct', 'enable_gap', 'enable_pass',
@@ -151,6 +152,11 @@ def mine(chunks, overrides):
                                              'upgrade_cost', 'cost_time', 'add_attr'))
                                for _, level in ordered(read(f'scene_{key}'))]
         scenes.append(scene)
+    buff_ids = {level['add_attr'][i] for row in pieces + scenes for level in row.get('levels', [])
+                for i in range(0, len(level.get('add_attr', [])), 2)}
+    buff_config = load(chunks[BUFF_CONFIG])
+    attributes = {key: {'name': names[buff_config[key]['attr_type_desc']],
+                        'valueType': buff_config[key]['value_type']} for key in sorted(buff_ids)}
     return {'version': '1.14.27', 'source': {'member': BASE_MEMBER, 'patches': overrides},
             'grid': grid, 'terrain': terrain, 'pieces': pieces, 'items': items,
             'layoutMeta': layout_meta,
@@ -158,7 +164,7 @@ def mine(chunks, overrides):
             'scenes': scenes, 'blocks': [fields(row, ('bid', 'level', 'model', 'direction',
                                                       'block_offsets', 'effect_offset'))
                                        for _, row in ordered(read('building_block'))],
-            'layouts': layouts}
+            'layouts': layouts, 'attributes': attributes}
 
 
 def encode(data):

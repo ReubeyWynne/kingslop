@@ -1,6 +1,6 @@
-"""Build the Island catalogue and examples from the checked-in research tables.
+"""Build the Island catalogue, presets and buffs from the checked-in research tables.
 
-Run with --check to compare the two JavaScript outputs without writing.
+Run with --check to compare the generated outputs without writing.
 The catalogue records which palette icons exist. This generator never writes art.
 """
 import json
@@ -385,6 +385,33 @@ def catalogue(source, legacy):
     return pieces
 
 
+def buff_catalogue(source):
+    # BuffDefine.AddPercent = 3; CommonDefine.DivisorPercent = 100.
+    # The same client tables include flat bonuses, which do not enter this ledger.
+    definitions = source["attributes"]
+    attributes = {key: [row["name"]] for key, row in definitions.items() if row["valueType"] == 3}
+
+    def effects(levels, cumulative=False):
+        out, carried = {}, {}
+        for level in sorted(levels, key=lambda row: row["level"]):
+            raw = level.get("add_attr", [])
+            assert len(raw) % 2 == 0
+            active = carried if cumulative else {}
+            for key, value in zip(raw[::2], raw[1::2]):
+                if str(key) in attributes:
+                    active[key] = active.get(key, 0) + value
+            out[level["level"]] = [item for pair in sorted(active.items()) for item in pair]
+        return out if any(out.values()) else {}
+
+    buildings = {}
+    for row in source["pieces"]:
+        levels = effects(row["levels"], cumulative=row["id"] == 7000) if row["effect_limit"] else {}
+        # Known no-effect pieces can have no level on the wire.
+        buildings[row["id"]] = [row["effect_limit"], levels] if levels else []
+    skins = {row["id"]: effects(row.get("levels", [])) for row in source["scenes"]}
+    return {"scale": 100, "attributes": attributes, "buildings": buildings, "skins": skins}
+
+
 def build():
     source = json.loads(PRIMARY.read_text(encoding="utf-8"))
     legacy = {r["build_id"]: r for r in json.loads((DATA / "garden_catalogue.json").read_text(encoding="utf-8"))}
@@ -424,7 +451,9 @@ def build():
         + '"blocks":' + encode(source["blocks"]) + '};\n'
     )
     ex = head + "window.ISLAND_EXAMPLES = [\n" + ",\n".join(map(encode, examples)) + "\n];\n"
-    return {"js/island-data.js": data, "js/island-examples.js": ex}
+    buffs = "{\n" + ",\n".join(encode(key) + ":" + encode(value)
+                             for key, value in buff_catalogue(source).items()) + "\n}\n"
+    return {"js/island-data.js": data, "js/island-examples.js": ex, "js/island-buffs.json": buffs}
 
 
 def main():

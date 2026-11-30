@@ -1746,6 +1746,7 @@ window.__BH_I18N_DATA["ar"] = {
   "import.capture.classPaid": "الترقية مكتملة",
   "import.capture.checkTime": "أقدم أو دون تاريخ",
   "import.island.title": "الجزيرة",
+  "import.island.buffs": "تعزيزات الجزيرة",
   "import.island.summary": "على الجزيرة: {placed} · مجموعات المستودع: {stacks}",
   "import.island.open": "افتح نسخة من الجزيرة",
   "import.queued": "في الانتظار",

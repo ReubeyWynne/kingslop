@@ -22,6 +22,12 @@ The board uses one canvas with event-driven redraws. HTML controls provide the p
 
 Run `python .dsh/build-island-art.py --asset-root <local Unity asset data>` to rebuild the textures and catalogue icons. The output uses intact 1.14.27 texture crops where verified and otherwise uses the [recovered research frames](research/islands/ASSETS.md). A building can use representative catalogue art when its exact level or pose is not available. The plan still retains the observed level and facing. The board does not render player-specific shorelines or links between large buildings and adjacent tiles.
 
+## Island buff percentages follow the game's Total Buffs calculation
+
+`GardenHelper.GetEffectiveBuildings` counts the highest-level placed copies of each building ID up to `effect_limit`. `CalcBuffDic` adds every earned Fountain level, and `GetTotalBuff` adds the current level of each owned scene skin, equipped or not. The client reads skin ownership from the warehouse's skin list, not its building stacks or the map's equipped list.
+
+`python .dsh/build-island.py` generates `js/island-buffs.json` from the mined building, scene and `buff_config` tables. The importer sums the game's integer amounts and divides by `CommonDefine.DivisorPercent` (100). Only `BuffAddValueType.AddPercent` entries become ledger proposals. Unknown contributor IDs or levels leave the Island buff totals unconfirmed.
+
 ## Share links and compression
 
 A user-supplied Kingshot chat maximum-length specimen contains 379 Unicode code points, 131 non-BMP emoji, 510 UTF-16 code units and 772 UTF-8 bytes. This is **consistent with** a 512 UTF-16-code-unit message cap (two units spare), but does not independently prove the cap, or whether URL auto-linking and fragment preservation have the same limit. All-ASCII base64url costs one UTF-16 unit per character. The compact prefix `dey.ci/island#` is 14 characters, leaving 498 payload characters and at most 373 encoded binary bytes; `https://dey.ci/island#` is 22 characters, leaving 490 and at most 367 bytes. A user tested pasting a full 512-character ASCII URL into Kingshot chat successfully. Kingshot chat does not make URLs clickable, so prefer `dey.ci/island#` for the in-game copy action (498 payload characters, up to 373 decoded bytes), with a full `https://` URL as the regular external sharing option. Reserve payload space for version and metadata. Actual copy/paste preservation of a scheme-less URL containing a fragment should still be checked in-game.

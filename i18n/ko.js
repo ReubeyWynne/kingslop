@@ -1749,6 +1749,7 @@ window.__BH_I18N_DATA["ko"] = {
   "import.capture.classPaid": "승급 완료",
   "import.capture.checkTime": "이전 값 또는 날짜 불명",
   "import.island.title": "섬",
+  "import.island.buffs": "섬 버프",
   "import.island.summary": "배치됨: {placed} · 창고 더미: {stacks}",
   "import.island.open": "섬 사본 열기",
   "import.queued": "대기 중",

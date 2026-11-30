@@ -96,6 +96,11 @@ for (const format of ['pcap', 'pcapng']) {
     warnings: [],
   });
 
+  const buffs = await readCapture(makeCapture({ format, accounts: [{ sections: ['island'], islandCase: 'buffs' }] }));
+  assert.deepEqual(buffs.warnings, []);
+  assert.deepEqual(buffs.accounts[0].sections.island.ownedSkins, [{ id: 8511, level: 2 }]);
+  assert.deepEqual(buffs.accounts[0].sections.island.skins, [{ scene: 1, id: 8501 }]);
+
   const full = await readCapture(makeCapture({ format, accounts: [{ sections: ['island'], islandCase: 'full' }] }));
   const placements = full.accounts[0].sections.island.buildings;
   assert.deepEqual(full.warnings, []);

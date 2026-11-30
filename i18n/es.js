@@ -1750,6 +1750,7 @@ window.__BH_I18N_DATA["es"] = {
   "import.capture.classPaid": "Ascenso completado",
   "import.capture.checkTime": "Anterior o sin fecha",
   "import.island.title": "La isla",
+  "import.island.buffs": "Bonificaciones de la isla",
   "import.island.summary": "Colocados: {placed} · Lotes en almacén: {stacks}",
   "import.island.open": "Abrir una copia de la isla",
   "import.queued": "En espera",

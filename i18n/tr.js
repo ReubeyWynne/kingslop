@@ -1748,6 +1748,7 @@ window.__BH_I18N_DATA["tr"] = {
   "import.capture.classPaid": "Terfi tamamlandı",
   "import.capture.checkTime": "Daha eski veya tarihsiz",
   "import.island.title": "Ada",
+  "import.island.buffs": "Ada bonusları",
   "import.island.summary": "Yerleştirilen: {placed} · Depo yığınları: {stacks}",
   "import.island.open": "Ada kopyasını aç",
   "import.queued": "Sırada",

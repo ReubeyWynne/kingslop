@@ -12,7 +12,7 @@ const { accounts, warnings } = await readCapture(file.stream(), { signal });
 
 Each `accounts` entry has a capture-local `id`, optional display `name` and `kingdom`, and a `sections` object. Sections `backpack`, `heroGear`, `governor`, `heroes`, `masters`, `academy` and `warAcademy` hold `at` and `rows` keyed by numeric game catalogue IDs. `at` is the packet time in epoch milliseconds or `null`.
 
-`sections.island` holds `at`, `buildings: [{ id, x, y, level?, facing? }]` and `warehouse: [{ id, count, level? }]`. It can also include `clearing: [{ id, value }]`, `cleared: boolean` and `skins: [{ scene, id }]`. Coordinates and numeric IDs are the game's, not site slugs. Layouts seen while visiting other players and incremental Island updates do not count as snapshots.
+`sections.island` holds `at`, `buildings: [{ id, x, y, level?, facing? }]` and `warehouse: [{ id, count, level? }]`. It can also include `clearing: [{ id, value }]`, `cleared: boolean`, equipped `skins: [{ scene, id }]` and `ownedSkins: [{ id, level? }]`. The reader retains each ID, coordinate and level as observed. It does not retain skin upgrade timers, calculate buffs or treat other players' layouts and incremental updates as snapshots.
 
 The reader reports the latest complete account snapshot that it can attribute for each section. It does not treat updates as snapshots or infer values for absent fields.
 

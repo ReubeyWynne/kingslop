@@ -1760,6 +1760,7 @@ window.__BH_I18N_DATA["id"] = {
   "import.capture.classPaid": "Peningkatan kelas selesai",
   "import.capture.checkTime": "Lebih lama atau tanpa tanggal",
   "import.island.title": "Pulau",
+  "import.island.buffs": "Bonus pulau",
   "import.island.summary": "Terpasang: {placed} · Tumpukan di gudang: {stacks}",
   "import.island.open": "Buka salinan pulau",
   "import.queued": "Menunggu",

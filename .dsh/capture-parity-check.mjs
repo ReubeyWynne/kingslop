@@ -20,6 +20,7 @@ function island(body) {
     })),
     warehouse: rows(warehouse.building_infos).map(row => fields(row, { bid: 'id', level: 'level', count: 'count' })),
   };
+  if (isCollection(warehouse.skin_infos)) section.ownedSkins = rows(warehouse.skin_infos).map(row => fields(row, { id: 'id', level: 'level' }));
   if (isCollection(map.open_space_infos)) section.clearing = rows(map.open_space_infos).map(({ id, value }) => ({ id, value }));
   if (isCollection(map.skin_infos)) section.skins = rows(map.skin_infos).map(({ scene_id, skin_id }) => ({ scene: scene_id, id: skin_id }));
   if (typeof map.is_fell_all_tree === 'boolean') section.cleared = map.is_fell_all_tree;
@@ -92,7 +93,7 @@ for (let i = 0; i < files.length; i += 2) {
   const actual = await readCapture(createReadStream(files[i])), references = await expected(files[i + 1]);
   assert(references.length > 0, 'No supported reference snapshots');
   assert.equal(actual.accounts.length, references.length, 'Authenticated accounts agree');
-  let sections = 0, facts = 0, islandBuildings = 0, islandWarehouse = 0;
+  let sections = 0, facts = 0, islandBuildings = 0, islandWarehouse = 0, islandOwnedSkins = 0;
   for (const { sections: got } of actual.accounts) {
     const index = references.findIndex(want => matches(got, want));
     const disagreeing = references.length === 1 ? Object.keys(references[0]).filter(s => !matches(
@@ -103,7 +104,8 @@ for (let i = 0; i < files.length; i += 2) {
     facts += Object.values(got).reduce((count, section) => count + (section.rows?.length ?? 0), 0);
     islandBuildings += got.island?.buildings.length ?? 0;
     islandWarehouse += got.island?.warehouse.length ?? 0;
+    islandOwnedSkins += got.island?.ownedSkins?.length ?? 0;
   }
   console.log(`Private pair ${i / 2 + 1}: ${actual.accounts.length} account(s), ${sections} snapshots, ${facts} rows, `
-    + `${islandBuildings} Island placements and ${islandWarehouse} Island warehouse rows match; ${actual.warnings.length} warnings.`);
+    + `${islandBuildings} Island placements, ${islandWarehouse} warehouse rows and ${islandOwnedSkins} owned scene skins match; ${actual.warnings.length} warnings.`);
 }

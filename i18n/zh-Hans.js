@@ -1749,6 +1749,7 @@ window.__BH_I18N_DATA["zh-Hans"] = {
   "import.capture.classPaid": "已晋升",
   "import.capture.checkTime": "较旧或日期不明",
   "import.island.title": "岛屿",
+  "import.island.buffs": "岛屿增益",
   "import.island.summary": "已放置：{placed} · 仓库堆叠：{stacks}",
   "import.island.open": "打开岛屿副本",
   "import.queued": "排队中",

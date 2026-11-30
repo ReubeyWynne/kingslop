@@ -8,6 +8,7 @@ import IslandModel from '../island-model.mjs';
 import { islandBoard, thumb, loadScript } from '../island-board.mjs';
 import { projectIsland } from '../island-capture.mjs';
 import { OPEN_ISLAND_COPY, takeIslandCopy } from '../island-handoff.mjs';
+import islandBuffs from '../island-buffs.json' with { type: 'json' };
 
 const DATA = globalThis.ISLAND_DATA, N = DATA.size, ORIGIN = DATA.origin;
 const BY_ID = new Map(DATA.pieces.map(piece => [piece.id, piece]));
@@ -19,6 +20,7 @@ const BLANK = { pieces: [[27 * N + 27, FOUNTAIN, 0]], surfaces: [] };
 function read(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
 const fmt = new Intl.NumberFormat('en-GB').format;
+const fmtBuff = new Intl.NumberFormat('en-GB', { style: 'percent', maximumFractionDigits: 2 }).format;
 const dateFmt = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const capText = d => !d.limit ? '' : d.limit === 1 ? 'One per island.' : 'Up to ' + fmt(d.limit) + ' per island.';
 const ownKey = d => 'island-piece-' + d.id;
@@ -71,6 +73,13 @@ Alpine.data('island', (artBase, examplesSrc) => {
     destroy() {
       document.removeEventListener(OPEN_ISLAND_COPY, onCapture);
       if (board) board.destroy();
+    },
+
+    get savedBuffRows() {
+      const buffs = Alpine.store('ledger').snapshot?.island?.buffs;
+      return Object.entries(buffs || {}).map(([id, value]) => ({
+        id, label: islandBuffs.attributes[id]?.[0] || `Buff #${id}`, value: fmtBuff(value / 100)
+      }));
     },
 
     /* The capture only creates a local draft. Adopting it never writes player inventory. */
@@ -231,7 +240,10 @@ Alpine.data('island', (artBase, examplesSrc) => {
       const prosperity = level?.prosper ?? (p.level == null && !evidence ? d.prosper : null);
       const turnable = model.canTurn(p.id);
       if (fountain) notes.push({ text: 'The Fountain is fixed in a plan.' });
-      else if (d.effect) notes.push(placedN > d.effect ? { warn: true, text: placedN + ' on this plan, and only ' + (d.effect === 1 ? 'the first adds' : 'the first ' + d.effect + ' add') + ' its buff.' } : { text: 'The first ' + (d.effect === 1 ? 'copy adds' : d.effect + ' copies add') + ' its buff; more are decoration.' });
+      else if (d.effect) notes.push({
+        warn: placedN > d.effect,
+        text: d.effect === 1 ? 'Only the highest-level placed copy contributes.' : 'Up to ' + fmt(d.effect) + ' of the highest-level placed copies contribute.'
+      });
       if (!fountain && d.limit) notes.push(placedN > d.limit ? { warn: true, text: capText(d) + ' This plan has ' + fmt(placedN) + '.' } : { text: capText(d) });
       if (d.archived) notes.push({ text: 'Not listed in the game’s current decoration catalogue.' });
       if (own !== null && placedN > own) notes.push({ warn: true, text: 'You own ' + own + '; this plan uses ' + placedN + '.' });

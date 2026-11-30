@@ -103,9 +103,11 @@ const islandBuildings = list({
   && Number.isSafeInteger(row.point?.x) && Number.isSafeInteger(row.point?.y), 7200);
 const islandWarehouse = list({ 0: num('id'), 1: num('level'), 2: num('count') },
   (row) => validId(row) && optionalNumber(row.level) && nonnegative(row.count), 4096);
-// Only the building lists and map state are portable. Skip shop, items, NPCs and other incidental data.
+const islandOwnedSkins = list({ 0: num('id'), 1: num('level') },
+  (row) => validId(row) && optionalNumber(row.level), 128);
+// Only building and skin facts are portable. Skip timers, shop, items and NPCs.
 const islandSchema = { 0: nested('island', {
-  0: nested('inventory', { 0: ['warehouse', islandWarehouse] }),
+  0: nested('inventory', { 0: ['warehouse', islandWarehouse], 2: ['ownedSkins', islandOwnedSkins] }),
   1: nested('map', {
     0: ['buildings', islandBuildings],
     1: ['clearing', list({ 0: num('id'), 1: num('value') },
@@ -125,6 +127,7 @@ function islandSection(at, snapshot) {
     at, ...map,
     buildings: map.buildings.map(({ point, ...row }) => ({ ...row, ...point })),
     warehouse: inventory.warehouse,
+    ...(inventory.ownedSkins === undefined ? {} : { ownedSkins: inventory.ownedSkins }),
   };
 }
 

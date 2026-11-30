@@ -59,6 +59,10 @@ store.setResearchSpeed(65.3);              // null forgets it
 store.research(); // { levels: { a3092: 5, w7001: 3 }, provenance, speed: 65.3 }
 ```
 
+`store.islandBuffs()` reads `island.buffs` and `island.provenance`. Buff keys are the game's attribute IDs as strings, and values are percentages, such as `1.5` for 1.5%. Missing entries are unknown. A reviewed capture can record 0% when a previously saved buff no longer applies. Older saves without `island` remain valid.
+
+Island buffs are separate contributions, not account totals. Do not add them to the game's Bonus Overview, combat stats or observed speed totals. Editing or adopting a planner layout never changes them.
+
 Building levels serve the Town Centre. `buildings.levels` maps a building ID (`town-center`, `embassy`, `barracks`, `range`, `stable`, `command-center`, `infirmary`, `war-academy`, `academy`, as in `_data/buildings.json`) to the game's own level ID: `0` (not built), `1`…`30`, `30-1`…`30-4`, `TG 1`, `TG1-1`…`TG1-4`, … `TG 10` (`PlayerLedger.buildingLevel` checks one). Each level has its own entry in `buildings.provenance`. A building missing from the map has not been counted yet. Building requirements (`BUILDING-REQUIREMENTS.md`) also writes the other buildings a prerequisite names, by their `_data/building_paths.json` id (`sawmill`, `quarry`, `storehouse` …), with a numbered copy as `house-1`, `house-3`; the Town Centre and its planner read only the nine above. Truegold, Tempered Truegold and the four resources stay ordinary inventory balances. Upgrade priorities live in `preferences.buildings`: `tiers` maps a building to 1 (Lead), 2 (Keep up), 3 (Spare) or 0 (Skip), and `order` is the tie-break order. Missing entries take the defaults in `BuildingSpend.DEFAULT_TIERS`. Saves without a `buildings` key stay valid.
 
 ```js
@@ -121,7 +125,7 @@ Screenshot imports write only confirmed fields. The history records the original
 | `pets` | `petDelta` |
 | `governor` | `governorGearDelta`, `governorCharmsDelta` |
 | `bonus-overview` | `overviewDelta` |
-| `capture` | `inventoryDelta`, `itemDelta`, `governorGearDelta`, `governorCharmsDelta`, `heroesDelta`, `mastersDelta`, `researchDelta` |
+| `capture` | `inventoryDelta`, `itemDelta`, `governorGearDelta`, `governorCharmsDelta`, `heroesDelta`, `mastersDelta`, `researchDelta`, `islandBuffsDelta` |
 
 Screenshot delta entries are `{ before, after }`, keyed by the item, piece, slot or row. For pets, a level marks the pet tamed and retains its Advance only if the level is unchanged. A confirmed screenshot cannot overwrite its previous import. A Bonus Overview file can add complete rows if those rows were not previously recorded for that hash. Battle Details go to the simulator draft and do not enter ledger history or backups. See [File import](SCREENSHOT-IMPORT.md).
 

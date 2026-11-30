@@ -27,6 +27,13 @@ html[data-page="island"] {
 .island-intro { padding: var(--space-l) 0 var(--space-m); }
 .island-intro h1 { font-size: clamp(2.2rem, 1.2rem + 5vw, 4rem); line-height: 1.05; }
 
+.island-saved-buffs { margin-block-end: var(--space-m); }
+.island-saved-buffs summary { padding-block: .45rem; }
+.island-saved-buffs summary bdi { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.island-saved-buffs dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .25rem 1rem; margin: .5rem 0 0; }
+.island-saved-buffs dl > div { display: flex; justify-content: space-between; gap: .75rem; padding-block: .2rem; border-block-end: 1px solid var(--signal-line); }
+.island-saved-buffs dd { margin: 0; color: var(--amber); font-variant-numeric: tabular-nums; }
+
 /* The board runs edge to edge and fills the screen under the topbar. */
 .island-work { margin-inline: calc(50% - 50vw); }
 .island-board { position: relative; height: calc(100svh - var(--topbar-h)); min-height: 30rem; max-height: 64rem; overflow: hidden; background: var(--island-sea); border-block: 1px solid var(--signal-line); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

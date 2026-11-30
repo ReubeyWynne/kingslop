@@ -2125,6 +2125,7 @@ window.__BH_I18N_DATA["en"] = {
   "import.capture.classPaid": "Class paid",
   "import.capture.checkTime": "Earlier or undated",
   "import.island.title": "The Island",
+  "import.island.buffs": "Island buffs",
   "import.island.summary": "Placed: {placed} · Warehouse stacks: {stacks}",
   "import.island.open": "Open Island copy",
   "import.queued": "Queued",

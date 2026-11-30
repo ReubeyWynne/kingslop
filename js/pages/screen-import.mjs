@@ -126,7 +126,8 @@ const CAPTURE_GROUPS = {
   governor: ['import.screen.governor', 'Governor Profile'],
   heroes: ['nav.heroes', 'Heroes'],
   masters: ['masters.title', 'Masters'],
-  research: ['research.title', 'Research']
+  research: ['research.title', 'Research'],
+  islandBuffs: ['import.island.buffs', 'Island buffs']
 };
 const CAPTURE_FIELDS = {
   level: ['directory.level', 'Level'],
@@ -139,6 +140,7 @@ const CAPTURE_FIELDS = {
 
 function captureValue(row, value) {
   if (value == null) return '—';
+  if (row.kind === 'islandBuffs') return number(value / 100, { style: 'percent', maximumFractionDigits: 2 });
   if (typeof value === 'number') return row.kind === 'inventory' && row.id.startsWith('speedup-') ? duration(value) : fmt(value);
   const parts = [];
   for (const key of Object.keys(row.value)) {
@@ -261,7 +263,7 @@ Alpine.data('screenImport', () => {
         const choice = group.choices.find(option => String(option.id) === state.gear[group.type]);
         if (choice) rows.push(...choice.rows);
       }
-      state.review = reviewCapture(rows, snapshot, account.hash);
+      state.review = reviewCapture(rows, snapshot, account.hash, account.legacyHash);
       for (const row of state.review.rows) {
         const unaffected = previousKeys?.has(row.key) && !(row.kind === 'heroGear' && row.id.startsWith(changedSet + '-'));
         if (unaffected ? state.selected.has(row.key) : !row.conflict) next.add(row.key);

@@ -16,12 +16,16 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
   page.on('pageerror', error => errors.push(error.message));
   context.on('request', request => requests.push([request.url(), request.method(), request.postData()]));
   await page.addInitScript(({ key, original }) => {
-    if (localStorage.getItem(key) === null) localStorage.setItem(key, original);
+    if (!sessionStorage.getItem('island-ui-seeded')) {
+      localStorage.setItem(key, original);
+      sessionStorage.setItem('island-ui-seeded', 'true');
+    }
     localStorage.setItem('bh:island-taught:v1', 'true');
   }, { key, original });
 
   const readPlan = () => page.evaluate(key => localStorage.getItem(key), key);
   const inventory = () => page.evaluate(() => PlayerLedger.shared().snapshot().inventory);
+  const buffs = () => page.evaluate(() => PlayerLedger.shared().islandBuffs().buffs);
   const capture = page.locator('[data-import="capture"]');
   const card = capture.locator('[data-import="island"]');
   const openCopy = card.getByRole('button', { name: 'Open Island copy' });
@@ -93,6 +97,7 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await page.locator('.island-import').click();
     await attach('island-on-this-page.pcap', { accounts: [{ sections: ['island'] }] });
     assert(!await save.isVisible(), 'an Island-only capture has no account ledger Save');
+    assert(!await capture.locator('[data-capture-group="islandBuffs"]').count());
     await openCopy.click();
     await imported.waitFor();
     assert(await imported.evaluate(button => document.activeElement === button), 'the inbox returns focus to the opened copy');
@@ -132,6 +137,54 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await details.locator('[data-island-stock]').filter({ hasText: 'Reservoir' }).waitFor();
     await details.getByRole('button', { name: 'Close' }).click();
     await page.screenshot({ path: path.join(output, 'capture-board-320.png') });
+
+    await page.evaluate(key => localStorage.removeItem(key), key);
+    await page.reload();
+    await page.waitForFunction(() => window.Alpine?.store('ledger')?.ready);
+    const savedBuffs = page.locator('[data-island-buffs]');
+    const buffGroup = capture.locator('[data-capture-group="islandBuffs"]');
+    const buffRow = id => buffGroup.locator(`[data-capture-row="islandBuffs:${id}"]`);
+    const savedBuff = id => savedBuffs.locator(`[data-island-buff="${id}"]`);
+    const showPage = () => page.getByRole('button', { name: 'Leave full screen and show the page' }).click();
+
+    await page.locator('.island-import').click();
+    await attach('island-buffs.pcap', { accounts: [{ sections: ['island'], islandCase: 'buffs' }] });
+    await buffGroup.locator('summary', { hasText: 'Island buffs' }).click();
+    await buffRow('10101').waitFor();
+    assert.match(await buffRow('10101').innerText(), /Infantry Attack/);
+    assert.equal(await buffRow('10101').locator('strong').innerText(), '1.5%');
+    assert.equal(await buffRow('10115').locator('strong').innerText(), '2%');
+    assert(await save.isVisible() && await save.isDisabled(), 'buffs require confirmation of the ledger destination');
+    await page.screenshot({ path: path.join(output, 'capture-buff-review-320.png') });
+
+    await openCopy.click();
+    await imported.waitFor();
+    assert.deepEqual(await buffs(), {}, 'opening a calculable copy does not save its buffs');
+    assert.equal(await readPlan(), null);
+    await owner.getByRole('button', { name: 'Back to mine' }).click();
+    await showPage();
+    assert(!await savedBuffs.isVisible(), 'the page does not present unsaved percentages as saved buffs');
+    await page.locator('.island-import').click();
+    await page.locator('[data-import="capture-confirm"]').check();
+    await save.click();
+    await page.locator('.import-close').click();
+    await savedBuffs.waitFor();
+    assert(!await savedBuff('10101').isVisible(), 'the page keeps the full list collapsed above the board');
+    await savedBuffs.locator('summary').click();
+    assert.equal((await buffs())['10101'], 1.5);
+    assert.match(await savedBuff('10101').innerText(), /^Infantry Attack\s+1\.5%$/);
+    assert.equal(await savedBuff('10115').locator('dd').innerText(), '2%');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    assert.equal(await readPlan(), null, 'saving Island buffs does not adopt a plan');
+    assert.deepEqual(await inventory(), confirmedInventory, 'saving Island buffs does not change inventory');
+    await page.screenshot({ path: path.join(output, 'saved-island-buffs-320.png') });
+
+    await page.locator('.island-import').click();
+    await page.locator('[data-import="undo"]').click();
+    await savedBuffs.waitFor({ state: 'hidden' });
+    assert.deepEqual(await buffs(), {}, 'undo clears first-time Island buffs from the ledger and page');
+    assert.equal(await readPlan(), null);
+
     const unsafe = requests.slice(start).filter(([url, method, body]) => {
       const { origin: host, pathname } = new URL(url);
       const font = host === 'https://fonts.googleapis.com' && pathname === '/css2' ||

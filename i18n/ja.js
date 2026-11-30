@@ -1749,6 +1749,7 @@ window.__BH_I18N_DATA["ja"] = {
   "import.capture.classPaid": "昇級済み",
   "import.capture.checkTime": "保存値より古い、または日時不明",
   "import.island.title": "島",
+  "import.island.buffs": "島のバフ",
   "import.island.summary": "配置済み: {placed} · 倉庫のスタック: {stacks}",
   "import.island.open": "島のコピーを開く",
   "import.queued": "待機中",

@@ -49,11 +49,13 @@ Choose or drop a `.pcap` or `.pcapng` of your own game session, up to 256 MiB. I
 | Heroes | Owned catalogue heroes, base level, star tier, widget level and observed Expedition skill levels. Training level does not replace base level. |
 | Masters | Affinity, Relationship Advancement, the four configured skill levels and the Special Research level where observed. The talent is not one of the four skills. |
 | Research | Completed Academy and War Academy levels. The capture does not set a queued research level or research speed. |
-| The Island | **Open Island copy** previews placed buildings and surfaces, with observed levels and facing. Open the details to check warehouse stacks and unmapped entries. Island layouts do not change the player ledger. |
+| The Island | **Island buffs** proposes percentages from placed decorations, the Fountain and owned scenery. Review and save them as separate ledger facts. **Open Island copy** previews the layout and warehouse without changing the ledger. |
 
 The lazily loaded `js/capture-import-worker.mjs` streams the file into the [portable reader](packages/kingshot/README.md). It returns only supported account snapshots and warnings. The inbox does not upload the file or put it in IndexedDB. Leaving the page clears pending capture reviews.
 
 Use **Open Island copy** to inspect or edit the layout without replacing the saved plan. Opening it from another page transfers only the Island snapshot through one-time storage in this tab. If the capture also has account values that you want to keep, save those before opening the copy. Use **Replace saved plan** in the Island details to adopt the copy, or **Back to mine** to keep the previous plan. Warehouse stacks do not say how many copies you own, since some copies can already be placed.
+
+Saved percentages appear under **Saved Island buffs** in the Island's Page view. The importer skips the buff totals if it cannot identify a contributor or read its level. It can still open the layout. Stored building stacks do not grant buffs, and flat bonuses such as deployment capacity do not enter the percentage list.
 
 `js/capture-proposals.mjs` uses `_data/capture-catalogue.json`. Regenerate it with `python .dsh/build-capture-data.py` and the sibling `game-of-kingshot-re/data` tables, or pass that directory as an argument. The catalogue contains selected mined IDs, labels and level bounds, not the full client tables or any observed player data.
 

@@ -1749,6 +1749,7 @@ window.__BH_I18N_DATA["de"] = {
   "import.capture.classPaid": "Aufstieg abgeschlossen",
   "import.capture.checkTime": "Älter oder ohne Datum",
   "import.island.title": "Die Insel",
+  "import.island.buffs": "Inselboni",
   "import.island.summary": "Platziert: {placed} · Stapel im Lager: {stacks}",
   "import.island.open": "Inselkopie öffnen",
   "import.queued": "Wartet",

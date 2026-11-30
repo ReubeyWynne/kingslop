@@ -70,6 +70,17 @@ function islandInfo(variant) {
   if (variant === 'empty') return struct({ 0: struct({ 0: rows() }), 1: struct({ 0: rows(), 1: rows(), 2: rows(), 6: 0 }) });
   if (variant === 'partial') return struct({ 0: struct({}), 1: struct({ 0: rows() }) });
   if (variant === 'minimal') return struct({ 0: struct({ 0: rows() }), 1: struct({ 0: rows() }) });
+  if (variant === 'buffs') return struct({
+    0: struct({
+      0: rows(struct({ 0: 7008, 1: 10, 2: 2 })),
+      2: rows(struct({ 0: 8511, 1: 2, 2: 1700000000, 3: 1700000100 })),
+    }),
+    1: struct({
+      0: rows(placement(7000, 45, 45, 3, 0), placement(7008, 52, 45, 1, 0), placement(7008, 56, 45, 3, 0)),
+      2: rows(struct({ 0: 1, 1: 8501 })),
+    }),
+    4: 1,
+  });
   const buildings = variant === 'full'
     ? rows(...Array.from({ length: 2395 }, (_, i) => placement(7062, 45 + i % 60, 104 - Math.floor(i / 60), 1, 0)))
     : variant === 'malformed' ? rows(struct({ 0: 7000, 2: struct({ 0: 45 }) }))

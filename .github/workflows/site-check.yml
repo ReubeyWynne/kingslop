@@ -462,6 +462,7 @@ jobs:
               - island/**
               - js/island*.js
               - js/island*.mjs
+              - js/island-buffs.json
               - js/pages/island.mjs
               - css/island.css
               - img/island/**
