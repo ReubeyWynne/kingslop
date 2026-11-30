@@ -1,6 +1,6 @@
 # Seasonal events
 
-`/seasonal/` opens the current event. Since 11 November 2026 that is Fantasy Theater, which `/seasonal/fantasy-theater/` also opens; the Halloween candy calculator stays at `/seasonal/halloween-party/`, linked from the foot of the Fantasy Theater page. There is no event listing. The Seasonal navigation, carousel and footer links are unchanged.
+`/seasonal/` opens the current event. Since 11 November 2026 that is Fantasy Theater, which `/seasonal/fantasy-theater/` also opens; the Halloween candy calculator stays at `/seasonal/halloween-party/`, linked from the foot of the Fantasy Theater page. There is no event listing. The Seasonal navigation, contents-page row and footer links are unchanged.
 
 ## Fantasy Theater
 

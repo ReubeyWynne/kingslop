@@ -58,7 +58,7 @@ await withBrowser({ root: path.resolve('_site'), launchOptions: { channel: 'chro
   }, keys);
   const url = origin + '/?lang=es#yours';
   const picker = page.locator('#save-slots');
-  const trigger = page.locator('#page-deck [data-save-slots-open]');
+  const trigger = page.locator('#page-contents [data-save-slots-open]');
   const ready = () => page.waitForFunction(() => window.Alpine?.store('ledger')?.ready);
   const open = async () => {
     await page.locator('#ledger-btn').click();

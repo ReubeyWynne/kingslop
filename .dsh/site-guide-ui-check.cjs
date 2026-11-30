@@ -1,12 +1,12 @@
-// The guide's two notes (js/pages/site-guide.mjs): the page note teaches the deck's
-// swipe (or ❧ and the arrow keys), the rail note teaches the scrubber; each
-// leaves once the reader does what it teaches, and #site-guide brings both back.
+// The guide (js/pages/site-guide.mjs): the note teaches the swipe that calls up
+// the pill (or ❧ and the arrow keys) and leaves once the reader does it; the
+// door follows; #site-guide brings the note back.
 //
 //   node .dsh/site-guide-ui-check.cjs   (after building the site into _site)
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { withBrowser } = require('./lib/browser-harness.cjs');
 const root = path.resolve('_site'), output = path.resolve('.dsh/guide-preview');
-const note = '#site-guide', rail = '#guide-rail', door = '#site-door';
+const note = '#site-guide', door = '#site-door';
 const shown = (page, selector) => page.locator(selector).evaluate(el => !el.hidden && getComputedStyle(el).display !== 'none');
 const state = page => page.evaluate(() => JSON.parse(localStorage.getItem('bh:guide') || '{}'));
 
@@ -14,12 +14,12 @@ withBrowser({ root }, async ({ browser, origin }) => {
   fs.mkdirSync(output, { recursive: true });
   const errors = [];
 
-  // Phone: the note waits a moment, shows the swipe, and retires when the deck opens.
+  // Phone: the note waits a moment, shows the swipe, and retires when the swipe calls up the pill.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   let page = await phone.newPage();
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(origin + '/bear-hunt/?lang=en');
-  await page.waitForFunction(() => document.querySelector('#ledger-btn').getAttribute('aria-controls') === 'page-deck');
+  await page.waitForFunction(() => document.querySelector('#ledger-btn').getAttribute('aria-controls') === 'page-contents');
   assert.equal(await shown(page, note), false, 'the note waits before it shows');
   await page.waitForSelector(note + ':not([hidden])', { timeout: 6000 });
   assert.equal(await page.locator(note).getAttribute('data-input'), 'touch');
@@ -34,19 +34,13 @@ withBrowser({ root }, async ({ browser, origin }) => {
     assert(box.y + box.height <= c.y, 'the note sits above the import chip');
   }
   await page.screenshot({ path: path.join(output, 'note-390.png') });
-  await page.locator('#ledger-btn').click();
-  // The deck tells the guide it is open once the page has shrunk into its card.
-  await page.waitForFunction(() => document.documentElement.classList.contains('deck-settled') && !document.documentElement.classList.contains('deck-morph'));
-  assert.equal(await shown(page, note), false, 'opening the deck retires the note');
-  assert.equal(await shown(page, rail), true, 'the rail note shows on the first open');
-  assert.equal(await page.locator('.deck-rail').evaluate(el => el.classList.contains('is-waking')), true);
-  await page.waitForFunction(() => document.documentElement.classList.contains('deck-settled') && !document.documentElement.classList.contains('deck-morph'));
-  await page.screenshot({ path: path.join(output, 'rail-390.png') });
-  const pip = await page.locator('.deck-pip').nth(4).boundingBox();
-  await page.mouse.click(pip.x + pip.width / 2, pip.y + pip.height / 2);
-  assert.equal(await shown(page, rail), false, 'a scrub retires the rail note');
-  assert.deepEqual(await state(page), { swipe: 'done', rail: 'done' });
-  await page.locator('.deck-close').click();
+  const cdp = await phone.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 300 }] });
+  for (let step = 1; step <= 10; step++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 300 - step * 18, y: 302 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(await page.locator('#page-pill').evaluate(el => el.classList.contains('is-up')), true);
+  assert.equal(await shown(page, note), false, 'the swipe retires the note');
+  assert.deepEqual(await state(page), { swipe: 'done' });
   await page.reload();
   await page.waitForSelector(door + ':not([hidden])', { timeout: 6000 });
   assert.equal(await shown(page, note), false, 'a retired note stays away; the door comes next');
@@ -65,12 +59,12 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.waitForTimeout(3500);
   assert.equal(await shown(page, note) || await shown(page, door), false, 'nothing comes back once answered');
 
-  // "Show me how" in the deck closes it and brings the note back.
+  // "how to read this site" on the contents page closes it and brings the note back.
   await page.locator('#ledger-btn').click();
-  assert.equal(await shown(page, rail), false);
-  await page.locator('.deck-guide').click();
-  await page.waitForFunction(() => !document.getElementById('page-deck').open);
-  assert.equal(await shown(page, note), true, 'show me how brings the note back');
+  await page.locator('#page-contents.is-on').waitFor();
+  await page.locator('#page-contents .contents-guide').click();
+  await page.waitForFunction(() => !document.getElementById('page-contents').open);
+  assert.equal(await shown(page, note), true, 'the guide link brings the note back');
   await page.locator('#site-guide .site-guide-done').click();
   assert.equal(await shown(page, note), false);
   assert.equal((await state(page)).swipe, 'done');
@@ -79,9 +73,15 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.locator(door + ' a[href$="upgrade-priority/"]').click();
   await page.waitForURL(/upgrade-priority/);
   assert.equal((await state(page)).door, 'done');
+  await page.close();
+
+  // Opening the contents page retires the note too.
+  page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+  await page.goto(origin + '/events/?lang=en');
+  await page.waitForSelector(note + ':not([hidden])', { timeout: 6000 });
   await page.locator('#ledger-btn').click();
-  await page.waitForFunction(() => document.documentElement.classList.contains('deck-settled') && !document.documentElement.classList.contains('deck-morph'));
-  assert.equal(await shown(page, rail), true, 'replay brings the rail note back too');
+  await page.locator('#page-contents.is-on').waitFor();
+  assert.equal(await shown(page, note), false, 'opening the contents page retires the note');
   await page.close();
 
   // A note never acted on stops after three visits.
@@ -94,7 +94,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
   }
   await page.close();
 
-  // Laptop: the deck still opens from ❧, and the note names ❧ and the arrow keys.
+  // Laptop: the contents page still opens from ❧, and the note names ❧ and the arrow keys.
   page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(origin + '/heroes/?lang=en');
@@ -142,5 +142,5 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.close();
 
   assert.deepEqual(errors, []);
-  console.log('Guide: swipe note waits, shows by input, retires on deck or ledger, caps at three visits; rail note retires on a scrub; the door saves generation and role, follows got it or a later visit, and retires on a way in or just looking; replay from the deck and #site-guide; 10 languages at 320px.');
+  console.log('Guide: swipe note waits, shows by input, retires on the swipe or the contents page, caps at three visits; the door saves generation and role, follows got it or a later visit, and retires on a way in or just looking; replay from the contents page and #site-guide; 10 languages at 320px.');
 }).catch(error => { console.error(error); process.exitCode = 1; });

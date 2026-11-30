@@ -1,6 +1,6 @@
 /* events.css — shared multi-event chrome for the dey.ci guide site.
    Loaded on every page (home, bear-hunt, vikings-vengeance, swordland-showdown,
-   vip-calculator) after styles.css. Adds: the event switcher, the page deck, the page themes, and the components shared between events (the
+   vip-calculator) after styles.css. Adds: the event switcher, the page nav, the page themes, and the components shared between events (the
    wave/phase ruled rows, the practical checklist). Page-specific components
    live next to their page: home.css (event cards, hover preview), vikings.css
    (troop composition), swordland.css (buildings, scoreboards, matrix, games),
@@ -140,434 +140,6 @@ html, body { overscroll-behavior-x: none; }
 .ledger a.active { color: var(--amber); }
 .ledger a.active::before { content: "\2767 "; }
 
-@property --deck-accent { syntax: '<color>'; inherits: true; initial-value: #F5C851; }
-
-.page-deck {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: var(--ink);
-  background: transparent;
-  isolation: isolate;
-  -webkit-tap-highlight-color: transparent;
-  /* Clip, not hide: a hidden box can still be scrolled by script, and
-     focusing the close button while the sheet sat below the screen
-     scrolled the dialog, so the sheet rose from halfway up. */
-  overflow: hidden;
-  overflow: clip;
-  overscroll-behavior: contain;
-}
-/* The deck is a sheet. The panel carries everything you see and slides up
-   over a shade that dims the page; script moves it with the finger and
-   hands each release to a transform transition, so the motion runs on the
-   compositor and a touch can catch it part-way. Only the panel's position
-   and the shade's opacity change while it moves, never a property that the
-   covers inherit, so a frame never restyles the deck. */
-.deck-shade { position: fixed; inset: 0; background: rgba(5, 8, 13, 0.72); pointer-events: none; }
-.deck-panel {
-  position: absolute;
-  inset: 0;
-  overflow: hidden auto;
-  /* No bounce or stretch at the ends: a drag down from the top is the
-     sheet's own. */
-  overscroll-behavior: none;
-  background: #090d14;
-  /* Sideways for the strip; a drag down belongs to the sheet. When the deck
-     is taller than the screen (a phone on its side) the panel scrolls too,
-     and a drag down pulls the sheet only from the top of that scroll. */
-  touch-action: pan-x;
-}
-.page-deck.is-tall .deck-panel { touch-action: pan-x pan-y; }
-.page-deck.is-moving .deck-panel { will-change: transform; }
-.deck-grabber {
-  position: absolute;
-  z-index: 2;
-  top: max(0.4rem, calc(env(safe-area-inset-top) - 0.6rem));
-  left: 50%;
-  width: 2.25rem;
-  height: 4px;
-  margin-left: -1.125rem;
-  border-radius: 2px;
-  background: rgba(241, 227, 194, 0.22);
-  pointer-events: none;
-}
-.page-deck[data-selected="home"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #F5C851; --deck-ground: #25231b; }
-.page-deck[data-selected="bearhunt"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #AEC878; --deck-ground: #1d2320; }
-.page-deck[data-selected="vikings"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #E08A3C; --deck-ground: #231c19; }
-.page-deck[data-selected="swordland"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #E05555; --deck-ground: #23161c; }
-.page-deck[data-selected="vip"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #C5A3EE; --deck-ground: #201f2e; }
-.page-deck[data-selected="sim"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #88A8F0; --deck-ground: #18202e; }
-.page-deck[data-selected="kvksg"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #5FC8A6; --deck-ground: #132326; }
-.page-deck[data-selected="gear"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #72CBDD; --deck-ground: #16242c; }
-.page-deck[data-selected="heroes"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #E68AB4; --deck-ground: #241c27; }
-.page-deck[data-selected="masters"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #A29BF4; --deck-ground: #1d1c30; }
-.page-deck[data-selected="governor"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #86D48A; --deck-ground: #19241b; }
-.page-deck[data-selected="pets"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #F0907A; --deck-ground: #271b1b; }
-.page-deck[data-selected="buildings"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #D8B08C; --deck-ground: #241e18; }
-.page-deck[data-selected="research"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #D98FE0; --deck-ground: #221a26; }
-.page-deck[data-selected="castle"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #DFAA77; --deck-ground: #27201b; }
-/* The selected page's colours land only on the parts that use them, not on
-   the strip, so a change restyles a handful of elements rather than every
-   cover in the ring. */
-.page-deck :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) {
-  --amber: var(--deck-accent);
-  --amber-dim: color-mix(in srgb, var(--deck-accent) 76%, #090d14);
-  --signal-line: color-mix(in srgb, var(--deck-accent) 35%, transparent);
-}
-/* The ground takes the selected page's colour (its signal, 12% into the
-   night) and moves to the next one as a plain background-color transition.
-   That interpolates in every browser and never dims on the way: stacking a
-   wash per page and cross-fading their opacity did, pulsing the whole
-   screen darker at the midpoint of every change.
-   The fade runs on its own empty, full-screen layer. A plain colour layer
-   is the cheapest thing to redraw; fading the dialog's own background
-   repainted the header, buttons and glow every frame, and Android Chrome
-   sometimes showed a frame with the dialog missing. The accent the header
-   and buttons use switches once rather than fading, so the deck restyles
-   once per change instead of every frame.
-   Selection follows the card in the centre while the strip moves, so
-   the ground drifts with the finger and nothing changes when it stops. */
-.deck-ground {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-color: var(--deck-ground, #090d14);
-  transition: background-color 0.6s ease;
-  will-change: opacity;
-}
-.deck-atmosphere { background: radial-gradient(ellipse 80% 60% at 50% 46%, rgba(241, 227, 194, 0.035), transparent 72%); }
-.page-deck .ascii-ambient > span { opacity: 0.18; }
-.page-deck::backdrop { background: transparent; }
-html.deck-settled { overflow-y: hidden; scrollbar-gutter: stable; }
-/* The deck covers the whole screen, so the page under it is hidden while
-   it rests open. It shows again while the sheet moves, so the sheet rises
-   over the page and slides off it. Android Chrome sometimes draws a frame without the dialog's
-   layers when the selection changes; with the page still painted, that
-   frame showed the page through the deck as a flash. Hidden, the page has
-   no layers to show, frees the memory its own layers held, and the root
-   under the dialog is the deck's own night colour. */
-html.deck-settled, html.deck-settled body { background: #090d14; }
-html.deck-settled body > :not(.page-deck) { visibility: hidden; }
-html.deck-settled body > .save-slots:modal { visibility: visible; }
-.deck-sheet {
-  position: relative;
-  z-index: 1;
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 1rem;
-  padding-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
-}
-.deck-header, .deck-groups, .deck-footer {
-  width: min(90%, 38rem);
-  margin-inline: auto;
-}
-.deck-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-/* The deck's name stays for screen readers (it labels the dialog) but is not shown;
-   the header holds only the Town Centre button and close. */
-.deck-header h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* The Town Centre is not a page in the ring: it holds your inventory, so it is one fixed button beside close. */
-.deck-town { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .7rem; border: 1px solid var(--amber-dim); border-radius: 2px; background: var(--void-2); color: var(--amber); font-size: var(--step--1); font-weight: 700; letter-spacing: .05em; text-decoration: none; white-space: nowrap; }
-.page-deck .deck-close { padding: 0 .7rem; font-size: var(--step--1); font-weight: 700; letter-spacing: .05em; }
-.deck-town svg { width: 1rem; height: 1rem; fill: currentColor; }
-.deck-town:hover, .deck-town:focus-visible, .deck-town[aria-current="page"] { color: var(--ink); border-color: var(--amber); }
-.page-deck button {
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--signal-line);
-  border-radius: 2px;
-  background: var(--void-2);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-}
-.page-deck button:hover, .page-deck button:focus-visible { color: var(--amber); border-color: var(--signal-line); }
-.page-deck :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
-.deck-groups { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.15rem 0.4rem; }
-.deck-groups button {
-  padding: 0.25rem 0.55rem;
-  font-size: var(--step--1);
-  font-weight: 700;
-  letter-spacing: 0.05em;
-}
-.deck-groups button[aria-pressed="true"] { color: var(--amber); border-color: var(--signal-line); }
-/* The strip reaches under the position label and the hint, so a swipe
-   where the thumb naturally rests, below the covers, still moves it.
-   The footer sits on top of the strip and lets touches through to it;
-   only its buttons take taps. */
-.deck-stage {
-  --strip-height: clamp(32rem, 70dvh, 39rem);
-  display: grid;
-  grid-template-columns: 100%;
-  grid-template-rows: calc(var(--strip-height) - 0.75rem) auto auto;
-  row-gap: 1rem;
-  flex-shrink: 0;
-}
-.deck-stage > .deck-footer {
-  grid-column: 1;
-  position: relative;
-  z-index: 1;
-  pointer-events: none;
-}
-.deck-stage > .deck-footer { grid-row: 2; }
-.deck-footer button { pointer-events: auto; }
-.deck-viewport {
-  --card-width: min(76vw, 23rem);
-  position: relative;
-  grid-row: 1 / -1;
-  grid-column: 1;
-  display: flex;
-  align-items: flex-start;
-  gap: clamp(1rem, 4vw, 1.5rem);
-  min-height: 0;
-  padding: 0.75rem calc((100% - var(--card-width)) / 2) 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
-  /* Sideways only: a slightly diagonal swipe on the covers must not be
-     taken by the sheet's vertical scroll and stall the strip. */
-  touch-action: pan-x;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-  direction: ltr;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.deck-viewport::-webkit-scrollbar { display: none; }
-.deck-card {
-  position: relative;
-  flex: 0 0 var(--card-width);
-  width: var(--card-width);
-  height: calc(var(--strip-height) - 1.5rem);
-  display: grid;
-  grid-template-rows: 1fr 1fr;
-  gap: 14rem;
-  padding: clamp(1.25rem, 5vw, 2rem);
-  background: var(--void-2);
-  border: 1px solid var(--amber-dim);
-  border-radius: 3px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-  color: var(--ink);
-  text-decoration: none;
-  scroll-snap-align: center;
-  scroll-margin-inline: 1rem;
-  -webkit-user-drag: none;
-  isolation: isolate;
-  /* The ring holds three copies of every cover. Only the few near the
-     screen are styled, laid out and painted, so opening the deck does not
-     draw forty-odd scenes in its first frame. */
-  content-visibility: auto;
-  --amber: var(--deck-accent);
-  --amber-dim: color-mix(in srgb, var(--deck-accent) 76%, #090d14);
-}
-/* Each cover keeps its own page's colour, whichever card is selected, so
-   covers never recolour as the selection moves. */
-:is(.deck-card, .deck-pip)[data-page="home"] { --deck-accent: #F5C851; }
-:is(.deck-card, .deck-pip)[data-page="bearhunt"] { --deck-accent: #AEC878; }
-:is(.deck-card, .deck-pip)[data-page="vikings"] { --deck-accent: #E08A3C; }
-:is(.deck-card, .deck-pip)[data-page="swordland"] { --deck-accent: #E05555; }
-:is(.deck-card, .deck-pip)[data-page="vip"] { --deck-accent: #C5A3EE; }
-:is(.deck-card, .deck-pip)[data-page="sim"] { --deck-accent: #88A8F0; }
-:is(.deck-card, .deck-pip)[data-page="kvksg"] { --deck-accent: #5FC8A6; }
-:is(.deck-card, .deck-pip)[data-page="gear"] { --deck-accent: #72CBDD; }
-:is(.deck-card, .deck-pip)[data-page="heroes"] { --deck-accent: #E68AB4; }
-:is(.deck-card, .deck-pip)[data-page="masters"] { --deck-accent: #A29BF4; }
-:is(.deck-card, .deck-pip)[data-page="governor"] { --deck-accent: #86D48A; }
-:is(.deck-card, .deck-pip)[data-page="pets"] { --deck-accent: #F0907A; }
-:is(.deck-card, .deck-pip)[data-page="buildings"] { --deck-accent: #D8B08C; }
-:is(.deck-card, .deck-pip)[data-page="research"] { --deck-accent: #D98FE0; }
-:is(.deck-card, .deck-pip)[data-page="castle"] { --deck-accent: #DFAA77; }
-.deck-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--amber) 7%, transparent), transparent 70%);
-}
-.deck-card-copy { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.75rem; min-height: 0; }
-.deck-mark { color: var(--amber-dim); font-size: 2.2rem; line-height: 1; }
-.deck-card-title {
-  min-height: 0;
-  overflow: hidden;
-  align-self: start;
-  max-height: 100%;
-  font-family: var(--display-2);
-  font-weight: 700;
-  font-size: min(var(--step-2), 7vw);
-  line-height: 1.2;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--amber);
-  overflow-wrap: anywhere;
-}
-.deck-card-lede {
-  align-self: end;
-  max-height: 100%;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  font-size: var(--step--1);
-  line-height: 1.45;
-  color: var(--ink-dim);
-}
-/* Title and lede are never scroll boxes of their own. As one (the lede
-   also contained its overscroll) they caught a sideways swipe started on
-   the text, the lower half of the cover where the thumb rests, and the
-   strip never moved. The strip only pans sideways anyway, so they could
-   not be scrolled by touch. */
-.deck-card-action { display: block; margin-top: auto; color: var(--amber); font-size: var(--step--1); }
-.deck-footer { direction: ltr; padding: 0; display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
-.deck-footer button { font-size: 2rem; line-height: 1; }
-.deck-position { min-width: 0; text-align: center; color: var(--ink-dim); font-size: var(--step--1); }
-/* The rail: a mark per page in ledger order, each in its own page's colour,
-   with a little air between the groups. The selected page is a solid
-   diamond, the page you came from a hollow one, the rest small dots; a mark
-   changes glyph, never size or position. The whole rail is the target, so
-   the marks can sit closer than a tap's width: a touch picks the nearest. */
-.deck-locator { flex: 0 1 18rem; min-width: 0; display: grid; justify-items: center; gap: 0.2rem; }
-.deck-rail {
-  pointer-events: auto;
-  touch-action: none;
-  width: 100%;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  font-family: var(--ascii-font);
-  font-size: 1.3rem;
-  line-height: 1;
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.deck-rail:focus-visible { outline-offset: 0; }
-.deck-pip { flex: 1 1 0; text-align: center; color: color-mix(in srgb, var(--deck-accent) 62%, #090d14); }
-.deck-pip-break { margin-inline-start: 0.6rem; }
-.deck-pip::before { content: "\2022"; }
-.deck-pip.is-last::before { content: "\25C7"; }
-.deck-pip.is-selected::before { content: "\25C6"; }
-.deck-pip:is(.is-selected, .is-last) { color: var(--deck-accent); }
-html[dir="rtl"] .deck-card { direction: rtl; }
-@media (max-height: 540px) {
-  .deck-sheet { gap: 0.4rem; }
-  .deck-stage { --strip-height: 32rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .deck-ground { transition-duration: 0.3s; }
-  .deck-viewport { scroll-behavior: auto; }
-}
-
-
-@view-transition { navigation: auto; }
-
-html[data-entry="deck"]::view-transition { background: #090d14; }
-html[data-entry="deck"]::view-transition-group(root) { animation-duration: 0.4s; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .topbar { view-transition-name: topbar; }
-  /* Both sides of every move composite normally. The UA gives the root's old
-     and new images `plus-lighter`, which *adds* them together — so a fade
-     brightens as it goes and a slide picks up a glow along its seam. Nothing
-     here wants that: these are two opaque pages, and one should simply be
-     replaced by the other. */
-  ::view-transition-old(root) { mix-blend-mode: normal; }
-  ::view-transition-new(root) { mix-blend-mode: normal; }
-  /* The bar is the same bar on both sides and is not part of the move: no
-     group animation and no cross-fade inside it, so the chrome never ghosts
-     through itself. The new image sits over the old one unblended. */
-  ::view-transition-group(topbar) { animation: none; }
-  ::view-transition-old(topbar) { animation: none; }
-  ::view-transition-new(topbar) { animation: none; mix-blend-mode: normal; }
-
-  /* A page arriving from outside the ring: the old one is held and the new one
-     fades in on top. Holding a layer is what keeps this smooth — see the fold
-     note below. */
-  ::view-transition-old(root) { animation: none; }
-  ::view-transition-new(root) { animation: vt-dissolve-in 0.3s ease both; }
-
-  html[data-nav="next"]::view-transition-old(root) { animation: vt-out-left 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  html[data-nav="next"]::view-transition-new(root) { animation: vt-in-right 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  html[data-nav="prev"]::view-transition-old(root) { animation: vt-out-right 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  html[data-nav="prev"]::view-transition-new(root) { animation: vt-in-left 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
-
-  html[data-entry="deck"]::view-transition-old(root),
-  html[data-entry="fold"]::view-transition-old(root) { animation: none; }
-  html[data-entry="deck"]::view-transition-new(root),
-  html[data-entry="fold"]::view-transition-new(root) { animation: vt-dissolve-in 0.4s ease both; }
-
-  @keyframes vt-dissolve-in { from { opacity: 0; } }
-  @keyframes vt-out-left { to { transform: translateX(-100%); } }
-  @keyframes vt-in-right { from { transform: translateX(100%); } }
-  @keyframes vt-out-right { to { transform: translateX(100%); } }
-  @keyframes vt-in-left { from { transform: translateX(-100%); } }
-}
-
-/* The page deck's morph (js/page-deck.js): the page itself is pictured as
-   one piece and shrinks into the place of its own cover while the deck
-   fills in around it; closing grows the page back out of the cover. The
-   cover is not pictured on its own (an element inside the open dialog
-   pictures blank), so the page's picture travels to the cover's place,
-   measured into --morph-*, and dissolves off the cover in the deck's own
-   picture. The topbar joins the page's picture rather than holding still.
-   The picture is clipped to the moving frame and keeps its top edge, so a
-   page taller than its cover is cut at the bottom, not squeezed. */
-html.deck-morph-page { view-transition-name: deck-morph; }
-html.deck-morph .topbar { view-transition-name: none; }
-html.deck-morph::view-transition { background: #090d14; }
-@media (prefers-reduced-motion: no-preference) {
-  /* Only transform and clip-path move, so the compositor runs the whole
-     morph; animating the frame's width and height made the main thread lay
-     it out on every frame. The frame keeps the screen's size and shape,
-     scales down evenly to the cover's width, and its clip trims off what
-     falls below the cover. */
-  html.deck-morph::view-transition-group(deck-morph) {
-    top: 0;
-    left: 0;
-    width: var(--morph-vw);
-    height: var(--morph-vh);
-    transform-origin: 0 0;
-    animation: deck-morph-in 0.45s cubic-bezier(0.32, 0.72, 0, 1) both;
-  }
-  html.deck-morph.deck-morph-out::view-transition-group(deck-morph) { animation-name: deck-morph-out; }
-  html.deck-morph::view-transition-old(deck-morph),
-  html.deck-morph::view-transition-new(deck-morph) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top;
-    mix-blend-mode: normal;
-  }
-  html.deck-morph::view-transition-old(deck-morph) { animation: vt-dissolve-out 0.45s cubic-bezier(0.5, 0, 0.75, 0) both; }
-  html.deck-morph::view-transition-new(deck-morph) { animation: vt-dissolve-in 0.18s ease-out both; }
-  html.deck-morph::view-transition-old(root) { animation: vt-dissolve-out 0.45s ease both; }
-  @keyframes vt-dissolve-out { to { opacity: 0; } }
-  @keyframes deck-morph-in {
-    from { transform: none; clip-path: inset(0 0 0 0 round 0); }
-    to { transform: translate(var(--morph-x), var(--morph-y)) scale(var(--morph-k)); clip-path: inset(0 0 var(--morph-cut) 0 round var(--morph-r)); }
-  }
-  @keyframes deck-morph-out {
-    from { transform: translate(var(--morph-x), var(--morph-y)) scale(var(--morph-k)); clip-path: inset(0 0 var(--morph-cut) 0 round var(--morph-r)); }
-    to { transform: none; clip-path: inset(0 0 0 0 round 0); }
-  }
-}
-
-/* No motion: the swap is instant — neither the dissolve nor the slide. */
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) { animation: none !important; }
-}
-
 /* ─── Page themes — one signal hue per event ──────────── */
 /* The same manuscript night, parchment ink and oxblood rubrication on
    every page; only the hue of the night, the signal, and the drifting
@@ -576,15 +148,7 @@ html.deck-morph::view-transition { background: #090d14; }
    page's signal — same alphas as the base amber theme — and every
    hardcoded amber in styles.css was tokenised, so a page theme is
    just these token overrides. Home is the canonical theme — the
-   tokens in styles.css, no overrides.
-
-   Each .deck-card carries its destination's data-page theme. */
-.deck-card[data-page="home"] {
-  --void: #0B0E16;        /* ground — the same night home lands on */
-  --void-2: #121726;      /* one step up (fields)            */
-  --amber: #F5C851;       /* the one signal — active         */
-  --amber-dim: #D3A33E;   /* antique gold — secondary signal */
-}
+   tokens in styles.css, no overrides. */
 
 @property --void { syntax: '<color>'; inherits: true; initial-value: #0B0E16; }
 @property --void-2 { syntax: '<color>'; inherits: true; initial-value: #121726; }
@@ -626,8 +190,7 @@ html {
 }
 
 html[data-page="bearhunt"],
-html[data-page="home"]:has(.event-card[data-hover-page="bearhunt"]:is(:hover, :focus-within)),
-.deck-card[data-page="bearhunt"] {
+html[data-page="home"]:has(.event-card[data-hover-page="bearhunt"]:is(:hover, :focus-within)) {
   --void: #0B110C;        /* pine night — black-green        */
   --void-2: #121B13;      /* one step up (fields)            */
   --amber: #AEC878;       /* moss-verdigris — the hunt signal */
@@ -643,8 +206,7 @@ html[data-page="home"]:has(.event-card[data-hover-page="bearhunt"]:is(:hover, :f
 }
 
 html[data-page="vikings"],
-html[data-page="home"]:has(.event-card[data-hover-page="vikings"]:is(:hover, :focus-within)),
-.deck-card[data-page="vikings"] {
+html[data-page="home"]:has(.event-card[data-hover-page="vikings"]:is(:hover, :focus-within)) {
   --void: #150D08;        /* forge night — ember brown         */
   --void-2: #1E140D;      /* one step up (fields)             */
   --amber: #E08A3C;       /* ember orange — the forge signal  */
@@ -699,8 +261,7 @@ html[data-page="vikings"] .dust i:nth-child(3) {
    duel crimson (your side), even sections (.section.blue) carry
    the enemy steel-blue, and the .tag-them accent stays blue. */
 html[data-page="swordland"],
-html[data-page="home"]:has(.event-card[data-hover-page="swordland"]:is(:hover, :focus-within)),
-.deck-card[data-page="swordland"] {
+html[data-page="home"]:has(.event-card[data-hover-page="swordland"]:is(:hover, :focus-within)) {
   --void: #120A0D;        /* duel night — black-red            */
   --void-2: #1B1115;      /* one step up (fields)              */
   --amber: #E05555;       /* duel crimson — your side          */
@@ -744,8 +305,7 @@ html[data-page="swordland"] .dust i:nth-child(3) { animation: dust-drift 80s ste
    motes, and a pale amethyst signal — the one cool signal on the
    site, for the page that keeps the ledger. */
 html[data-page="vip"],
-html[data-page="home"]:has(.event-card[data-hover-page="vip"]:is(:hover, :focus-within)),
-.deck-card[data-page="vip"] {
+html[data-page="home"]:has(.event-card[data-hover-page="vip"]:is(:hover, :focus-within)) {
   --void: #120A1E;        /* court night — violet-black        */
   --void-2: #1C1330;      /* one step up (fields)              */
   --amber: #C5A3EE;       /* amethyst — the court signal       */
@@ -774,8 +334,7 @@ html[data-page="vip"] .dust i:nth-child(3) { background-size: 300px 300px; anima
    worked out on a map table. A blue-black war-room night with a war-map
    blue signal, cold and exact, for the page that does the arithmetic. */
 html[data-page="sim"],
-html[data-page="home"]:has(.event-card[data-hover-page="sim"]:is(:hover, :focus-within)),
-.deck-card[data-page="sim"] {
+html[data-page="home"]:has(.event-card[data-hover-page="sim"]:is(:hover, :focus-within)) {
   --void: #090C18;        /* war-room night — blue-black        */
   --void-2: #10172A;      /* one step up (fields)              */
   --amber: #88A8F0;       /* war-map blue — the simulator signal */
@@ -802,8 +361,7 @@ html[data-page="sim"] .dust i:nth-child(3) { background-size: 300px 300px; anima
    way Swordland alternates to the enemy blue. The wheel's battle weekend
    borrows the shared --enemy red. */
 html[data-page="kvksg"],
-html[data-page="home"]:has(.event-card[data-hover-page="kvksg"]:is(:hover, :focus-within)),
-.deck-card[data-page="kvksg"] {
+html[data-page="home"]:has(.event-card[data-hover-page="kvksg"]:is(:hover, :focus-within)) {
   --void: #081315;        /* sea night — black-teal            */
   --void-2: #0F1F1E;      /* one step up (fields)              */
   --amber: #5FC8A6;       /* tide jade — the cycle signal      */
@@ -960,7 +518,7 @@ html[data-page="bearhunt"] .section-fold:not([open]) > summary h2::before {
 }
 
 /* ─── Hero gear — mithril on a steel night ─────────────── */
-html[data-page="gear"], html[data-page="home"]:has(.event-card[data-hover-page="gear"]:is(:hover, :focus-within)), .deck-card[data-page="gear"] {
+html[data-page="gear"], html[data-page="home"]:has(.event-card[data-hover-page="gear"]:is(:hover, :focus-within)) {
   --void: #08111A;        /* steel night — blue-black          */
   --void-2: #101C27;      /* one step up (fields)              */
   --amber: #72CBDD;       /* mithril — the smith's signal      */
@@ -977,7 +535,7 @@ html[data-page="gear"], html[data-page="home"]:has(.event-card[data-hover-page="
 
 
 /* ─── Heroes — the hall of banners ─────────────────────── */
-html[data-page="heroes"], html[data-page="home"]:has(.event-card[data-hover-page="heroes"]:is(:hover, :focus-within)), .deck-card[data-page="heroes"] {
+html[data-page="heroes"], html[data-page="home"]:has(.event-card[data-hover-page="heroes"]:is(:hover, :focus-within)) {
   --void: #150A11;        /* hall night — wine-black           */
   --void-2: #20121B;      /* one step up (fields)              */
   --amber: #E68AB4;       /* banner rose — the roster signal   */
@@ -994,7 +552,7 @@ html[data-page="heroes"], html[data-page="home"]:has(.event-card[data-hover-page
 
 
 /* ─── Masters — the lapis academy ──────────────────────── */
-html[data-page="masters"], html[data-page="home"]:has(.event-card[data-hover-page="masters"]:is(:hover, :focus-within)), .deck-card[data-page="masters"] {
+html[data-page="masters"], html[data-page="home"]:has(.event-card[data-hover-page="masters"]:is(:hover, :focus-within)) {
   --void: #0E0D1A;        /* academy night — ink-black indigo  */
   --void-2: #171627;      /* one step up (fields)              */
   --amber: #A29BF4;       /* lapis — the scholar's signal      */
@@ -1010,7 +568,7 @@ html[data-page="masters"], html[data-page="home"]:has(.event-card[data-hover-pag
 }
 
 /* ─── Governor gear — the laurel wardrobe ──────────────── */
-html[data-page="castle"], html[data-page="home"]:has(.event-card[data-hover-page="castle"]:is(:hover, :focus-within)), .deck-card[data-page="castle"] {
+html[data-page="castle"], html[data-page="home"]:has(.event-card[data-hover-page="castle"]:is(:hover, :focus-within)) {
   --void: #0B0E16;
   --void-2: #121726;
   --amber: #DFAA77;
@@ -1022,7 +580,7 @@ html[data-page="castle"], html[data-page="home"]:has(.event-card[data-hover-page
   --signal-halo: rgba(223, 170, 119, .28);
 }
 
-html[data-page="governor"], html[data-page="home"]:has(.event-card[data-hover-page="governor"]:is(:hover, :focus-within)), .deck-card[data-page="governor"] {
+html[data-page="governor"], html[data-page="home"]:has(.event-card[data-hover-page="governor"]:is(:hover, :focus-within)) {
   --void: #0A130C;        /* garden night — laurel-black       */
   --void-2: #121D14;      /* one step up (fields)              */
   --amber: #86D48A;       /* laurel green — the governor signal */
@@ -1038,7 +596,7 @@ html[data-page="governor"], html[data-page="home"]:has(.event-card[data-hover-pa
 }
 
 /* ─── Building requirements — the mason's sandstone ──── */
-html[data-page="buildings"], html[data-page="home"]:has(.event-card[data-hover-page="buildings"]:is(:hover, :focus-within)), .deck-card[data-page="buildings"] {
+html[data-page="buildings"], html[data-page="home"]:has(.event-card[data-hover-page="buildings"]:is(:hover, :focus-within)) {
   --void: #15120F;        /* quarry night — dusty umber-black   */
   --void-2: #201B16;      /* one step up (fields)              */
   --amber: #D8B08C;       /* mason's sandstone — the build signal */
@@ -1054,7 +612,7 @@ html[data-page="buildings"], html[data-page="home"]:has(.event-card[data-hover-p
 }
 
 /* ─── Research — the alchemist's orchid ─────────────── */
-html[data-page="research"], html[data-page="home"]:has(.event-card[data-hover-page="research"]:is(:hover, :focus-within)), .deck-card[data-page="research"] {
+html[data-page="research"], html[data-page="home"]:has(.event-card[data-hover-page="research"]:is(:hover, :focus-within)) {
   --void: #120E16;        /* study night — ink-violet black     */
   --void-2: #1C1622;      /* one step up (fields)              */
   --amber: #D98FE0;       /* alchemist's orchid — the research signal */
@@ -1070,7 +628,7 @@ html[data-page="research"], html[data-page="home"]:has(.event-card[data-hover-pa
 }
 
 /* ─── Pets — the coral Beast Cage ─────────────────────── */
-html[data-page="pets"], html[data-page="home"]:has(.event-card[data-hover-page="pets"]:is(:hover, :focus-within)), .deck-card[data-page="pets"] {
+html[data-page="pets"], html[data-page="home"]:has(.event-card[data-hover-page="pets"]:is(:hover, :focus-within)) {
   --void: #140F10;        /* den night — warm earth-black       */
   --void-2: #1E1718;      /* one step up (fields)              */
   --amber: #F0907A;       /* fox coral — the beast signal       */
@@ -1086,7 +644,7 @@ html[data-page="pets"], html[data-page="home"]:has(.event-card[data-hover-page="
 }
 
 /* ─── Town Centre — the orchid storehouse ──────────────── */
-html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="town"]:is(:hover, :focus-within)), .deck-town {
+html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="town"]:is(:hover, :focus-within)) {
   --void: #130C14;        /* storehouse night — orchid-black   */
   --void-2: #1C141E;      /* one step up (fields)              */
   --amber: #DC8FDB;       /* town-crier orchid — the signal    */
@@ -1101,7 +659,7 @@ html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="
   --signal-halo: rgba(220, 143, 219, .28);
 }
 
-/* ─── The guide: two notes that teach the page deck (js/site-guide.js) ───
+/* ─── The guide: two notes that teach the page nav (js/site-guide.js) ───
    A marginal gloss, not a dialog: it floats above the import chip, says one
    line, and leaves when the reader does the thing it teaches. */
 .site-guide {
@@ -1140,29 +698,13 @@ html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="
 }
 .site-guide-done:hover, .site-guide-done:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 0.25em; }
 
-/* It takes the hint's place under the rail while it shows, so the deck's
-   layout never shifts and touches there still reach the strip. */
-.deck-stage > .guide-rail { grid-row: 3; grid-column: 1; position: relative; z-index: 1; margin: 0; color: var(--deck-accent, var(--amber)); font-style: italic; font-size: var(--step--1); text-align: center; pointer-events: none; }
-.guide-rail[hidden] { display: none; }
-/* The rail wakes once, left to right: each mark shows the selected diamond for
-   a beat. A mark changes glyph, never size or position. */
-.deck-rail.is-waking .deck-pip::before { animation: rail-wake 0.18s steps(1, end) calc(0.3s + var(--i, 0) * 0.09s) 1; }
-@keyframes rail-wake {
-  0% { content: "\25C6"; }
-  100% { content: "\25C6"; }
-}
-.deck-guide { margin-inline-start: auto; padding: 0.6rem 0.2rem; color: var(--ink-dim); font-style: italic; font-size: var(--step--1); text-decoration: none; white-space: nowrap; }
-.deck-guide:hover, .deck-guide:focus-visible { color: var(--amber); text-decoration: underline; text-underline-offset: 0.25em; }
 .ledger a.ledger-guide { margin-top: 0.7rem; border-bottom: 0; color: var(--ink-dim); font-style: italic; text-transform: none; letter-spacing: 0.02em; font-weight: 400; }
 .deck-save-slots { min-width: 0; min-height: 44px; padding: .2rem .45rem; border: 1px solid var(--signal-line); background: var(--void-2); color: var(--amber); font: inherit; font-size: var(--step--1); cursor: pointer; }
 .deck-save-slots:disabled { opacity: .65; cursor: default; }
 .ledger .deck-save-slots span { display: block; }
 .deck-save-slots [data-save-slot-name] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.page-deck .deck-save-slots { display: inline-flex; align-items: center; gap: .2rem; min-width: 0; max-width: 12rem; padding: 0 .15rem; border: 0; background: transparent; color: var(--ink-dim); font-size: var(--step--1); }
-.page-deck .deck-save-slots:hover, .page-deck .deck-save-slots:focus-visible { color: var(--amber); text-decoration: underline; text-underline-offset: .25em; }
 .deck-save-slots svg { flex: none; width: .75rem; height: .75rem; }
 .deck-save-slots .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.deck-header :is(.deck-town, .deck-close) { flex: none; }
 .save-slots { position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: min(24rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); height: fit-content; padding: 1rem; border: 1px solid var(--signal-line); background: var(--void-2); color: var(--ink); }
 .save-slots::backdrop { background: rgba(10, 8, 6, .8); }
 .save-slots h2 { margin: 0 0 .8rem; font-size: 1.2rem; }
@@ -1172,14 +714,181 @@ html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="
 .save-slots button { min-height: 44px; padding: .3rem .6rem; border: 1px solid var(--signal-line); background: var(--void-2); color: var(--amber); font: inherit; cursor: pointer; }
 .save-slots-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .save-slots [data-slot-status]:empty { display: none; }
-@media (max-width: 420px) {
-  .deck-header { gap: .35rem; }
-  .deck-header .deck-guide { min-width: 0; margin-inline-start: 0; padding: .15rem; white-space: normal; line-height: 1.1; }
-  .deck-header .deck-save-slots { flex: 1 1 auto; }
-  .deck-header :is(.deck-town, .deck-close) { padding-inline: .4rem; }
+/* ─── The page nav: the contents page and the pill (js/page-deck.js) ───
+   ❧ opens the contents page: every page in four groups, over the whole
+   screen, with the current page's scene at the top. A sideways swipe calls
+   up the pill, which steps through the ring of pages. Both move only by
+   opacity and transform, on CSS transitions, so every current browser runs
+   them on the compositor. Each page keeps its own colour (--c, from
+   _data/contents.json) in both. */
+.page-contents {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: none;
+  flex-direction: column;
+  color: var(--ink);
+  background: var(--void);
+  opacity: 0;
+  transform: translate3d(0, 0.75rem, 0) scale(1.02);
+  transition: opacity 0.24s ease, transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+  -webkit-tap-highlight-color: transparent;
 }
+.page-contents[open] { display: flex; }
+.page-contents.is-on { opacity: 1; transform: none; }
+.page-contents.is-pulling { transition: none; }
+.page-contents::backdrop { background: transparent; }
+html.contents-open { overflow: hidden; }
+
+.contents-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: calc(3.5rem + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) max(5vw, 1rem, env(safe-area-inset-right, 0px)) 0 max(5vw, 1rem, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--signal-line);
+}
+.contents-bar h2 { flex: 1 0 auto; white-space: nowrap; margin: 0; font: 700 1rem/1.1 var(--display-2); letter-spacing: 0.04em; color: var(--ink-dim); }
+.contents-bar .deck-save-slots { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 0.25rem; max-width: 11rem; padding: 0 0.3rem; border: 0; background: transparent; color: var(--ink-dim); font-size: var(--step--1); }
+.contents-bar .deck-save-slots:hover, .contents-bar .deck-save-slots:focus-visible { color: var(--amber); text-decoration: underline; text-underline-offset: 0.25em; }
+.contents-close { flex: none; min-width: 44px; min-height: 44px; padding: 0 0.8rem; border: 1px solid var(--signal-line); border-radius: 2px; background: var(--void-2); color: var(--ink); font: 700 var(--step--1) / 1 var(--body); cursor: pointer; }
+.contents-close:hover, .contents-close:focus-visible { border-color: var(--amber); color: var(--amber); }
+
+.contents-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 1rem max(5vw, 1rem, env(safe-area-inset-right, 0px)) calc(2rem + env(safe-area-inset-bottom, 0px)) max(5vw, 1rem, env(safe-area-inset-left, 0px));
+}
+.contents-list > * { max-width: 46rem; margin-inline: auto; }
+
+/* The current page's cover: its scene, its name, and where you are. */
+.contents-cover {
+  position: relative;
+  height: clamp(12rem, 30vh, 16rem);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--c) 50%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 6%, var(--void-2));
+}
+.contents-cover .deck-ascii { top: 44%; height: 70%; }
+.contents-cover p { position: absolute; inset: auto 0 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin: 0; padding: 0.7rem 0.95rem 0.8rem; background: linear-gradient(transparent, color-mix(in srgb, var(--void) 88%, transparent) 40%); }
+.contents-cover-name { font: 700 clamp(1.35rem, 5.4vw, 1.7rem) / 1.1 var(--display-2); color: var(--c); }
+.contents-here { flex: none; font-style: italic; font-size: 0.95rem; color: var(--ink-dim); }
+/* A page without a scene keeps a short cover: its name on its own colour. */
+.contents-cover.is-plain { height: auto; }
+.contents-cover.is-plain p { position: static; padding-block: 1.1rem; background: none; }
+
+.contents-row {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid rgba(157, 149, 127, 0.12);
+  color: var(--ink);
+  text-decoration: none;
+}
+.contents-row b { font: 700 clamp(1.25rem, 5.4vw, 1.5rem) / 1.15 var(--display-2); color: var(--c); }
+.contents-row small { font-size: 0.98rem; line-height: 1.35; color: var(--ink-dim); }
+.contents-row:hover b, .contents-row:focus-visible b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.contents-row:active b { opacity: 0.7; }
+.contents-row[aria-current="page"] { padding-inline-start: 0.75rem; border-inline-start: 2px solid var(--c); }
+.contents-home b { flex: none; }
+.contents-home { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; padding: 0.8rem 0.95rem; border: 1px solid var(--signal-line); border-radius: 3px; background: color-mix(in srgb, var(--c) 6%, var(--void)); }
+.contents-home[aria-current="page"] { padding-inline-start: 0.95rem; border-inline-start-width: 2px; border-inline-start-color: var(--c); }
+.contents-row.is-feature { margin: 0.6rem 0 0.2rem; padding: 0.85rem 0.95rem; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 3px; background: color-mix(in srgb, var(--c) 8%, var(--void)); }
+.contents-row.is-feature[aria-current="page"] { border-inline-start-width: 2px; border-inline-start-color: var(--c); }
+
+.contents-group { margin-top: 1.75rem; }
+.contents-group h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 0.75rem; margin: 0; padding-bottom: 0.45rem; border-bottom: 1px solid var(--signal-line); font: 700 0.85rem/1.2 var(--body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted); }
+.contents-group h3 small { font-size: 0.95rem; font-weight: 400; font-style: italic; letter-spacing: 0; text-transform: none; }
+.contents-rows { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 1.75rem; }
+@media (min-width: 700px) {
+  .contents-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contents-row.is-feature { grid-column: 1 / -1; }
+}
+.contents-foot { margin-top: 1.75rem; }
+.contents-guide { color: var(--ink-dim); font-style: italic; }
+.contents-guide:hover, .contents-guide:focus-visible { color: var(--amber); }
+
+/* The groups follow the cover in, one beat apart. */
+.page-contents :is(.contents-cover, .contents-home, .contents-group) { opacity: 0; transform: translate3d(0, 0.5rem, 0); transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.32, 0.72, 0, 1); }
+.page-contents.is-on :is(.contents-cover, .contents-home, .contents-group) { opacity: 1; transform: none; }
+.page-contents.is-on .contents-home { transition-delay: 0.04s; }
+.page-contents.is-on .contents-group:nth-of-type(1) { transition-delay: 0.08s; }
+.page-contents.is-on .contents-group:nth-of-type(2) { transition-delay: 0.11s; }
+.page-contents.is-on .contents-group:nth-of-type(3) { transition-delay: 0.14s; }
+.page-contents.is-on .contents-group:nth-of-type(4) { transition-delay: 0.17s; }
+
+/* The pill: out of sight until a sideways swipe calls it up. */
+.page-pill {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  height: 3.6rem;
+  padding: 0 0.3rem;
+  /* A slip of the ledger that floats: a flat field, a hairline in the
+     page's colour and a wide dark shadow, paired as every float is. */
+  border: 1px solid color-mix(in srgb, var(--c, var(--amber)) 45%, transparent);
+  border-radius: 2px;
+  background: var(--void-2);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(-50%, calc(100% + 2rem), 0);
+  transition: opacity 0.22s ease, transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.42s;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+.page-pill.is-up { opacity: 1; visibility: visible; transform: translate3d(-50%, 0, 0); transition: opacity 0.22s ease, transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s; }
+.pill-step { position: relative; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; color: var(--ink-muted); font: 400 1.7rem/1 var(--display-2); text-decoration: none; }
+.pill-step:hover, .pill-step:focus-visible { color: var(--c, var(--amber)); }
+.pill-step:active { opacity: 0.6; }
+/* Hairlines between the arrows and the page's name. */
+.pill-step[rel="prev"]::after, .pill-step[rel="next"]::before { content: ""; position: absolute; top: 25%; bottom: 25%; width: 1px; background: color-mix(in srgb, var(--c, var(--amber)) 30%, transparent); }
+.pill-step[rel="prev"]::after { inset-inline-end: -0.1rem; }
+.pill-step[rel="next"]::before { inset-inline-start: -0.1rem; }
+.pill-here { display: flex; align-items: center; gap: 0.6rem; height: 2.9rem; padding: 0 0.9rem 0 0.7rem; border: 0; border-radius: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.pill-here:hover .pill-name, .pill-here:focus-visible .pill-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.pill-here:active { opacity: 0.7; }
+.pill-leaf { font-size: 1.35rem; line-height: 1; color: var(--c, var(--amber)); }
+.pill-text { display: grid; gap: 0.3rem; justify-items: start; }
+.pill-name { max-width: 52vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 0.98rem/1 var(--display-2); letter-spacing: 0.03em; color: var(--ink); }
+/* The ring as a row of marks, each in its own page's colour; this page's mark is a diamond. */
+.pill-rail { display: flex; align-items: center; gap: 3px; height: 7px; }
+.pill-rail i { width: 4px; height: 4px; background: var(--c); opacity: 0.45; }
+.pill-rail i.is-here { width: 6px; height: 6px; margin-inline: 1px; opacity: 1; transform: rotate(45deg); }
+.pill-rail i[data-page="home"] { --c: #F5C851; }
+.pill-rail i[data-page="kvksg"] { --c: #5FC8A6; }
+.pill-rail i[data-page="seasonal"] { --c: #CAA0F1; }
+.pill-rail i[data-page="bearhunt"] { --c: #AEC878; }
+.pill-rail i[data-page="vikings"] { --c: #E08A3C; }
+.pill-rail i[data-page="swordland"] { --c: #E05555; }
+.pill-rail i[data-page="castle"] { --c: #DFAA77; }
+.pill-rail i[data-page="vip"] { --c: #C5A3EE; }
+.pill-rail i[data-page="sim"] { --c: #88A8F0; }
+.pill-rail i[data-page="heroes"] { --c: #E68AB4; }
+.pill-rail i[data-page="masters"] { --c: #A29BF4; }
+.pill-rail i[data-page="gear"] { --c: #72CBDD; }
+.pill-rail i[data-page="governor"] { --c: #86D48A; }
+.pill-rail i[data-page="pets"] { --c: #F0907A; }
+.pill-rail i[data-page="buildings"] { --c: #D8B08C; }
+.pill-rail i[data-page="research"] { --c: #D98FE0; }
+
 @media (prefers-reduced-motion: reduce) {
-  .deck-rail.is-waking .deck-pip::before { animation: none; }
+  .page-contents, .page-contents :is(.contents-cover, .contents-home, .contents-group), .page-pill { transition-duration: 0s !important; transition-delay: 0s !important; }
 }
 
 /* The door card: two questions and three ways in, in the same slip. */
@@ -1200,6 +909,4 @@ html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="
 .site-door-saved { min-height: 1.2em; font-size: var(--step--1); color: var(--ink-dim); font-style: italic; }
 .site-door .site-guide-done { justify-self: center; }
 
-html[data-page="seasonal"], .deck-card[data-page="seasonal"] { --void: #170D25; --void-2: #251535; --amber: #F5A04A; --amber-dim: #CE7534; }
-:is(.deck-card, .deck-pip)[data-page="seasonal"] { --deck-accent: #CAA0F1; }
-.page-deck[data-selected="seasonal"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #CAA0F1; --deck-ground: #251535; }
+html[data-page="seasonal"] { --void: #170D25; --void-2: #251535; --amber: #F5A04A; --amber-dim: #CE7534; }

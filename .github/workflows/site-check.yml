@@ -39,6 +39,7 @@ jobs:
               - _layouts/**
               - _includes/**
               - _data/nav.json
+              - _data/contents.json
               - _data/pages.json
               - _data/langs.json
               # The build: Eleventy, the Liquid dialect and each page's script bundle.
@@ -405,7 +406,7 @@ jobs:
               - js/pages/fantasy-theater.mjs
               - css/seasonal.css
               - .dsh/seasonal*.cjs
-            # The deck walks every page and fails on any script error.
+            # The page nav and the guide, on every page; any script error fails.
             deck:
               - *shared
               - .dsh/page-deck-browser-check.cjs
