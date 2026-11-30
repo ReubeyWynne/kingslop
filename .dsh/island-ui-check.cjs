@@ -78,11 +78,11 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   assert.equal(await page.locator('.island-full').getAttribute('aria-label'), 'Fill the screen with the board');
   assert(await page.locator('.island-presets .island-preset').count() >= 9);
   await page.getByText('Manage decorations', { exact: true }).click();
-  assert.equal(await page.locator('[data-decoration]').count(), 8);
+  await page.waitForFunction(() => document.querySelectorAll('[data-decoration]').length === 8);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  assert.match(await page.getByRole('navigation', { name: 'Decoration pages' }).innerText(), /2 \/ /);
+  await page.getByRole('navigation', { name: 'Decoration pages' }).locator('output').filter({ hasText: /^2 \/ / }).waitFor();
   await page.getByRole('checkbox', { name: 'Owned only' }).check();
-  assert.equal(await page.locator('[data-decoration]').count(), 1);
+  await page.waitForFunction(() => document.querySelectorAll('[data-decoration]').length === 1);
   await page.locator('[data-decoration] summary').click();
   assert.equal(await page.getByRole('spinbutton', { name: 'Owned count: ' + name }).inputValue(), '1');
 
