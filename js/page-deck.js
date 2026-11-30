@@ -210,8 +210,10 @@
       announceDeck();
     }
 
-    // ── The sheet — rises, follows the finger, slides away ──
-    // The deck opens as a sheet over the page. Script only places it: each
+    // ── The sheet — slides in with the finger, slides away ──
+    // The deck opens as a sheet over the page. It comes in from the side the
+    // finger swipes towards (from the right for a button or key) and goes
+    // back out that way, or down when it is dragged down. Script only places it: each
     // touchmove sets the panel's transform and the shade's opacity, and each
     // release hands the rest of the way to a CSS transform transition, which
     // the compositor runs at the screen's own rate. A touch on a moving sheet
@@ -220,11 +222,12 @@
     var shade = deck ? deck.querySelector('.deck-shade') : null;
     var stillMotion = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
     var EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
-    var RISE_MS = 420;
+    var RISE_MS = 400;
     var FALL_MS = 320;
-    var PEEK = 0.45;
     var EDGE = 24;
+    var sheetX = 0;
     var sheetY = 0;
+    var entry = 1;
     var glide = null;
     var motion = 0;
     var closing = false;
@@ -245,11 +248,15 @@
       var a = list[0], b = list[list.length - 1];
       return b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
     }
-    function place(y) {
+    function sheetWidth() { return (panel && panel.clientWidth) || screenWidth(); }
+    // How far the sheet is from rest, from 0 (in place) to 1 (off screen).
+    function away() { return Math.max(Math.abs(sheetX) / sheetWidth(), sheetY / sheetHeight()); }
+    function place(x, y) {
+      sheetX = x;
       sheetY = y;
       if (!panel) return;
-      panel.style.transform = y ? 'translate3d(0, ' + y.toFixed(1) + 'px, 0)' : '';
-      if (shade) shade.style.opacity = String(clamp(1 - y / sheetHeight(), 0, 1));
+      panel.style.transform = x || y ? 'translate3d(' + x.toFixed(1) + 'px, ' + y.toFixed(1) + 'px, 0)' : '';
+      if (shade) shade.style.opacity = String(clamp(1 - away(), 0, 1));
     }
     function setGlide(timing) {
       if (panel) panel.style.transition = timing ? 'transform ' + timing : '';
@@ -263,23 +270,23 @@
       glide = null;
       window.clearTimeout(g.timer);
       panel.removeEventListener('transitionend', g.end);
-      var y = sheetY;
+      var x = sheetX, y = sheetY;
       var m = typeof window.getComputedStyle === 'function' && /matrix(3d)?\(([^)]+)\)/.exec(window.getComputedStyle(panel).transform || '');
-      if (m) { var v = m[2].split(','); y = parseFloat(v[m[1] ? 13 : 5]) || 0; }
+      if (m) { var v = m[2].split(','); x = parseFloat(v[m[1] ? 12 : 4]) || 0; y = parseFloat(v[m[1] ? 13 : 5]) || 0; }
       setGlide('');
-      place(y);
+      place(x, y);
     }
-    function glideTo(y, ms, done) {
+    function glideTo(x, y, ms, done) {
       catchSheet();
-      if (!panel || stillMotion.matches || ms <= 0 || Math.abs(y - sheetY) < 0.5) {
+      if (!panel || stillMotion.matches || ms <= 0 || Math.abs(x - sheetX) + Math.abs(y - sheetY) < 0.5) {
         setGlide('');
-        place(y);
+        place(x, y);
         if (done) done();
         return;
       }
       deck.classList.add('is-moving');
       setGlide(Math.round(ms) + 'ms ' + EASE);
-      place(y);
+      place(x, y);
       var g = { timer: 0, end: null };
       g.end = function (e) {
         if ((e && e.target !== panel) || glide !== g) return;
@@ -329,8 +336,8 @@
       if (!deck.open || closing) return;
       passiveTouch(true);
       holdHistory();
-      var h = sheetHeight();
-      glideTo(0, clamp(speed > 0.05 ? sheetY / speed : RISE_MS * sheetY / h, 220, RISE_MS), settle);
+      var distance = Math.max(Math.abs(sheetX), sheetY);
+      glideTo(0, 0, clamp(speed > 0.05 ? distance / speed : RISE_MS * away(), 200, RISE_MS), settle);
     }
 
     // ── Back closes the deck ───────────────────────────────
@@ -381,7 +388,7 @@
       return true;
     }
 
-    function openDeck(follow) {
+    function openDeck(follow, from) {
       if (!deck || !cards.length || typeof deck.showModal !== 'function') return false;
       if (deck.open) return true;
       returnFocus = document.activeElement;
@@ -397,12 +404,13 @@
       closing = false;
       shown = true;
       // A swipe that pulls the deck up keeps its blocking listener until the
-      // sheet rises, so the page under the finger cannot scroll meanwhile.
+      // sheet settles in, so the page under the finger cannot scroll meanwhile.
       if (!follow) passiveTouch(true);
       catchSheet();
       setGlide('');
       deck.classList.add('is-moving');
-      place(screenHeight());
+      entry = from === -1 ? -1 : 1;
+      place(entry * screenWidth(), 0);
       deck.showModal();
       deck.scrollTop = 0;
       document.documentElement.classList.add('deck-open');
@@ -411,7 +419,7 @@
       browseDeck(Math.max(0, cards.findIndex(function (card) { return card.hasAttribute('aria-current'); })), false, true);
       document.dispatchEvent(new CustomEvent('deck:open'));
       // A swipe on the page holds the sheet under the finger; a button or
-      // key sends it straight up.
+      // key slides it straight in from the right.
       if (!follow) {
         if (stillMotion.matches) riseDeck(0);
         else afterPaint(function () { riseDeck(0); });
@@ -445,8 +453,9 @@
       cleanDeck();
     }
 
-    // The sheet slides down off the page. A release carries its speed into
-    // the slide; an instant close (leaving the page) skips it.
+    // The sheet slides back out the side it came in from, or down when it
+    // was dragged down. A release carries its speed into the slide; an
+    // instant close (leaving the page) skips it.
     function closeDeck(instant, speed) {
       if (!deck || !deck.open) return;
       if (closing && !instant) return;
@@ -457,8 +466,9 @@
       catchSheet();
       unsettle();
       function fall() {
-        var h = sheetHeight();
-        glideTo(h, clamp(speed > 0.05 ? (h - sheetY) / speed : FALL_MS * (h - sheetY) / h, 160, FALL_MS), finishClose);
+        var ms = function (left) { return clamp(speed > 0.05 ? left / speed : FALL_MS * (1 - away()), 160, FALL_MS); };
+        if (sheetY > 0) { var h = sheetHeight(); glideTo(sheetX, h, ms(h - sheetY), finishClose); }
+        else { var w = sheetWidth(); glideTo(entry * w, 0, ms(w - Math.abs(sheetX)), finishClose); }
       }
       // Showing the page again costs a frame of drawing; let that frame pass
       // before the slide starts.
@@ -466,12 +476,13 @@
     }
 
     // ── Opening swipe ──────────────────────────────────────
-    // A sideways swipe on the page pulls the deck up. It has to mean it: the
+    // A sideways swipe on the page pulls the deck in. It has to mean it: the
     // finger must travel mostly sideways from the first 10px, start clear of
     // the screen edges (the system's own back swipe), not land on anything
     // that scrolls sideways or on a page still coasting from a fling. The
-    // sheet then follows the finger part of the way; letting go past most of
-    // the pull, or with a flick, opens it, and anything less lets it sink.
+    // sheet then comes in from the side the finger moves towards, under the
+    // finger; letting go past most of the pull, or with a flick, opens it,
+    // and anything less lets it slide back out.
     window.addEventListener('scroll', function () { lastPageScroll = performance.now(); }, { passive: true });
     function scrollsSideways(el) {
       for (; el && el !== document.body && el !== document.documentElement; el = el.parentNode) {
@@ -484,15 +495,13 @@
     }
     function pullTravel() { return clamp(screenWidth() * 0.45, 120, 200); }
     function peek(pull) {
-      var h = sheetHeight(), travel = pullTravel();
-      var over = Math.max(0, pull - travel);
-      place(h * (1 - PEEK * Math.min(1, pull / travel)) - Math.min(40, over * 0.2));
+      place(entry * Math.max(0, sheetWidth() - pull), 0);
     }
     function finishPeek(g) {
       var travel = pullTravel(), speed = speedOf(g.samples);
       if (g.pull >= travel * 0.6 || (speed > 0.5 && g.pull > 48)) {
         browseDeck(position + g.dir);
-        riseDeck(speed * sheetHeight() * PEEK / travel);
+        riseDeck(speed);
       } else {
         closeDeck(false, 0);
       }
@@ -536,7 +545,7 @@
       if (!gesture.active) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
         if (Math.abs(dx) < Math.abs(dy) * 2) { gesture = null; return; }
-        if (!openDeck(true)) { gesture = null; return; }
+        if (!openDeck(true, dx < 0 ? 1 : -1)) { gesture = null; return; }
         gesture.active = true;
         gesture.dir = dx < 0 ? 1 : -1;
       }
@@ -584,7 +593,7 @@
         if (t.closest && t.closest('.deck-rail')) return;
         if (deck.classList.contains('is-tall') && panel && panel.scrollTop > 0) return;
         catchSheet();
-        drag = { x: e.touches[0].clientX, y: e.touches[0].clientY, from: sheetY, lock: '', samples: [] };
+        drag = { x: e.touches[0].clientX, y: e.touches[0].clientY, fromX: sheetX, from: sheetY, lock: '', samples: [] };
       }, { passive: true });
       deck.addEventListener('touchmove', function (e) {
         if (!drag || e.touches.length !== 1) return;
@@ -598,7 +607,7 @@
           setGlide('');
         }
         if (drag.lock !== 'down') return;
-        place(Math.max(0, drag.from + dy - 10));
+        place(drag.fromX, Math.max(0, drag.from + dy - 10));
         sample(drag.samples, performance.now(), sheetY);
         suppressUntil = performance.now() + 200;
       }, { passive: true });
@@ -610,11 +619,11 @@
           var speed = speedOf(d.samples);
           suppressUntil = performance.now() + 200;
           if ((sheetY > sheetHeight() * 0.25 && speed > -0.2) || (speed > 0.5 && sheetY > 16)) closeDeck(false, speed);
-          else glideTo(0, 300, settle);
+          else glideTo(0, 0, 300, settle);
           return;
         }
-        // A touch that caught the sheet on its way up lets it carry on.
-        if (sheetY !== 0 || !document.documentElement.classList.contains('deck-settled')) riseDeck(0);
+        // A touch that caught the sheet on its way in lets it carry on.
+        if (sheetX !== 0 || sheetY !== 0 || !document.documentElement.classList.contains('deck-settled')) riseDeck(0);
       }
       deck.addEventListener('touchend', release, { passive: true });
       deck.addEventListener('touchcancel', release, { passive: true });

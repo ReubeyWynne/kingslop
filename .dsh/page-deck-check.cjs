@@ -472,3 +472,21 @@ test('Back closes the deck, every other close gives its history entry back, and 
   assert.equal(s.location.href, to.href, 'the cover opens its page');
   assert.equal(s.entries.length, 1, 'from the page the deck opened, not from the deck');
 });
+
+test('the sheet comes in from the side the finger swipes towards and leaves the same way', () => {
+  const x = s => parseFloat((s.panel.style.transform.match(/translate3d\((-?[\d.]+)px/) || [, '0'])[1]);
+  const left = setup();
+  left.touch(left.main, 'touchstart', 300);
+  for (let i = 1; i <= 5; i++) { left.advance(16); left.touch(left.main, 'touchmove', 300 - 20 * i); }
+  assert.ok(x(left) > 0, 'a swipe to the left brings it in from the right');
+  assert.equal(x(left), 390 - 90, 'it stays under the finger');
+  const right = setup();
+  right.touch(right.main, 'touchstart', 100);
+  for (let i = 1; i <= 5; i++) { right.advance(16); right.touch(right.main, 'touchmove', 100 + 20 * i); }
+  assert.ok(x(right) < 0, 'a swipe to the right brings it in from the left');
+  const button = setup(); button.fire(button.ledgerButton, 'click');
+  assert.equal(x(button), 390, 'the button brings it in from the right');
+  button.advance(1000);
+  button.fire(button.close, 'click'); button.advance(48);
+  assert.ok(x(button) > 0, 'it leaves the way it came');
+});
