@@ -21,6 +21,44 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
    hairline under it fills with the line's levels done. */
 .rs-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin: 0 0 .3rem; text-align: center; }
 .rs-columns span { font: 700 .7rem/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
+/* The plan half: three ink-line fields, a goal row, then a short answer: a total, a table, a bill. */
+.rs-plan-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem 1rem; margin: .2rem 0 .9rem; }
+.rs-field { display: grid; grid-template-rows: 1fr auto; align-content: end; gap: .1rem; min-width: 0; }
+.rs-field small { grid-row: 3; }
+.rs-field-wide { grid-column: 1 / -1; }
+.rs-field input, .rs-field select { min-width: 0; width: 100%; min-height: 44px; padding: .2rem 0; border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; background: transparent; color: var(--ink); font: 1.1rem/1.2 var(--display-2); font-variant-numeric: tabular-nums; }
+.rs-field select { padding-inline-end: 1.4rem; appearance: none; background: linear-gradient(45deg, transparent 50%, var(--amber) 50%) right .55rem center / .35rem .35rem no-repeat, linear-gradient(-45deg, transparent 50%, var(--amber) 50%) right .2rem center / .35rem .35rem no-repeat; cursor: pointer; }
+.rs-field select option { background: var(--void-2); color: var(--ink); }
+.rs-field input:focus-visible, .rs-field select:focus-visible { outline: none; border-bottom-color: var(--amber); }
+.rs-field small { font-size: .8rem; color: var(--ink-muted); }
+.rs-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .6rem; margin: .7rem 0 .3rem; }
+.rs-total output { font: 600 var(--step-1)/1.15 var(--display-2); color: var(--amber); font-variant-numeric: tabular-nums; }
+.rs-total small { font-size: .85rem; color: var(--ink-muted); }
+.rs-gains { list-style: none; display: flex; flex-wrap: wrap; gap: .15rem 1rem; margin: 0 0 .7rem; padding: 0; font-size: .85rem; color: var(--ink-dim); }
+.rs-gains b { color: var(--amber); font-variant-numeric: tabular-nums; }
+.rs-steps, .rs-ledger { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; margin: 0 0 .6rem; }
+.rs-steps th, .rs-steps td, .rs-ledger th, .rs-ledger td { padding: .35rem 0; border-bottom: 1px solid var(--signal-tint); vertical-align: top; text-align: start; }
+.rs-steps td, .rs-ledger td { text-align: end; white-space: nowrap; padding-inline-start: .6rem; }
+.rs-steps thead th { font-size: .72rem; font-weight: 700; color: var(--ink-muted); letter-spacing: .08em; text-transform: uppercase; border-bottom-color: var(--signal-line); }
+.rs-steps thead th:last-child { text-align: end; }
+.rs-steps tbody th { display: flex; gap: .5rem; align-items: flex-start; font-weight: 400; }
+.rs-steps tbody th img { flex: none; width: var(--icon-inline); height: var(--icon-inline); margin-top: .1rem; }
+.rs-steps tbody th > span { min-width: 0; overflow-wrap: anywhere; }
+.rs-steps b { font-weight: 600; color: var(--ink); }
+.rs-steps-levels { color: var(--ink-dim); }
+.rs-steps small { display: block; font-size: .76rem; color: var(--ink-muted); }
+.rs-ledger tbody th { font-weight: 400; color: var(--ink-dim); }
+.rs-ledger td { color: var(--amber); font-family: var(--display-2); }
+.rs-ledger tr[data-loss] td { color: var(--ink); }
+.rs-reach .note, .rs-goal .note { font-size: .82rem; margin: .25rem 0; }
+.rs-reach .note:empty, .rs-goal .note:empty { display: none; }
+.rs-cover { margin: .3rem 0; font-size: .9rem; color: var(--ink-dim); }
+.rs-cover:empty { display: none; }
+.rs-cover[data-covered] { color: var(--amber); }
+.rs-short strong { color: var(--amber); }
+.rs-clear, .rs-goal-set { min-height: 44px; margin-top: .4rem; padding: .3rem .8rem; border: 1px solid var(--signal-line); border-radius: 2px; background: none; color: var(--amber); font: 700 .85rem/1.1 var(--body); cursor: pointer; }
+.rs-goal-set { width: 100%; }
+.rs-clear:hover, .rs-clear:focus-visible, .rs-goal-set:hover, .rs-goal-set:focus-visible { border-color: var(--amber); outline: none; }
 .rs-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .rs-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
 .rs-fold button { display: flex; align-items: center; justify-content: center; gap: .4rem; width: 100%; min-height: 44px; padding: .3rem .6rem; border: 1px dashed var(--signal-line); border-radius: 2px; background: none; color: var(--ink-muted); font: 700 .78rem/1.2 var(--body); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
@@ -47,9 +85,6 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
 .rs-cell[data-state="blocked"] .rs-node-next { color: var(--amber-dim); }
 
 /* The answer. */
-.rs-speed { display: grid; gap: .15rem; max-width: 14rem; margin: 0 0 .7rem; }
-.rs-speed input { min-height: 44px; padding: .2rem 0; border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; background: transparent; color: var(--ink); font: 1.1rem/1.2 var(--display-2); font-variant-numeric: tabular-nums; }
-.rs-speed input:focus-visible { outline: none; border-bottom-color: var(--amber); }
 .rs-progress-line { margin: .6rem 0 .25rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .rs-progress { height: 4px; background: var(--void-2); border: 1px solid var(--signal-line); margin-bottom: .6rem; }
 .rs-progress span { display: block; height: 100%; background: var(--amber); }
@@ -66,7 +101,6 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
 .rs-buildings { display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .9rem; color: var(--ink-dim); }
 .rs-buildings b { color: var(--ink); font-family: var(--display-2); }
 .rs-buildings a { color: var(--amber); }
-.rs-speedups { font-size: .9rem; color: var(--ink-dim); }
 .rs-bonuses { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
 .rs-bonuses th, .rs-bonuses td { padding: .3rem .4rem; border-bottom: 1px solid var(--signal-line); text-align: start; }
 .rs-bonuses td { text-align: end; white-space: nowrap; }
@@ -111,3 +145,4 @@ html[data-page="research"] .visually-hidden { position: absolute; width: 1px; he
 @media (min-width: 781px) {
   .rs-rows, .rs-columns { max-width: 34rem; margin-inline: auto; }
 }
+.rs-speedups { font-size: .85rem; color: var(--ink-dim); margin: .2rem 0; }

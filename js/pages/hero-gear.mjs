@@ -38,8 +38,8 @@ function setBonus(pieces, ids) {
   ids.forEach(id => { const slot = id.split('-')[1], st = E.stats(pieces[id], slot); out[statOf(slot)] += st.core; out.attack += st.attack; out.defense += st.defense; });
   return out;
 }
-function bonusLine(b, signed, coreOnly) {
-  return ['lethality', 'health', 'attack', 'defense'].filter(k => k === 'lethality' || k === 'health' || (!coreOnly && Math.abs(b[k]) > .01)).filter(k => !signed || Math.abs(b[k]) > .01)
+function bonusLine(b, signed) {
+  return ['lethality', 'health', 'attack', 'defense'].filter(k => k === 'lethality' || k === 'health' || Math.abs(b[k]) > .01).filter(k => !signed || Math.abs(b[k]) > .01)
     .map(k => '<span data-stat="' + k + '"' + (signed ? ' data-sign="' + (b[k] > 0 ? 'up' : 'down') + '"' : '') + '><b>' + esc(bonus(b[k], signed)) + '</b> ' + esc(tr(k).toLowerCase()) + '</span>').join('');
 }
 const copy = s => JSON.parse(JSON.stringify(s));
@@ -175,7 +175,6 @@ Alpine.data('heroGear', () => ({
     return {
       moved: moved ? 'true' : null, label: view.name(id) + ' · ' + view.pieceLabel(p) + ' · ' + bonus(E.stats(p, id.split('-')[1]).core) + ' ' + tr(statOf(id.split('-')[1])),
       html: view.gearItem(id, p) + '<span class="gear-tile-name">' + esc(tr(id.split('-')[1])) + '</span>' +
-        '<small class="gear-tile-bonus" title="' + esc(tr(statOf(id.split('-')[1]))) + '">' + esc(bonus(E.stats(p, id.split('-')[1]).core)) + '</small>' +
         (moved ? '<small class="gear-tile-was">' + esc(tr('splitNow')) + ' ' + view.levelLabel(was) + ' · ' + was.mastery + '</small>' : '')
     };
   },
@@ -190,13 +189,10 @@ Alpine.data('heroGear', () => ({
   get cards() {
     return E.TYPES.map(type => ({
       type, included: String(this.state.included[type]), open: esc(tr(type)) + ' <span aria-hidden="true">›</span>',
-      share: this.state.included[type] ? pct(this.troopShare(type)) + ' ' + tr('ofOptimal') : '',
       ids: E.SLOTS.map(slot => type + '-' + slot),
-      bonus: bonusLine(setBonus(this.shown(), E.SLOTS.map(slot => type + '-' + slot)), false, true)
+      bonus: bonusLine(setBonus(this.shown(), E.SLOTS.map(slot => type + '-' + slot)))
     }));
   },
-  // Everything the gear adds, all three sets together.
-  get totals() { return '<span class="sheet-label">' + esc(tr('allTroops')) + '</span>' + bonusLine(setBonus(this.shown(), Object.keys(this.state.pieces))); },
   // One troop as the game lays it out: helm and chest on the left, gloves and boots on the right.
   get board() {
     const type = this.detail;
@@ -342,20 +338,19 @@ Alpine.data('heroGear', () => ({
         type, name: tr(type), bonus: bonusLine(change, true) || '<span>' + esc(tr('noStatChange')) + '</span>',
         tiles: ids.map(id => {
           const d = detail[id], slot = id.split('-')[1], p = result.pieces[id];
-          if (!d) return { id, changed: false, label: view.name(id) + ' · ' + view.pieceLabel(p), html: view.gearItem(id, p) + '<span class="gear-tile-name">' + esc(tr(slot)) + '</span><small class="gear-tile-bonus">\u2014</small>' };
+          if (!d) return { id, changed: false, label: view.name(id) + ' · ' + view.pieceLabel(p), html: view.gearItem(id, p) + '<span class="gear-tile-name">' + esc(tr(slot)) + '</span>' };
           const mark = view.checkpoint(d.from, d.to), direction = d.refund ? 'down' : d.costs.xp ? 'up' : 'same', core = d.delta.core;
           return {
             id, changed: true, direction, checkpoint: mark ? mark.kind : '', step: number[id], hammerRefund: d.hammerRefund || null, points: E.kvkPoints(d.costs),
             label: number[id] + '. ' + view.name(id) + ' · ' + view.pieceLabel(d.from) + ' → ' + view.pieceLabel(d.to) + ' · ' + bonus(core, true) + ' ' + tr(statOf(slot)),
-            html: '<span class="gear-tile-step" aria-hidden="true">' + number[id] + '</span>' + view.gearItem(id, d.to) + '<span class="gear-tile-name">' + esc(tr(slot)) + '</span>' +
-              '<small class="gear-tile-bonus" data-sign="' + (core > .01 ? 'up' : core < -.01 ? 'down' : '') + '">' + esc(Math.abs(core) > .01 ? bonus(core, true) : view.levelLabel(d.to)) + '</small>'
+            html: '<span class="gear-tile-step" aria-hidden="true">' + number[id] + '</span>' + view.gearItem(id, d.to) + '<span class="gear-tile-name">' + esc(tr(slot)) + '</span>'
           };
         })
       };
     });
     return {
       empty: false, cards,
-      head: '<div class="gear-result-summary"><strong>' + view.gainPct(result.gain, result.baseline) + '</strong><span>' + esc(tr('weightedGain')) + '</span><small>' + result.changes.length + ' ' + esc(tr('piecesChanged')) + '</small></div>',
+      head: '<p class="gear-gloss gear-changed-count">' + result.changes.length + ' ' + esc(tr('piecesChanged')) + '</p>',
       foot: '<div class="gear-cost-title"><strong>' + esc(tr('spend')) + '</strong></div>' + view.spendStrip(result.spent, result.remaining) + this.eventPoints(result.spent) + view.kvkNote() + view.cavalryNote(state, result.pieces),
       apply: tr('applyResult'), hint: tr('applyHint')
     };
@@ -432,8 +427,7 @@ Alpine.data('heroGear', () => ({
             '<span class="gear-route-piece"><strong class="inkwell">' + esc(view.name(r.id)) + '</strong>' +
             '<span class="gear-route-levels">' + view.levelLabel(r.from) + ' → <b class="gear-rarity-red">' + esc(view.fullLevel(r.to)) + '</b></span>' +
             '<small>' + esc(missing ? BH().fill(tr('oppShort'), { missing }) : tr('readyShort')) + '</small></span>' +
-            '<span class="gear-route-metrics"><span><b>' + view.gainPct(r.gain, baseline) + '</b><small>' + esc(tr('weightedGain')) + '</small></span>' +
-            '<span><b>' + r.efficiency.toFixed(1) + '</b><small>' + esc(tr('perCostUnit')) + '</small></span></span>'
+            '<span class="gear-route-metrics"><span><b>' + view.gainPct(r.gain, baseline) + '</b><small>' + esc(tr('weightedGain')) + '</small></span></span>'
         };
       })
     };
