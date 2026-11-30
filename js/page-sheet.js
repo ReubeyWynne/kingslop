@@ -62,7 +62,7 @@
     };
     if (sheet.guest) root.PlayerLedger.use(guestStore);
     api.current = sheet;
-    document.dispatchEvent(new Event('page-sheet:change'));
+    if (root.document) root.document.dispatchEvent(new Event('page-sheet:change'));
     return sheet;
   }
   /* The sheet's store, made once: a copy of your save for plain ?guest or a link that could
