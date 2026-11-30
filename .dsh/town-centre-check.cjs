@@ -217,7 +217,7 @@ assert.equal(nav.filter(n => n.self === 'town').length, 0);
 assert.ok(!pages.town.swipePrev && !pages.town.swipeNext);
 assert.ok(fs.readFileSync('_includes/page-deck.html', 'utf8').includes('class="deck-town" href="{{ p.depth }}town-centre/"'));
 assert.ok(!fs.readFileSync('_includes/ascii/deck-scene.html', 'utf8').includes("'town'"));
-for (const script of ['event-data.js', 'governor-data.js', 'event-rules.mjs', 'governor-engine.mjs', 'hero-gear-engine.mjs', 'hero-data.js', 'hero-spend.mjs', 'building-data.js', 'building-spend.mjs', 'troop-data.js', 'troop-spend.mjs', 'town-centre-engine.mjs', 'hero-points.js', 'pages/town-centre.mjs']) assert.ok(pages.town.scripts.includes('../js/' + script), script);
+for (const script of ['event-data.js', 'governor-data.js', 'event-rules.mjs', 'governor-engine.mjs', 'hero-gear-engine.mjs', 'hero-data.js', 'hero-spend.mjs', 'building-data.js', 'building-spend.mjs', 'troop-data.js', 'troop-spend.mjs', 'town-centre-engine.mjs', 'pages/town-centre.mjs']) assert.ok(pages.town.scripts.includes('../js/' + script), script);
 assert.ok(pages.town.scripts.indexOf('../js/town-centre-engine.mjs') < pages.town.scripts.indexOf('../js/pages/town-centre.mjs'));
 assert.ok(pages.town.scripts.indexOf('../js/hero-spend.mjs') < pages.town.scripts.indexOf('../js/town-centre-engine.mjs'));
 assert.ok(pages.town.scripts.indexOf('../js/building-data.js') < pages.town.scripts.indexOf('../js/building-spend.mjs') && pages.town.scripts.indexOf('../js/building-spend.mjs') < pages.town.scripts.indexOf('../js/town-centre-engine.mjs'));
@@ -237,6 +237,5 @@ const enBlock = page.slice(page.indexOf('const EN = {'), page.indexOf('};', page
 for (const match of enBlock.matchAll(/(?:^|[{,]\s*)'?([a-zA-Z.]+)'?: '/gm)) assert.ok(en['town.' + match[1]] !== undefined, 'town.' + match[1]);
 assert.doesNotMatch(page, /innerHTML/);
 for (const match of html.matchAll(/<details id="([^"]+)"/g)) assert.match(match[1], /^[a-z0-9-]+$/);
-for (const panel of ['town-bag', 'town-speedups', 'town-resources', 'town-buildings', 'town-troops', 'town-hero-gear', 'town-governor']) assert.ok(html.includes(`id="${panel}" role="tabpanel"`) && html.includes(`aria-controls="${panel}"`), panel);
 console.log('Town Centre: item, speedup, governor and troop points, best-day totals, navigation and dictionaries pass.');
 

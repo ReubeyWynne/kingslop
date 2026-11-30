@@ -1,0 +1,22 @@
+{%- assign resultColumns = include.columns | split: "," -%}
+{%- assign resultRows = types -%}
+{%- if include.total -%}
+  {%- assign totalRow = "sum|sim.fight.total|Total" | split: "," -%}
+  {%- assign resultRows = types | concat: totalRow -%}
+{%- endif -%}
+<div class="sim-out{% if include.extra %} {{ include.extra }}{% endif %}" id="{{ include.id }}" role="table" data-i18n-key="{{ include.aria }}" data-i18n-attr="aria-label" :hidden="!{{ include.result }}.{{ include.ready }}" hidden>
+  <div class="sim-head" role="row">
+    <span role="columnheader" data-i18n="sim.calc.thType">Troop</span>
+    {%- for column in resultColumns %}{% assign col = column | split: "|" %}
+    <span role="columnheader" data-i18n="{{ col[2] }}">{{ col[3] }}</span>
+    {%- endfor %}
+  </div>
+  {%- for row in resultRows %}{% assign tp = row | split: "|" %}
+  <div class="sim-row{% if tp[0] == 'sum' %} sim-sum{% endif %}" role="row">
+    <span class="sim-type" role="cell" data-i18n="{{ tp[1] }}">{{ tp[2] }}</span>
+    {%- for column in resultColumns %}{% assign col = column | split: "|" %}
+    <span class="{{ col[1] }}" role="cell" x-text="{{ include.result }}.rows.{{ tp[0] }}.{{ col[0] }}"></span>
+    {%- endfor %}
+  </div>
+  {%- endfor %}
+</div>

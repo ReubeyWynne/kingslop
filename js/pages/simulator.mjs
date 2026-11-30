@@ -23,7 +23,6 @@ import Combat from '../combat.mjs';
 import { DRAFT_KEY, DRAFT_CHANGE, STARTER_COUNT, readDraft, writeDraft } from '../simulator-draft.mjs';
 import { isGuest, slotKey } from '../save-slots.mjs';
 
-const BH = () => globalThis.BH;
 const lang = () => Alpine.store('i18n').v;
 const ledger = () => globalThis.PlayerLedger.current();
 
@@ -59,17 +58,7 @@ const GROUPS = {
   'battle': ['fight', 'march', 'battle']
 };
 
-/* The Mystic Trial's rooms: the UTC weekdays each opens and its community starting ratio. The
-   reset is 00:00 UTC, so "today" is UTC, not the reader's midnight. */
-const ROOMS = [
-  { key: 'coliseum', days: [1, 2], start: [50, 10, 40], fallback: 'Coliseum' },
-  { key: 'forest', days: [3, 4], start: [50, 15, 35], fallback: 'Forest of Life' },
-  { key: 'crystal', days: [3, 4], start: [60, 20, 20], fallback: 'Crystal Cave' },
-  { key: 'nexus', days: [5, 6], start: [50, 20, 30], fallback: 'Knowledge Nexus' },
-  { key: 'molten', days: [5, 6], start: [60, 15, 25], fallback: 'Molten Fort' },
-  { key: 'spire', days: [0], start: [50, 15, 35], fallback: 'Radiant Spire' }
-];
-const roomName = room => words.t('sim.mystic.r.' + room.key, room.fallback);
+const roomName = room => words.t('sim.mystic.r.' + room.key, room.name);
 
 // ── The bear weights (MATHS.md §2) ──
 // The published weights at the table's reference row, T6/TG0 — exactly where ⅓ / 1 / 4.4⁄3
@@ -93,26 +82,42 @@ const rowsWeight = (i, rows) => {
 // ── Numbers ──
 const locale = () => (globalThis.I18N && I18N.locale) || 'en-GB';
 // A fixed-precision number in the active locale's digits.
-function numFmt(x, digits) {
+function numFmt(x, digits = 0) {
   lang();
   try { return x.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
   catch (e) { return x.toFixed(digits); }
 }
 const pct = x => numFmt(x, 1) + '%';
-const pct0 = x => numFmt(Math.round(x), 0) + '%';
+const pct0 = x => numFmt(Math.round(x)) + '%';
 // "50 / 15 / 35" — a mix in infantry / cavalry / archer order, always LTR.
 const mixText = f => f.map(x => numFmt(Math.round(x * 1000) / 10, x * 1000 % 10 ? 1 : 0)).join(' / ');
 const total = n => n[0] + n[1] + n[2];
 const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const t = (key, fallback, vars) => words.t(key, fallback, vars);
+const rowsTotal = rows => rows.reduce((sum, row) => sum + row.n, 0);
+const mixHtml = f => '<span class="mix">' + mixText(f) + '</span>';
+const EMPTY_FIGHT = ['sim.fight.empty', 'Give both sides some troops — the fight needs two armies.'];
+
+const sumSquares = weights => weights.reduce((acc, weight) => acc + weight * weight, 0);
+const idealShare = (weight, sum) => sum > 0 ? weight * weight / sum : 0;
+
+function splitCounts(total, inf, cav) {
+  const ni = Math.round(inf), nc = Math.round(cav);
+  return [ni, nc, Math.max(0, total - ni - nc)];
+}
 
 // ── The sheet: every field's starting text, and what a saved sheet may put back ──
+function writeRow(fields, prefix, key, slot, n = '', tier = 10, tg = 0) {
+  const suffix = slot + '-' + key;
+  fields[prefix + 'n' + suffix] = String(n);
+  fields[prefix + 'tier' + suffix] = String(tier);
+  fields[prefix + 'tg' + suffix] = String(tg);
+}
 function blankSheet() {
   const f = {};
   SIDES.forEach(p => {
     TYPES.forEach(ty => {
-      f[p + 'n-' + ty.key] = STARTER_COUNT; f[p + 'tier-' + ty.key] = '10'; f[p + 'tg-' + ty.key] = '0';
-      SLOTS.slice(1).forEach(k => { f[p + 'n' + k + '-' + ty.key] = ''; f[p + 'tier' + k + '-' + ty.key] = '10'; f[p + 'tg' + k + '-' + ty.key] = '0'; });
+      for (const slot of SLOTS) writeRow(f, p, ty.key, slot, slot ? '' : STARTER_COUNT);
       f[p + 'rows-' + ty.key] = '1';
       STATS.forEach(s => { f[p + s.key + '-' + ty.key] = p === 'sim-foe-' ? '200' : s.key === 'atk' || s.key === 'def' ? '250' : '163'; });
       f[p + 'hero-' + ty.key] = ''; f[p + 'hero-lv-' + ty.key] = '5'; f[p + 'hero-gear-' + ty.key] = '0';
@@ -131,7 +136,7 @@ const CHOICES = [
   [/^sim-(foe-)?(hero|join)-/, heroKeys],
   [/^sim-fight-role$/, () => ['solo', 'rally', 'defender']],
   [/^sim-sw-step$/, () => ['0.1', '0.05', '0.025', '0.02']],
-  [/^sim-sw-battles$/, () => ['20', '50', '100', '250']]
+  [/^sim-sw-battles$/, () => BATTLE_CHOICES]
 ];
 function allowed(id, v) {
   const rule = CHOICES.find(c => c[0].test(id));
@@ -146,7 +151,8 @@ const FOE_ROLE = { solo: 'solo', rally: 'defender', defender: 'rally' };
 // ── The sweep ──
 const FIGHT_BATTLES = 200;   // the fight as typed: a few milliseconds, so it keeps up with typing
 const SWEEP_CAP = 100000;    // battles per sweep, mixes × battles
-const BATTLE_CHOICES = [20, 50, 100, 250];
+const BATTLE_CHOICES = ['20', '50', '100', '250'];
+const fits = (cells, battles) => !cells || cells * battles <= SWEEP_CAP;
 const NO_ROWS = Object.fromEntries(['inf', 'cav', 'arc', 'sum'].map(k => [k, { you: '', left: '', foe: '', foeLeft: '' }]));
 
 // The triangle: barycentric, infantry top, cavalry bottom-left, archers bottom-right. One
@@ -172,6 +178,12 @@ Alpine.data('simulator', options => {
   // The leads' names by key, from the page (data-heroes="key:Name|…").
   const names = {};
   String(options.heroes || '').split('|').forEach(pair => { const at = pair.indexOf(':'); if (at > 0) names[pair.slice(0, at)] = pair.slice(at + 1); });
+  // Mystic Trial rooms reset at 00:00 UTC, not the reader's midnight.
+  const rooms = JSON.parse(options.rooms);
+  const todayRooms = () => {
+    const day = new Date().getUTCDay();
+    return rooms.filter(room => room.days.includes(day));
+  };
   // Outside Alpine's reactivity: the fight's memo, the last sweep and its worker. `rev` is
   // what bindings of the last sweep track.
   let fightMemo = { key: null, r: null }, roomMemo = { key: null, room: null };
@@ -216,14 +228,13 @@ Alpine.data('simulator', options => {
     // ── Reading the sheet ──
     num(id) { const v = parseFloat(this.f[id]); return isFinite(v) ? v : 0; },
     pick(id, fallback) { const v = parseInt(this.f[id], 10); return isFinite(v) ? v : fallback; },
+    bonus(id) { return Math.max(0, this.num(id)); },
     // The lead's A factor per type. A negative percentage is not a stat — floored at zero.
     leadA() {
-      const A = {};
-      TYPES.forEach(ty => { A[ty.key] = (1 + Math.max(0, this.num('sim-atk-' + ty.key)) / 100) * (1 + Math.max(0, this.num('sim-let-' + ty.key)) / 100); });
-      return A;
+      return TYPES.map(({ key }) => (1 + this.bonus('sim-atk-' + key) / 100) * (1 + this.bonus('sim-let-' + key) / 100));
     },
     // An empty sheet is not a lead with zeroes — it is no answer yet.
-    anyStat(prefix) { return STATS.some(s => TYPES.some(ty => { const v = parseFloat(this.f[prefix + s.key + '-' + ty.key]); return isFinite(v) && v > 0; })); },
+    anyStat() { return STATS.some(s => TYPES.some(ty => this.bonus('sim-' + s.key + '-' + ty.key) > 0)); },
     // A type's tier rows as shown: [{ n, tier, tg }], row 1 first.
     shown(prefix, key) { return Math.min(SLOTS.length, Math.max(1, this.pick(prefix + 'rows-' + key, 1))); },
     rows(prefix, key) {
@@ -232,24 +243,23 @@ Alpine.data('simulator', options => {
         tier: this.pick(prefix + 'tier' + k + '-' + key, 10), tg: this.pick(prefix + 'tg' + k + '-' + key, 0)
       }));
     },
-    typeCount(prefix, key) { return this.rows(prefix, key).reduce((sum, r) => sum + r.n, 0); },
+    typeCount(prefix, key) { return rowsTotal(this.rows(prefix, key)); },
     // Another tier row for a type, or one taken away: the rows below it move up.
     addRow(prefix, key) {
       const k = this.shown(prefix, key);
       if (k >= SLOTS.length) return;
-      const last = this.rows(prefix, key)[k - 1], slot = SLOTS[k];
-      this.f[prefix + 'n' + slot + '-' + key] = '';
-      this.f[prefix + 'tier' + slot + '-' + key] = String(Math.max(1, last.tier - 1));
-      this.f[prefix + 'tg' + slot + '-' + key] = '0';
+      const tier = this.pick(prefix + 'tier' + SLOTS[k - 1] + '-' + key, 10);
+      writeRow(this.f, prefix, key, SLOTS[k], '', Math.max(1, tier - 1));
       this.f[prefix + 'rows-' + key] = String(k + 1);
       this.edited();
     },
     removeRow(prefix, key, at) {
       const k = this.shown(prefix, key);
       if (k <= 1) return;
-      for (let i = at; i < k - 1; i++) ['n', 'tier', 'tg'].forEach(f => { this.f[prefix + f + SLOTS[i] + '-' + key] = this.f[prefix + f + SLOTS[i + 1] + '-' + key]; });
-      const gone = SLOTS[k - 1];
-      this.f[prefix + 'n' + gone + '-' + key] = ''; this.f[prefix + 'tier' + gone + '-' + key] = '10'; this.f[prefix + 'tg' + gone + '-' + key] = '0';
+      for (let i = at; i < k - 1; i++) {
+        for (const field in MARCH) this.f[prefix + field + SLOTS[i] + '-' + key] = this.f[prefix + field + SLOTS[i + 1] + '-' + key];
+      }
+      writeRow(this.f, prefix, key, SLOTS[k - 1]);
       this.f[prefix + 'rows-' + key] = String(k - 1);
       this.edited();
     },
@@ -260,10 +270,10 @@ Alpine.data('simulator', options => {
       const mix = TYPES.map((ty, i) => {
         const rows = this.rows(prefix, ty.key);
         if (rows.length > 1) mixed = true;
-        side.n[i] = rows.reduce((sum, r) => sum + r.n, 0);
+        side.n[i] = rowsTotal(rows);
         side.tier[i] = rows[0].tier;
         side.tg[i] = rows[0].tg;
-        STATS.forEach(s => { side[s.key][i] = Math.max(0, this.num(prefix + s.key + '-' + ty.key)); });
+        STATS.forEach(s => { side[s.key][i] = this.bonus(prefix + s.key + '-' + ty.key); });
         return rows;
       });
       if (mixed) side.mix = mix;
@@ -277,7 +287,7 @@ Alpine.data('simulator', options => {
     lineup(prefix) {
       const heroes = TYPES.filter(ty => this.f[prefix + 'hero-' + ty.key]).map(ty => ({
         key: this.f[prefix + 'hero-' + ty.key],
-        levels: [0, 1, 2].map(() => this.pick(prefix + 'hero-lv-' + ty.key, 5)),
+        levels: Array(3).fill(this.pick(prefix + 'hero-lv-' + ty.key, 5)),
         widget: this.pick(prefix + 'hero-gear-' + ty.key, 0)
       }));
       const joiners = [];
@@ -312,18 +322,24 @@ Alpine.data('simulator', options => {
       if (troop) this.troop[side] = troop;
       this.dialog = id;
     },
+    syncDialog(el) {
+      if (this.dialog === el.id) {
+        if (!el.open) el.showModal();
+      } else if (el.open) el.close();
+    },
     // A tap on the backdrop closes a dialog: the backdrop's clicks land on the dialog itself,
     // outside its box.
-    outside(event, box) { return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom; },
+    closeOutside(event) {
+      const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) this.dialog = null;
+    },
     answer() { this.view = 'answer'; this.jump++; },
 
     // ── The army tiles ──
-    count(id) { const n = Math.max(0, Math.floor(this.num(id))); return n > 0 ? words.fmt(n) : t('sim.army.none', 'none'); },
     typeCountText(prefix, key) { const n = this.typeCount(prefix, key); return n > 0 ? words.fmt(n) : t('sim.army.none', 'none'); },
-    stat(id) { lang(); return Math.max(0, this.num(id)).toLocaleString(locale(), { maximumFractionDigits: 1 }) + '%'; },
+    stat(id) { lang(); return this.bonus(id).toLocaleString(locale(), { maximumFractionDigits: 1 }) + '%'; },
     tier(prefix, key) { return this.rows(prefix, key).map(r => 'T' + r.tier + ' · TG' + r.tg).join(' + '); },
     // A troop type the march leaves out reads dimmer on its tile.
-    empty(id) { return this.num(id) <= 0 ? '' : null; },
     emptyType(prefix, key) { return this.typeCount(prefix, key) <= 0 ? '' : null; },
     // The composed accessible names: side, type and stat, in the active language.
     label(prefix, type, field) {
@@ -333,19 +349,18 @@ Alpine.data('simulator', options => {
     },
     // The card's line: the leads by name, and how many joiners count.
     heroLine(prefix) {
-      const l = this.lineup(prefix), shown = TYPES.map(ty => this.f[prefix + 'hero-' + ty.key]).filter(Boolean).map(key => names[key] || key);
-      const joined = l.role === 'solo' ? 0 : Math.min(Combat.MAX_JOINERS, l.joiners.length);
-      if (joined) shown.push(t('sim.heroes.joined', '{n} joiners', { n: numFmt(joined, 0) }));
+      const { role, heroes, joiners } = this.lineup(prefix), shown = heroes.map(({ key }) => names[key] || key);
+      if (role !== 'solo' && joiners.length) shown.push(t('sim.heroes.joined', '{n} joiners', { n: numFmt(joiners.length) }));
       return shown.join(' · ');
     },
 
     // ── The ratio (MATHS.md §4–5) ──
     // w = (A_inf/3, A_cav, 4.4·A_arc/3)      f_t ∝ w_t²      K = √(Σ w_t²)
     get ratio() {
-      const A = this.leadA(), w = { inf: A.inf / 3, cav: A.cav, arc: (4.4 * A.arc) / 3 };
-      const sum = w.inf * w.inf + w.cav * w.cav + w.arc * w.arc, rows = {};
-      TYPES.forEach(ty => { rows[ty.key] = { a: numFmt(A[ty.key], 2) + '×', w: numFmt(w[ty.key], 2), share: pct(sum > 0 ? (w[ty.key] * w[ty.key]) / sum * 100 : 0) }; });
-      const ok = sum > 0 && this.anyStat('sim-');
+      const A = this.leadA(), w = [A[0] / 3, A[1], (4.4 * A[2]) / 3];
+      const sum = sumSquares(w), rows = {};
+      TYPES.forEach(({ key }, i) => { rows[key] = { a: numFmt(A[i], 2) + '×', w: numFmt(w[i], 2), share: pct(idealShare(w[i], sum) * 100) }; });
+      const ok = sum > 0 && this.anyStat();
       return {
         ok, rows,
         headline: !ok ? t('sim.calc.noStats', 'Fill in the lead’s <b>attack</b> and <b>lethality</b> above — the ratio comes from their stats.')
@@ -360,44 +375,42 @@ Alpine.data('simulator', options => {
     // cosine between (base_t·A_t) and the square roots of your shares. 100% exactly at the
     // lead's optimum, at any march size, which is what lets the panel answer without a damage scale.
     get march() {
-      const A = this.leadA(), n = [], q = [];
-      let sum = 0, dot = 0, kk = 0;
-      TYPES.forEach((ty, i) => {
-        n[i] = this.typeCount('sim-', ty.key);
-        sum += n[i];
-        q[i] = rowsWeight(i, this.rows('sim-', ty.key)) * A[ty.key];
-        dot += q[i] * Math.sqrt(n[i]);
-        kk += q[i] * q[i];
+      const A = this.leadA(), n = [];
+      const weights = TYPES.map(({ key }, i) => {
+        const rows = this.rows('sim-', key);
+        n[i] = rowsTotal(rows);
+        return rowsWeight(i, rows) * A[i];
       });
-      const K = Math.sqrt(kk), share = q.map(x => kk > 0 ? (x * x) / kk : 0);
-      const ok = sum > 0 && K > 0 && this.anyStat('sim-'), eff = ok ? dot / (Math.sqrt(sum) * K) : 0, rows = {};
-      TYPES.forEach((ty, i) => { rows[ty.key] = { n: numFmt(n[i], 0), yours: pct(sum ? (n[i] / sum) * 100 : 0), ideal: pct(share[i] * 100) }; });
+      const sum = sumSquares(weights), share = weights.map(w => idealShare(w, sum)), count = total(n), K = Math.sqrt(sum);
+      const ok = count > 0 && K > 0 && this.anyStat(), rows = {};
+      const eff = ok ? weights.reduce((dot, w, i) => dot + w * Math.sqrt(n[i]), 0) / (Math.sqrt(count) * K) : 0;
+      TYPES.forEach(({ key }, i) => { rows[key] = { n: numFmt(n[i]), yours: pct(count ? n[i] / count * 100 : 0), ideal: pct(share[i] * 100) }; });
       return {
         ok, rows,
         headline: ok ? t('sim.dmg.headline', 'Your split converts <b>{eff}</b> of what these troops could do for this lead.', { eff: pct(eff * 100) })
           : t('sim.dmg.noStats', 'Fill in the lead’s stats above and your troop counts — the split needs both.'),
         ideal: ok ? t('sim.dmg.ideal', 'Split the lead’s way, that same march is <b>≈{inf}</b> infantry, <b>≈{cav}</b> cavalry, <b>≈{arc}</b> archers.',
-          { inf: numFmt(Math.round(sum * share[0]), 0), cav: numFmt(Math.round(sum * share[1]), 0), arc: numFmt(Math.round(sum * share[2]), 0) }) : ''
+          { inf: numFmt(Math.round(count * share[0])), cav: numFmt(Math.round(count * share[1])), arc: numFmt(Math.round(count * share[2])) }) : ''
       };
     },
     get totalLine() {
-      const n = this.side('sim-').n, sum = total(n);
-      return sum > 0 ? t('sim.march.total', 'March total <b>{n}</b> — {mix} as typed.', { n: numFmt(sum, 0), mix: '<span class="mix">' + mixText(n.map(x => x / sum)) + '</span>' }) : '';
+      const n = TYPES.map(({ key }) => this.typeCount('sim-', key)), sum = total(n);
+      return sum > 0 ? t('sim.march.total', 'March total <b>{n}</b> — {mix} as typed.', { n: numFmt(sum), mix: mixHtml(n.map(x => x / sum)) }) : '';
     },
 
     // ── The rooms (Mystic Trial) ──
-    today(key) { return ROOMS.find(r => r.key === key).days.includes(new Date().getUTCDay()); },
+    today(key) { return rooms.find(r => r.key === key).days.includes(new Date().getUTCDay()); },
     pressed(key) { return String(this.room === key); },
     toggleRoom(key) { this.room = this.room === key ? null : key; this.save(); },
     get todayLine() {
-      const open = ROOMS.filter(r => this.today(r.key)).map(roomName);
+      const open = todayRooms().map(roomName);
       return open.length ? t('sim.mystic.todayLine', 'Open today: <b>{rooms}</b>.', { rooms: '<span class="room-slot">' + escape(open.join(' · ')) + '</span>' }) : '';
     },
     // The room a sweep compares against: the one tapped, else today's only room (Monday's
     // Coliseum, Sunday's Spire), else none.
     activeRoom() {
-      if (this.room) return ROOMS.find(r => r.key === this.room) || null;
-      const today = ROOMS.filter(r => this.today(r.key));
+      if (this.room) return rooms.find(r => r.key === this.room) || null;
+      const today = todayRooms();
       return today.length === 1 ? today[0] : null;
     },
 
@@ -405,15 +418,15 @@ Alpine.data('simulator', options => {
     // Fought on every edit: a few hundred battles of a few dozen rounds is a few milliseconds.
     get fight() {
       const you = this.side('sim-'), foe = this.side('sim-foe-');
-      if (!(total(you.n) > 0 && total(foe.n) > 0)) return { ready: false, headline: t('sim.fight.empty', 'Give both sides some troops — the fight needs two armies.'), rows: NO_ROWS };
+      if (!(total(you.n) > 0 && total(foe.n) > 0)) return { ready: false, headline: t(...EMPTY_FIGHT), rows: NO_ROWS };
       const key = JSON.stringify([you, foe]);
       if (fightMemo.key !== key) fightMemo = { key, r: E.run(you, foe, FIGHT_BATTLES, E.seedOf([you, foe])) };
-      const r = fightMemo.r, vars = { win: pct0(r.win * 100), n: numFmt(r.battles, 0), rounds: numFmt(Math.round(r.rounds), 0) };
+      const r = fightMemo.r, vars = { win: pct0(r.win * 100), n: numFmt(r.battles), rounds: numFmt(Math.round(r.rounds)) };
       const headline = !r.random
         ? r.win ? t('sim.fight.sure', 'You <b>win</b> — every time, in <b>{rounds}</b> rounds. Nothing in this fight is chance.', vars)
           : t('sim.fight.never', 'You <b>lose</b> — every time, in <b>{rounds}</b> rounds. Nothing in this fight is chance.', vars)
         : t('sim.fight.odds', 'You win <b>{win}</b> of {n} battles, in about <b>{rounds}</b> rounds.', vars);
-      const row = (you, youLeft, them, themLeft) => ({ you: numFmt(you, 0), left: numFmt(Math.round(youLeft), 0), foe: numFmt(them, 0), foeLeft: numFmt(Math.round(themLeft), 0) });
+      const row = (you, youLeft, them, themLeft) => ({ you: numFmt(you), left: numFmt(Math.round(youLeft)), foe: numFmt(them), foeLeft: numFmt(Math.round(themLeft)) });
       const rows = {};
       TYPES.forEach((ty, i) => { rows[ty.key] = row(r.startA[i], r.a[i], r.startB[i], r.b[i]); });
       rows.sum = row(total(r.startA), total(r.a), total(r.startB), total(r.b));
@@ -424,46 +437,54 @@ Alpine.data('simulator', options => {
 
     // ── The sweep — every mix of your march ──
     frac(id, fallback) { const v = parseFloat(this.f[id]); return isFinite(v) ? Math.min(1, Math.max(0, v / 100)) : fallback; },
-    opts() {
+    gridOptions() {
       return {
         step: parseFloat(this.f['sim-sw-step']) || 0.05,
-        battles: parseInt(this.f['sim-sw-battles'], 10) || 50,
         minInf: this.frac('sim-sw-mininf', 0), maxInf: this.frac('sim-sw-maxinf', 1),
-        minCav: this.frac('sim-sw-mincav', 0), maxCav: this.frac('sim-sw-maxcav', 1),
-        total: TYPES.reduce((sum, ty) => sum + this.typeCount('sim-', ty.key), 0)
+        minCav: this.frac('sim-sw-mincav', 0), maxCav: this.frac('sim-sw-maxcav', 1)
       };
     },
+    sweepInput() {
+      const you = this.side('sim-'), foe = this.side('sim-foe-');
+      return { you, foe, opts: { ...this.gridOptions(), battles: this.sweepBattles, total: total(you.n) } };
+    },
     // The mix is what the sweep varies, so only the total enters the key.
-    sweepKey(you, foe, o) { return JSON.stringify([Object.assign({}, you, { n: [o.total] }), foe, o]); },
-    get cells() { return E.grid(this.opts()).cells.length; },
+    sweepKey({ you, foe, opts }) { return JSON.stringify([{ ...you, n: [opts.total] }, foe, opts]); },
+    get cells() { return E.grid(this.gridOptions()).cells.length; },
+    get sweepBattles() { return this.pick('sim-sw-battles', 50) || 50; },
     // An option that would push the sweep past the cap is switched off.
-    fits(battles) { const cells = this.cells; return !cells || cells * battles <= SWEEP_CAP; },
+    fits(battles) { return fits(this.cells, battles); },
     fitBattles() {
-      const fit = BATTLE_CHOICES.filter(b => this.fits(b)).pop();
-      if (fit && !this.fits(parseInt(this.f['sim-sw-battles'], 10))) { this.f['sim-sw-battles'] = String(fit); this.save(); }
+      const cells = this.cells;
+      if (fits(cells, parseInt(this.f['sim-sw-battles'], 10))) return;
+      for (let i = BATTLE_CHOICES.length - 1; i >= 0; i--) {
+        if (!fits(cells, BATTLE_CHOICES[i])) continue;
+        this.f['sim-sw-battles'] = BATTLE_CHOICES[i];
+        this.save();
+        break;
+      }
     },
     get sweepSize() {
       const cells = this.cells;
-      return cells ? t('sim.sweep.size', '{mixes} mixes × {battles} battles', { mixes: numFmt(cells, 0), battles: numFmt(this.opts().battles, 0) }) : t('sim.sweep.none', 'no mix fits those limits');
+      return cells ? t('sim.sweep.size', '{mixes} mixes × {battles} battles', { mixes: numFmt(cells), battles: numFmt(this.sweepBattles) }) : t('sim.sweep.none', 'no mix fits those limits');
     },
-    get noteClass() { return this.note ? this.note[2] : ''; },
-    get noteText() { return this.note ? t(this.note[0], this.note[1]) : ''; },
-    ready(o, foe) { return o.total > 0 && total(foe.n) > 0 && E.grid(o).cells.length > 0; },
+    get noteText() { return this.note ? t(...this.note) : ''; },
+    ready({ foe, opts }, cells) { return opts.total > 0 && total(foe.n) > 0 && cells > 0; },
     // `fresh` is a reader's tap: it reports missing troops and brings the answer into view. A
     // re-run after an edit does neither.
     sweep(fresh) {
       if (this.busy) { again = true; return; }
-      const you = this.side('sim-'), foe = this.side('sim-foe-'), o = this.opts();
-      if (!this.ready(o, foe)) {
-        if (fresh) this.note = ['sim.fight.empty', 'Give both sides some troops — the fight needs two armies.', 'bad'];
+      const input = this.sweepInput(), mixes = this.cells;
+      if (!this.ready(input, mixes)) {
+        if (fresh) this.note = EMPTY_FIGHT;
         return;
       }
       this.note = null;
-      const key = this.sweepKey(you, foe, o);
+      const { you, foe, opts: o } = input, key = this.sweepKey(input);
       o.seed = E.seedOf([you.tier, you.tg, you.mix || null, you.atk, you.let, you.def, you.hea, you.skills, foe, o.total]);
       this.busy = true;
       again = false;
-      const started = performance.now(), mixes = E.grid(o).cells.length, planned = mixes * o.battles;
+      const started = performance.now(), planned = mixes * o.battles;
       const report = (phase, done, battles) => { this.run = { phase, done, of: mixes, battles, planned, ms: performance.now() - started }; };
       report('start', 0, 0);
       this.runSweep(you, foe, o, (done, of, battles) => report('progress', done, battles)).then(result => {
@@ -475,7 +496,7 @@ Alpine.data('simulator', options => {
       }, err => {
         if (globalThis.console && console.error) console.error('[sim-sweep]', (err && err.message) || err);
         report('fail', 0, 0);
-        this.note = ['sim.sweep.fail', 'The sweep stopped before it finished. Try a coarser grid.', 'bad'];
+        this.note = ['sim.sweep.fail', 'The sweep stopped before it finished. Try a coarser grid.'];
       }).then(() => {
         this.busy = false;
         if (again) this.queue();
@@ -495,8 +516,7 @@ Alpine.data('simulator', options => {
                 const until = performance.now() + 25;
                 while (c < g.cells.length && performance.now() < until) {
                   const cell = g.cells[c], f = cell.map(v => v / g.k);
-                  const ni = Math.round(o.total * cell[0] / g.k), nc = Math.round(o.total * cell[1] / g.k);
-                  const n = [ni, nc, Math.max(0, o.total - ni - nc)];
+                  const n = splitCounts(o.total, o.total * cell[0] / g.k, o.total * cell[1] / g.k);
                   const r = E.run(Object.assign({}, you, { n }), foe, o.battles, (o.seed || 1) + c * 7919);
                   cells.push({ cell, f, n, win: r.win, left: total(r.a), foe: total(r.b), rounds: r.rounds });
                   battles += r.battles;
@@ -533,8 +553,8 @@ Alpine.data('simulator', options => {
     queue() {
       clearTimeout(queueTimer);
       if (!lastSweep || !this.shows('fight')) return;
-      const you = this.side('sim-'), foe = this.side('sim-foe-'), o = this.opts();
-      if (!this.ready(o, foe) || this.sweepKey(you, foe, o) === lastSweep.key) return;
+      const input = this.sweepInput();
+      if (!this.ready(input, this.cells) || this.sweepKey(input) === lastSweep.key) return;
       if (this.busy) { again = true; return; }
       queueTimer = setTimeout(() => this.sweep(false), 700);
     },
@@ -542,12 +562,12 @@ Alpine.data('simulator', options => {
     get meter() {
       const d = this.run;
       if (!d) return '';
-      const n = (v, digits) => numFmt(v, digits || 0), seconds = Math.max(0.001, d.ms / 1000), rate = d.battles / seconds;
-      if (d.phase === 'done') return t('sim.review.metrics', '{battles} battles · {rate}/s · {seconds}s', { battles: n(d.battles), rate: n(Math.round(rate)), seconds: n(seconds, 1) });
+      const seconds = Math.max(0.001, d.ms / 1000), rate = d.battles / seconds;
+      if (d.phase === 'done') return t('sim.review.metrics', '{battles} battles · {rate}/s · {seconds}s', { battles: numFmt(d.battles), rate: numFmt(Math.round(rate)), seconds: numFmt(seconds, 1) });
       // Time left from the pace so far; blank until the first mix lands.
       const left = d.done > 0 ? seconds * (d.of - d.done) / d.done : NaN;
       return t('sim.run.live', '{battles} of {planned} battles · {rate}/s · about {left}s left', {
-        battles: n(d.battles), planned: n(d.planned), rate: d.battles ? n(Math.round(rate)) : '—', left: isFinite(left) ? n(Math.ceil(left)) : '—'
+        battles: numFmt(d.battles), planned: numFmt(d.planned), rate: d.battles ? numFmt(Math.round(rate)) : '—', left: isFinite(left) ? numFmt(Math.ceil(left)) : '—'
       });
     },
     get runState() { return !this.run ? null : this.run.phase === 'done' || this.run.phase === 'fail' ? 'done' : 'running'; },
@@ -557,14 +577,14 @@ Alpine.data('simulator', options => {
 
     // The last sweep, dimmed while a re-run is under way or the sheet has moved on.
     get swept() { this.rev; return !!lastSweep; },
-    get stale() { this.rev; return !!lastSweep && (this.busy || this.sweepKey(this.side('sim-'), this.side('sim-foe-'), this.opts()) !== lastSweep.key); },
+    get stale() { this.rev; return !!lastSweep && (this.busy || this.sweepKey(this.sweepInput()) !== lastSweep.key); },
     get best() { this.rev; return lastSweep ? E.best(lastSweep.result.cells) : null; },
     get bestLine() {
       const top = this.best;
       if (!top) return '';
       const vars = {
-        mix: '<span class="mix">' + mixText(top.f) + '</span>', win: pct0(top.win * 100),
-        inf: numFmt(top.n[0], 0), cav: numFmt(top.n[1], 0), arc: numFmt(top.n[2], 0), left: numFmt(Math.round(top.left), 0)
+        mix: mixHtml(top.f), win: pct0(top.win * 100),
+        inf: numFmt(top.n[0]), cav: numFmt(top.n[1]), arc: numFmt(top.n[2]), left: numFmt(Math.round(top.left))
       };
       return top.win > 0
         ? t('sim.sweep.best', 'Best mix <b>{mix}</b> — it wins <b>{win}</b> of the time: <b>{inf}</b> infantry, <b>{cav}</b> cavalry, <b>{arc}</b> archers, about {left} left standing.', vars)
@@ -578,23 +598,22 @@ Alpine.data('simulator', options => {
       if (!lastSweep || !room) return null;
       const key = room.key + '|' + lastSweep.key;
       if (roomMemo.key !== key) {
-        const f = room.start.map(x => x / 100), o = lastSweep.opts, side = JSON.parse(JSON.stringify(lastSweep.you));
-        const ni = Math.round(o.total * f[0]), nc = Math.round(o.total * f[1]);
-        side.n = [ni, nc, Math.max(0, o.total - ni - nc)];
-        roomMemo = { key, room: { f, win: E.run(side, lastSweep.foe, o.battles, o.seed + 104729).win } };
+        const f = room.start.map(x => x / 100), { total, battles, seed } = lastSweep.opts;
+        const n = splitCounts(total, total * f[0], total * f[1]);
+        roomMemo = { key, room: { f, win: E.run({ ...lastSweep.you, n }, lastSweep.foe, battles, seed + 104729).win } };
       }
       return Object.assign({ name: roomName(room) }, roomMemo.room);
     },
     get roomLine() {
       const room = this.roomFight;
       return room ? t('sim.sweep.room', 'The <b>{room}</b> starting ratio, <b>{mix}</b>, wins <b>{win}</b> of the time on this stage.',
-        { room: '<span class="room-slot">' + escape(room.name) + '</span>', mix: '<span class="mix">' + mixText(room.f) + '</span>', win: pct0(room.win * 100) }) : '';
+        { room: '<span class="room-slot">' + escape(room.name) + '</span>', mix: mixHtml(room.f), win: pct0(room.win * 100) }) : '';
     },
     get ranked() {
       this.rev;
       if (!lastSweep) return [];
       return lastSweep.result.cells.slice().sort((a, b) => b.win - a.win || b.left - a.left || a.foe - b.foe).slice(0, 5)
-        .map((c, i) => ({ i, mix: mixText(c.f), win: pct0(c.win * 100), left: numFmt(Math.round(c.left), 0) }));
+        .map((c, i) => ({ i, mix: mixText(c.f), win: pct0(c.win * 100), left: numFmt(Math.round(c.left)) }));
     },
     // Every mix on one ruled grid, as the triangle's markup.
     get triangle() {
@@ -685,7 +704,7 @@ Alpine.data('simulator', options => {
           .sort((a, b) => (b.tier - a.tier) || (b.tg - a.tg)).slice(0, SLOTS.length);
         if (!own.length) return;
         any = true;
-        own.forEach((r, i) => { const k = SLOTS[i]; this.put('sim-tier' + k + '-' + ty.key, r.tier); this.put('sim-tg' + k + '-' + ty.key, r.tg); this.put('sim-n' + k + '-' + ty.key, r.amount); });
+        own.forEach((r, i) => writeRow(this.f, 'sim-', ty.key, SLOTS[i], r.amount, r.tier, r.tg));
         this.put('sim-rows-' + ty.key, own.length);
       });
       if (any) this.edited();
@@ -697,8 +716,7 @@ Alpine.data('simulator', options => {
       let bag = {}, entered = false;
       const troops = [];
       TYPES.forEach(ty => STATS.forEach(s => {
-        let v = parseFloat(this.f['sim-' + s.key + '-' + ty.key]);
-        v = isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0;
+        const v = Math.round(this.bonus('sim-' + s.key + '-' + ty.key) * 100) / 100;
         if (v > 0) entered = true;
         (bag[ty.key] = bag[ty.key] || {})[s.save] = v;
       }));

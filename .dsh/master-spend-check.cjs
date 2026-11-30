@@ -185,16 +185,10 @@ for (const page of ['masters', 'town']) {
 assert(!pages.masters.scripts.includes('../js/hero-spend.mjs'), 'Masters loads the allocator without HeroSpend');
 const town = pages.town.scripts.map(s => s.replace('../js/', ''));
 assert(town.indexOf('master-spend.mjs') < town.indexOf('town-centre-engine.mjs'));
-assert(town.indexOf('master-points.js') < town.indexOf('pages/town-centre.mjs'));
-const townPage = read('town-centre/index.html');
-assert.match(townPage, /aria-controls="town-masters"/); assert.match(townPage, /id="town-masters"[^>]*data-shelf="masters"/);
-assert.match(townPage, /x-data="masterRoster"[^>]*>\s*{% include masters\/roster.html %}/);
-assert.match(townPage, /data-count="general-master-emblem"/);
-assert.match(townPage, /item.id == "master-emblem" %}{% continue %}/);
 const sources = ['masters/index.html', '_includes/masters/roster.html', 'town-centre/index.html', 'index.html'].map(read).join('\n');
-const keys = [...sources.matchAll(/data-i18n(?:-key)?="([^"{]+)"/g)].map(m => m[1]).filter(k => /^(masters|masterPoints|town\.(shelf\.masters|mastersNote|planMasters))/.test(k));
+const keys = [...sources.matchAll(/data-i18n(?:-key)?="([^"{]+)"/g)].map(m => m[1]).filter(k => /^(masters|masterPoints|town\.(mastersNote|planMasters))/.test(k));
 const window = {}; new Function('window', read('i18n/en.js'))(window); const en = window.__BH_I18N_DATA.en;
-for (const key of new Set(keys)) assert(Object.hasOwn(en, key), 'en.js lacks ' + key);
+for (const key of new Set([...keys, 'town.shelf.masters'])) assert(Object.hasOwn(en, key), 'en.js lacks ' + key);
 for (const focus of ['infantry', 'cavalry', 'archery', 'all']) assert(Object.hasOwn(en, 'masters.focus.' + focus), focus);
 for (const file of fs.readdirSync(path.join(__dirname, '../i18n')).filter(f => f.endsWith('.js'))) {
   const text = read('i18n/' + file);

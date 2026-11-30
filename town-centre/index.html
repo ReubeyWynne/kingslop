@@ -12,30 +12,21 @@ self: town
   <section class="section town-shelves" id="town-inventory" aria-labelledby="town-inventory-title">
     <div class="town-heading"><h2 id="town-inventory-title" data-i18n="town.inventory">Your inventory</h2><span class="town-saved"><output class="seal" id="town-saved" role="status" :data-state="seal" x-text="sealText"></output><details class="shared-by" id="town-shared-by"><summary aria-label="Also used by 7 pages" data-i18n-key="town.sharedByAria" data-i18n-attr="aria-label"><i data-page="gear"></i><i data-page="governor"></i><i data-page="heroes"></i><i data-page="masters"></i><i data-page="buildings"></i><i data-page="priority"></i><i data-page="kvksg"></i></summary><span class="motif-names" data-i18n="town.sharedBy">Hero gear · Governor gear · Heroes · Masters · Buildings · Upgrade priority · Event Cycle</span></details></span><button type="button" class="town-read-shots" data-screen-import="pick" data-i18n="town.readShots">read screenshots</button></div>
     <div class="town-rail" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="town-shelf" role="tablist" aria-label="Inventory" data-i18n-key="town.inventory" data-i18n-attr="aria-label">
-      <button type="button" role="tab" aria-selected="true" aria-controls="town-bag" data-value="bag" @click="tabsSelect($el)" data-i18n="town.shelf.bag">Bag</button>
-      <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="town-speedups" data-value="speedups" @click="tabsSelect($el)" data-i18n="town.shelf.speedups">Speedups</button>
-      <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="town-resources" data-value="resources" @click="tabsSelect($el)" data-i18n="town.shelf.resources">Resources</button>
-      <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="town-buildings" data-value="buildings" @click="tabsSelect($el)" data-i18n="town.shelf.buildings">Buildings</button>
-      <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="town-troops" data-value="troops" @click="tabsSelect($el)" data-i18n="town.shelf.troops">Troops</button>
-      <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="town-heroes" data-value="heroes" @click="tabsSelect($el)" data-i18n="town.shelf.heroes">Heroes</button>
-      <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="town-masters" data-value="masters" @click="tabsSelect($el)" data-i18n="town.shelf.masters">Masters</button>
-      <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="town-hero-gear" data-value="hero-gear" @click="tabsSelect($el)" data-i18n="town.shelf.heroGear">Hero gear</button>
-      <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="town-governor" data-value="governor" @click="tabsSelect($el)" data-i18n="town.shelf.governor">Governor</button>
+      {% assign shelf_tabs = "bag:bag:Bag,speedups:speedups:Speedups,resources:resources:Resources,buildings:buildings:Buildings,troops:troops:Troops,heroes:heroes:Heroes,masters:masters:Masters,hero-gear:heroGear:Hero gear,governor:governor:Governor" | split: "," %}
+      {% for tab in shelf_tabs %}{% assign shelf_tab = tab | split: ":" %}
+      <button type="button" role="tab" aria-selected="{{ forloop.first }}"{% unless forloop.first %} tabindex="-1"{% endunless %} aria-controls="town-{{ shelf_tab[0] }}" data-value="{{ shelf_tab[0] }}" @click="tabsSelect($el)" data-i18n="town.shelf.{{ shelf_tab[1] }}">{{ shelf_tab[2] }}</button>
+      {% endfor %}
     </div>
 
     <div class="town-shelf" id="town-bag" role="tabpanel" data-shelf="bag" :hidden="shelf !== 'bag'">
       <div class="town-bag">
       {% for item in rules.items %}{% if item.id == "hero-widget" or item.id == "master-emblem" %}{% continue %}{% endif %}{% case item.id %}{% when "truegold" %}{% assign icon = "../img/kingshot/truegold.png" %}{% when "tempered-truegold", "truegold-dust", "masters-manuscript" %}{% capture icon %}../img/items/{{ item.id }}.webp{% endcapture %}{% when "advanced-taming-mark" %}{% assign icon = "../img/items/taming-mark-advanced.webp" %}{% when "common-taming-mark" %}{% assign icon = "../img/items/taming-mark-common.webp" %}{% when "mithril" %}{% assign icon = "../img/hero-gear/mithril.webp" %}{% when "forgehammer" %}{% assign icon = "../img/hero-gear/forgehammer.webp" %}{% when "mythic-hero-shard", "epic-hero-shard", "rare-hero-shard" %}{% assign rarity = item.id | split: "-" | first %}{% capture icon %}../img/items/shard-{{ rarity }}.webp{% endcapture %}{% else %}{% assign icon = "" %}{% endcase %}
-        <button type="button" class="town-tile" data-count="{{ item.id }}" :data-state="count('{{ item.id }}').state" @click="edit('count', '{{ item.id }}', '{{ item.key }}'); $refs.edit.showModal()">
-          <span class="town-tile-art">{% if icon != "" %}<img src="{{ icon }}" width="56" height="56" alt="" loading="lazy">{% else %}<span class="town-monogram" aria-hidden="true">{{ item.label | slice: 0 }}</span>{% endif %}<output class="town-tile-count inkwell" data-amount :data-tally="count('{{ item.id }}').tally" :title="count('{{ item.id }}').title" x-text="count('{{ item.id }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="{{ item.key }}">{{ item.label | escape }}</span>
-        </button>
+        {% include town/inventory-tile.html id=item.id key=item.key label=item.label icon=icon %}
       {% endfor %}
       {% for gen in (1..7) %}
-        <button type="button" class="town-tile" data-count="hero-widget-chest-gen{{ gen }}" :data-state="count('hero-widget-chest-gen{{ gen }}').state" @click="edit('count', 'hero-widget-chest-gen{{ gen }}', 'town.widgetChest', {{ gen }}); $refs.edit.showModal()">
-          <span class="town-tile-art"><img src="../img/items/hero-widget-chest.svg" width="56" height="56" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="count('hero-widget-chest-gen{{ gen }}').tally" :title="count('hero-widget-chest-gen{{ gen }}').title" x-text="count('hero-widget-chest-gen{{ gen }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="town.widgetChest" data-i18n-n="{{ gen }}">Gen {{ gen }} widget chest</span>
-        </button>
+        {% capture tile_id %}hero-widget-chest-gen{{ gen }}{% endcapture %}
+        {% capture label %}Gen {{ gen }} widget chest{% endcapture %}
+        {% include town/inventory-tile.html id=tile_id key="town.widgetChest" label=label generation=gen icon="../img/items/hero-widget-chest.svg" %}
       {% endfor %}
       </div>
       <p class="town-gloss" data-i18n="town.widgetChestNote">Chests count towards upgrades for heroes you own in that generation.</p>
@@ -44,10 +35,10 @@ self: town
     <div class="town-shelf" id="town-speedups" role="tabpanel" data-shelf="speedups" hidden :hidden="shelf !== 'speedups'">
       <div class="town-bag">
       {% for kind in speedups %}{% case kind %}{% when "construction", "research", "training" %}{% capture icon %}../img/kingshot/{{ kind }}-speedup.png{% endcapture %}{% when "healing" %}{% assign icon = "../img/items/healing-speedup.svg" %}{% when "general", "learning" %}{% capture icon %}../img/items/{{ kind }}-speedup.webp{% endcapture %}{% else %}{% assign icon = "" %}{% endcase %}
-        <button type="button" class="town-tile" data-duration="speedup-{{ kind }}" :data-state="duration('speedup-{{ kind }}').state" @click="edit('duration', 'speedup-{{ kind }}', 'town.speedup.{{ kind }}'); $refs.edit.showModal()">
-          <span class="town-tile-art">{% if icon != "" %}<img src="{{ icon }}" width="56" height="56" alt="" loading="lazy">{% else %}<span class="town-monogram" aria-hidden="true">{{ kind | slice: 0 | upcase }}</span>{% endif %}<output class="town-tile-count inkwell" data-amount :data-tally="duration('speedup-{{ kind }}').tally" x-text="duration('speedup-{{ kind }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="town.speedup.{{ kind }}">{{ kind | capitalize }}</span>
-        </button>
+        {% capture tile_id %}speedup-{{ kind }}{% endcapture %}
+        {% capture key %}town.speedup.{{ kind }}{% endcapture %}
+        {% assign label = kind | capitalize %}
+        {% include town/inventory-tile.html kind="duration" id=tile_id key=key label=label icon=icon %}
       {% endfor %}
       </div>
       <p class="town-gloss" data-i18n="town.speedupNote">Enter the total time for each kind.</p>
@@ -56,29 +47,32 @@ self: town
     <div class="town-shelf" id="town-resources" role="tabpanel" data-shelf="resources" hidden :hidden="shelf !== 'resources'">
       <div class="town-bag">
       {% for id in resources %}
-        <button type="button" class="town-tile" data-count="{{ id }}" :data-state="count('{{ id }}').state" @click="edit('count', '{{ id }}', '{% if id == 'gold' %}research.gold{% else %}town.res.{{ id }}{% endif %}'); $refs.edit.showModal()">
-          <span class="town-tile-art"><img src="../img/items/{{ id }}.webp" width="56" height="56" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="count('{{ id }}').tally" :title="count('{{ id }}').title" x-text="count('{{ id }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="{% if id == 'gold' %}research.gold{% else %}town.res.{{ id }}{% endif %}">{{ id | capitalize }}</span>
-        </button>
+        {% capture key %}{% if id == 'gold' %}research.gold{% else %}town.res.{{ id }}{% endif %}{% endcapture %}
+        {% capture icon %}../img/items/{{ id }}.webp{% endcapture %}
+        {% assign label = id | capitalize %}
+        {% include town/inventory-tile.html id=id key=key label=label icon=icon %}
       {% endfor %}
       </div>
       <h3 class="town-subhead" data-i18n="town.packs">Of that, in packs</h3>
       <div class="town-bag">
       {% for id in raw %}
-        <button type="button" class="town-tile" data-count="pack-{{ id }}" :data-state="count('pack-{{ id }}').state" @click="edit('count', 'pack-{{ id }}', 'town.pack.{{ id }}'); $refs.edit.showModal()">
-          <span class="town-tile-art town-pack-art"><img src="../img/items/{{ id }}.webp" width="56" height="56" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="count('pack-{{ id }}').tally" :title="count('pack-{{ id }}').title" x-text="count('pack-{{ id }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="town.pack.{{ id }}">{{ id | capitalize }} in packs</span>
-        </button>
+        {% capture tile_id %}pack-{{ id }}{% endcapture %}
+        {% capture key %}town.pack.{{ id }}{% endcapture %}
+        {% capture icon %}../img/items/{{ id }}.webp{% endcapture %}
+        {% capture label %}{{ id | capitalize }} in packs{% endcapture %}
+        {% include town/inventory-tile.html id=tile_id key=key label=label icon=icon art_class="town-pack-art" %}
       {% endfor %}
       </div>
       <h3 class="town-subhead" data-i18n="town.chests">Resource chests</h3>
       <div class="town-bag">
       {% assign chests = "supply-1k:1K,supply-10k:10K,supply-100k:100K,custom-1:Lv.1,custom-2:Lv.2,custom-3:Lv.3" | split: "," %}
-      {% for chest in chests %}{% assign c = chest | split: ":" %}{% assign key = c[0] | remove: "-" %}
-        <button type="button" class="town-tile" data-count="chest-{{ c[0] }}" :data-state="count('chest-{{ c[0] }}').state" @click="edit('count', 'chest-{{ c[0] }}', 'town.chest.{{ key }}'); $refs.edit.showModal()">
-          <span class="town-tile-art town-chest-art" data-chest="{{ c[0] | split: '-' | first }}"><span class="town-chest-grid" aria-hidden="true">{% for id in raw %}<img src="../img/items/{{ id }}.webp" width="28" height="28" alt="" loading="lazy">{% endfor %}</span><b class="town-chest-tier">{{ c[1] }}</b><output class="town-tile-count inkwell" data-amount :data-tally="count('chest-{{ c[0] }}').tally" :title="count('chest-{{ c[0] }}').title" x-text="count('chest-{{ c[0] }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="town.chest.{{ key }}">{{ c[1] }} chest</span>
-        </button>
+      {% for chest in chests %}{% assign c = chest | split: ":" %}
+        {% capture tile_id %}chest-{{ c[0] }}{% endcapture %}
+        {% capture key %}town.chest.{{ c[0] | remove: "-" }}{% endcapture %}
+        {% capture label %}{{ c[1] }} chest{% endcapture %}
+        {% assign chest_type = c[0] | split: "-" | first %}
+        {% capture art %}<span class="town-chest-grid" aria-hidden="true">{% for id in raw %}<img src="../img/items/{{ id }}.webp" width="28" height="28" alt="" loading="lazy">{% endfor %}</span><b class="town-chest-tier">{{ c[1] }}</b>{% endcapture %}
+        {% include town/inventory-tile.html id=tile_id key=key label=label art=art art_class="town-chest-art" chest=chest_type %}
       {% endfor %}
       </div>
       <p class="town-gloss" data-i18n="town.resNote">Gathering earns event points. What you hold doesn't.</p>
@@ -94,19 +88,14 @@ self: town
       <div class="town-strip">
         {% assign gold = "truegold:../img/kingshot/truegold.png,tempered-truegold:../img/items/tempered-truegold.webp" | split: "," %}
         {% for entry in gold %}{% assign m = entry | split: ":" %}{% assign item = rules.items | where: "id", m[0] | first %}
-        <button type="button" class="town-tile town-tile-small" data-count="{{ m[0] }}" :data-state="count('{{ m[0] }}').state" @click="edit('count', '{{ m[0] }}', '{{ item.key }}'); $refs.edit.showModal()">
-          <span class="town-tile-art"><img src="{{ m[1] }}" width="40" height="40" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="count('{{ m[0] }}').tally" :title="count('{{ m[0] }}').title" x-text="count('{{ m[0] }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="{{ item.key }}">{{ item.label | escape }}</span>
-        </button>
+        {% include town/inventory-tile.html id=m[0] key=item.key label=item.label icon=m[1] size=40 %}
         {% endfor %}
       </div>
       <div class="town-bag">
       {% for building in buildings %}
-        <button type="button" class="town-tile" data-building="{{ building.id }}" data-state="unknown" :data-state="building('{{ building.id }}').state" @click="edit('building', '{{ building.id }}', 'town.building.{{ building.id }}'); $refs.edit.showModal()">
-          <span class="town-tile-art"><img src="../img/buildings/{{ building.id }}.webp" width="64" height="64" alt="" loading="lazy"><output class="town-tile-count inkwell" data-level :data-tally="building('{{ building.id }}').tally" x-text="building('{{ building.id }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="town.building.{{ building.id }}">{{ building.name | escape }}</span>
-          <small class="town-rate" data-building-plan="{{ building.id }}" x-text="building('{{ building.id }}').plan"></small>
-        </button>
+        {% capture icon %}../img/buildings/{{ building.id }}.webp{% endcapture %}
+        {% capture key %}town.building.{{ building.id }}{% endcapture %}
+        {% include town/inventory-tile.html kind="building" id=building.id key=key label=building.name icon=icon size=64 state="unknown" rate_attr="building-plan" rate="plan" %}
       {% endfor %}
       </div>
       <p class="town-note"><span id="town-buildingSpend" x-text="buildingSpend"></span><details class="src" data-src="2"><summary aria-label="Two sources agree" data-i18n-key="town.src.two" data-i18n-attr="aria-label"></summary><span class="motif-names" data-i18n="town.src.buildings">Kingshot Data, Kingshot Optimizer and KS h5joy, two agreeing</span></details></p>
@@ -122,24 +111,15 @@ self: town
     <div class="town-shelf" id="town-troops" role="tabpanel" data-shelf="troops" hidden :hidden="shelf !== 'troops'">
       <div class="town-heading"><p class="town-gloss" data-i18n="town.troopsNote">Set your training speed, your training capacity, the tier each camp trains and the buffs you will have. Troops score on troop days.</p></div>
       <div class="town-strip">
-        <button type="button" class="town-tile town-tile-small" data-training="speed" data-state="unknown" :data-state="training('speed').state" @click="edit('training', 'speed', 'town.training.speed'); $refs.edit.showModal()">
-          <span class="town-tile-art"><img src="../img/kingshot/training-speedup.png" width="40" height="40" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="training('speed').tally" x-text="training('speed').text">?</output></span>
-          <span class="town-tile-name" data-i18n="town.training.speed">Training speed</span>
-        </button>
-        <button type="button" class="town-tile town-tile-small" data-training="capacity" data-state="unknown" :data-state="training('capacity').state" @click="edit('training', 'capacity', 'town.training.capacity'); $refs.edit.showModal()">
-          <span class="town-tile-art"><span class="town-monogram" aria-hidden="true">#</span><output class="town-tile-count inkwell" data-amount :data-tally="training('capacity').tally" x-text="training('capacity').text">?</output></span>
-          <span class="town-tile-name" data-i18n="town.training.capacity">Training capacity</span>
-        </button>
+        {% include town/inventory-tile.html kind="training" id="speed" key="town.training.speed" label="Training speed" icon="../img/kingshot/training-speedup.png" size=40 state="unknown" %}
+        {% include town/inventory-tile.html kind="training" id="capacity" key="town.training.capacity" label="Training capacity" monogram="#" size=40 state="unknown" %}
         <button type="button" class="town-tile town-tile-small town-buff" data-state="off" aria-pressed="false" :data-state="view.troops.buff ? 'on' : 'off'" :aria-pressed="String(view.troops.buff)" @click="toggleBuff()">
           <span class="town-tile-art"><img src="../img/kingshot/gem.png" width="40" height="40" alt="" loading="lazy"><output class="town-tile-count" data-buff x-text="view.troops.buffText">×1</output></span>
           <span class="town-tile-name" data-i18n="town.training.buff">Capacity buff</span>
         </button>
       </div>
       <div class="town-strip" role="group" aria-label="Training speed buffs" data-i18n-key="town.training.buffs" data-i18n-attr="aria-label">
-        <button type="button" class="town-tile town-tile-small" data-training="position" data-state="off" :data-state="training('position').state" @click="edit('training', 'position', 'town.training.position'); $refs.edit.showModal()">
-          <span class="town-tile-art"><span class="town-monogram" aria-hidden="true">C</span><output class="town-tile-count inkwell" data-amount x-text="training('position').text">—</output></span>
-          <span class="town-tile-name" data-i18n="town.training.position">Castle position</span>
-        </button>
+        {% include town/inventory-tile.html kind="training" id="position" key="town.training.position" label="Castle position" size=40 state="off" no_tally=true placeholder="—" %}
         <button type="button" class="town-tile town-tile-small" data-plan="highKing" data-state="off" aria-pressed="false" :data-state="plan('highKing').state" :aria-pressed="plan('highKing').pressed" @click="togglePlan('highKing')">
           <span class="town-tile-art"><span class="town-monogram" aria-hidden="true">H</span><output class="town-tile-count inkwell" data-amount x-text="plan('highKing').text">—</output></span>
           <span class="town-tile-name" data-i18n="town.training.highKing">High King</span>
@@ -151,11 +131,8 @@ self: town
       </div>
       <div class="town-bag">
       {% for camp in camps %}
-        <button type="button" class="town-tile" data-training="{{ camp.id }}" data-state="unknown" :data-state="training('{{ camp.id }}').state" @click="edit('training', '{{ camp.id }}', 'gear.{{ camp.id }}'); $refs.edit.showModal()">
-          <span class="town-tile-art"><span class="town-monogram" aria-hidden="true">{{ camp.name | slice: 0 }}</span><output class="town-tile-count inkwell" data-amount :data-tally="training('{{ camp.id }}').tally" x-text="training('{{ camp.id }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="gear.{{ camp.id }}">{{ camp.name }}</span>
-          <small class="town-rate" data-camp-plan="{{ camp.id }}" x-text="training('{{ camp.id }}').camp"></small>
-        </button>
+        {% capture key %}gear.{{ camp.id }}{% endcapture %}
+        {% include town/inventory-tile.html kind="training" id=camp.id key=key label=camp.name state="unknown" rate_attr="camp-plan" rate="camp" %}
       {% endfor %}
       </div>
       <div class="town-troop-result" id="town-troopResult" hidden :hidden="!view.troops.shown">
@@ -186,18 +163,9 @@ self: town
     <div class="town-shelf town-masters" id="town-masters" role="tabpanel" data-shelf="masters" hidden :hidden="shelf !== 'masters'">
       <div class="town-heading"><p class="town-gloss" data-i18n="town.mastersNote">Select a master to record affinity, emblems and skill levels.</p><a href="../masters/" data-i18n="town.planMasters">compare masters →</a></div>
       <div class="town-bag town-master-bag">
-        <button type="button" class="town-tile" data-count="general-master-emblem" :data-state="count('general-master-emblem').state" @click="edit('count', 'general-master-emblem', 'masters.generalEmblem'); $refs.edit.showModal()">
-          <span class="town-tile-art"><img src="../img/masters/emblem-general.webp" width="56" height="56" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="count('general-master-emblem').tally" :title="count('general-master-emblem').title" x-text="count('general-master-emblem').text">?</output></span>
-          <span class="town-tile-name" data-i18n="masters.generalEmblem">General Master Emblems</span>
-        </button>
-        <button type="button" class="town-tile" data-count="masters-manuscript" :data-state="count('masters-manuscript').state" @click="edit('count', 'masters-manuscript', 'ks.available.item.masters-manuscript'); $refs.edit.showModal()">
-          <span class="town-tile-art"><img src="../img/items/masters-manuscript.webp" width="56" height="56" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="count('masters-manuscript').tally" :title="count('masters-manuscript').title" x-text="count('masters-manuscript').text">?</output></span>
-          <span class="town-tile-name" data-i18n="ks.available.item.masters-manuscript">Master's Manuscript</span>
-        </button>
-        <button type="button" class="town-tile" data-duration="speedup-learning" :data-state="duration('speedup-learning').state" @click="edit('duration', 'speedup-learning', 'town.speedup.learning'); $refs.edit.showModal()">
-          <span class="town-tile-art"><img src="../img/items/learning-speedup.webp" width="56" height="56" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="duration('speedup-learning').tally" x-text="duration('speedup-learning').text">?</output></span>
-          <span class="town-tile-name" data-i18n="town.speedup.learning">Learning</span>
-        </button>
+        {% include town/inventory-tile.html id="general-master-emblem" key="masters.generalEmblem" label="General Master Emblems" icon="../img/masters/emblem-general.webp" %}
+        {% include town/inventory-tile.html id="masters-manuscript" key="ks.available.item.masters-manuscript" label="Master's Manuscript" icon="../img/items/masters-manuscript.webp" %}
+        {% include town/inventory-tile.html kind="duration" id="speedup-learning" key="town.speedup.learning" label="Learning" icon="../img/items/learning-speedup.webp" %}
       </div>
       <div class="town-heroes" x-data="masterRoster" :data-collection="any ? '' : null" @ks:kingdom-change.document="kingdom++">
       {% include masters/roster.html %}
@@ -209,10 +177,8 @@ self: town
       <div class="town-strip">
         {% assign heroMats = "hero-gear-xp:xp-part-100:gear.xpTotal:XP total,spare-mythic-gear:mythic-gear:gear.mythic:Spare mythic gear,forgehammer:forgehammer:gear.hammers:Forgehammers,mithril:mithril:gear.mithril:Mithril" | split: "," %}
         {% for entry in heroMats %}{% assign m = entry | split: ":" %}
-        <button type="button" class="town-tile town-tile-small" data-count="{{ m[0] }}" :data-state="count('{{ m[0] }}').state" @click="edit('count', '{{ m[0] }}', '{{ m[2] }}'); $refs.edit.showModal()">
-          <span class="town-tile-art"><img src="../img/hero-gear/{{ m[1] }}.webp" width="40" height="40" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="count('{{ m[0] }}').tally" :title="count('{{ m[0] }}').title" x-text="count('{{ m[0] }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="{{ m[2] }}">{{ m[3] }}</span>
-        </button>
+        {% capture icon %}../img/hero-gear/{{ m[1] }}.webp{% endcapture %}
+        {% include town/inventory-tile.html id=m[0] key=m[2] label=m[3] icon=icon size=40 %}
         {% endfor %}
       </div>
       <div class="town-rail town-troops" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="town-troop" role="tablist" aria-label="Troop type" data-i18n-key="gear.troopType" data-i18n-attr="aria-label">
@@ -237,10 +203,8 @@ self: town
       <div class="town-heading"><p class="town-gloss" data-i18n="town.govNote">Six gear pieces, with three charms on each. Select a piece to edit both.</p><a href="../governor-gear/" data-i18n="town.planGov">plan upgrades →</a></div>
       <div class="town-strip">
         {% for item in gov.materials %}
-        <button type="button" class="town-tile town-tile-small" data-count="{{ item.id }}" :data-state="count('{{ item.id }}').state" @click="edit('count', '{{ item.id }}', '{{ item.key }}'); $refs.edit.showModal()">
-          <span class="town-tile-art"><img src="../img/governor/{{ item.id }}.webp" width="40" height="40" alt="" loading="lazy"><output class="town-tile-count inkwell" data-amount :data-tally="count('{{ item.id }}').tally" :title="count('{{ item.id }}').title" x-text="count('{{ item.id }}').text">?</output></span>
-          <span class="town-tile-name" data-i18n="{{ item.key }}">{{ item.label | escape }}</span>
-        </button>
+        {% capture icon %}../img/governor/{{ item.id }}.webp{% endcapture %}
+        {% include town/inventory-tile.html id=item.id key=item.key label=item.label icon=icon size=40 %}
         {% endfor %}
       </div>
       {% include governor/profile.html %}
@@ -249,14 +213,14 @@ self: town
 
     <dialog class="town-dialog" x-ref="edit" @close="editing = null" @click.self="$el.close()" aria-labelledby="town-edit-title">
       <div class="town-heading"><h2 id="town-edit-title" x-text="editing && editing.title"></h2><button type="button" class="town-done" @click="$refs.edit.close()" data-i18n="gear.done">done</button></div>
-      <div class="town-panel" data-panel="count" hidden :hidden="panel !== 'count'">
-        <label class="town-big"><span data-i18n="town.howMany">quantity</span><input type="number" min="0" max="1000000000000000" step="1" inputmode="numeric" placeholder="?" id="town-count" data-unit-input="count" :value="form.value" @input="setBalance($el.value, $el.validity.valid)" x-effect="focusField === 'count' && $el.focus()"></label>
-        <p class="town-gloss" id="town-rate" x-text="form.rate"></p>
+      {% assign balance_fields = "count:howMany:quantity:1000000000000000:town-rate,duration:howLong:time:1000000000:town-durationRate" | split: "," %}
+      {% for field in balance_fields %}
+      {% assign balance = field | split: ":" %}
+      <div class="town-panel" data-panel="{{ balance[0] }}" hidden :hidden="panel !== '{{ balance[0] }}'">
+        <label class="town-big"><span data-i18n="town.{{ balance[1] }}">{{ balance[2] }}</span><input type="number" min="0" max="{{ balance[3] }}" step="1" inputmode="numeric" placeholder="?" id="town-{{ balance[0] }}" data-unit-input="{{ balance[0] }}" :value="form.value" @input="setBalance($el.value, $el.validity.valid)"{% if balance[0] == 'duration' %} @change="$el.blur()"{% endif %} x-effect="focusField === '{{ balance[0] }}' && $el.focus()"></label>
+        <p class="town-gloss" id="{{ balance[4] }}" x-text="form.rate"></p>
       </div>
-      <div class="town-panel" data-panel="duration" hidden :hidden="panel !== 'duration'">
-        <label class="town-big"><span data-i18n="town.howLong">time</span><input type="number" min="0" max="1000000000" step="1" inputmode="numeric" placeholder="?" id="town-duration" data-unit-input="duration" :value="form.value" @input="setBalance($el.value, $el.validity.valid)" @change="$el.blur()" x-effect="focusField === 'duration' && $el.focus()"></label>
-        <p class="town-gloss" id="town-durationRate" x-text="form.rate"></p>
-      </div>
+      {% endfor %}
       <div class="town-panel" data-panel="hero" hidden :hidden="panel !== 'hero'">
         <div class="town-edit-art"><span class="town-gear-item" id="town-heroArt" data-quality="" :data-quality="hero.shown.quality"><img src="../img/hero-gear/infantry-helm.webp" width="96" height="96" alt="" :src="hero.art"><strong class="town-gear-level" data-part="level" x-text="hero.shown.level"></strong><span class="town-gear-mastery" data-part="mastery-wrap" :hidden="hero.shown.masteryHidden"><img src="../img/hero-gear/forgehammer.webp" width="14" height="14" alt=""><span data-part="mastery" x-text="hero.shown.mastery"></span></span><span class="town-gear-band" data-part="band" x-text="hero.shown.band"></span></span></div>
         <div class="town-chips" role="group" aria-label="Quality" data-i18n-key="gear.quality" data-i18n-attr="aria-label">

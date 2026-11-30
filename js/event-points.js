@@ -12,38 +12,41 @@
   var NAMES = { prep: ['ks.today.kickerPrep', 'KvK prep'], sg: ['ks.governor.title', 'Strongest Governor'], brawl: ['ks.brawl.title', 'Alliance Brawl'] };
   var EN = { day: 'day {n}', days: 'days {days}', none: 'not scored', unpublished: 'The event scores it, but its points aren’t published.', unknown: 'not known' };
 
-  function better(best, cell) { return !best || (cell.points !== null && (best.points === null || cell.points > best.points)); }
   // A day that pays the same as the best so far joins it, so ties read "days 1, 2, 5".
-  function keep(best, cell) {
-    if (better(best, cell)) return Object.assign({}, cell, { days: [cell.day] });
-    if (best.points !== null && cell.points === best.points && best.days.indexOf(cell.day) < 0) best.days.push(cell.day);
+  function keep(best, day, points, unpublished) {
+    if (!best || points !== null && (best.points === null || points > best.points)) {
+      best = { day, points, days: [day] };
+      if (unpublished !== undefined) best.unpublished = unpublished;
+    } else if (points !== null && points === best.points && !best.days.includes(day)) {
+      best.days.push(day);
+    }
     return best;
+  }
+  function byEvent(scoreDay) {
+    var out = {};
+    for (const event of EVENTS) out[event] = rules.days(event).reduce(scoreDay, null);
+    return out;
   }
   /* Items spent, { forgehammer: 300, mithril: 10 }, and optionally minutes of speedups used,
      { construction: 600 }: each event's best day, or null when no day of it scores any of them.
      A minute scores at the best speedup row of that day that takes its kind. */
   function forItems(amounts, speedups) {
-    var out = {};
-    speedups = speedups || {};
-    EVENTS.forEach(function (event) {
-      var best = null;
-      rules.days(event).forEach(function (day) {
-        var points = 0, scores = false, rates = {};
-        day.rows.forEach(function (row) {
-          (row.items || []).forEach(function (item) {
-            if (!Object.hasOwn(amounts, item.id)) return;
-            scores = true; points += (amounts[item.id] || 0) * item.rate;
-          });
-          var kinds = rules.speedupKinds(row), rate = rules.rate(row);
-          if (kinds && rate) kinds.forEach(function (kind) { if (Object.hasOwn(speedups, kind)) rates[kind] = Math.max(rates[kind] || 0, rate); });
-        });
-        Object.keys(rates).forEach(function (kind) { scores = true; points += Math.floor(speedups[kind] || 0) * rates[kind]; });
-        if (scores && points > 0) best = keep(best, { day: day.day, points: points });
-        else if (scores && !best) best = { day: day.day, days: [day.day], points: 0 };
-      });
-      out[event] = best;
+    var kinds = Object.getOwnPropertyNames(speedups || {});
+    return byEvent(function (best, { day, rows }) {
+      var points = 0, scores = false;
+      for (const item of rules.scoringItems(rows)) {
+        if (!Object.hasOwn(amounts, item.id)) continue;
+        scores = true; points += (amounts[item.id] || 0) * item.rate;
+      }
+      for (const kind of kinds) {
+        var rate = rules.daySpeedupRate(rows, kind);
+        if (rate === null) continue;
+        scores = true; points += Math.floor(speedups[kind] || 0) * rate;
+      }
+      if (!scores) return best;
+      if (points > 0) return keep(best, day, points);
+      return best || { day, days: [day], points: 0 };
     });
-    return out;
   }
   /* A governor score gain of one kind ('gear' or 'charms'): each event's best day. A day that
      scores the kind without a published rate shows as { day, points: null } only when no day
@@ -53,19 +56,14 @@
   // A Pet Advancement score gain (the sum of the Advances' scores): each event's best day.
   function forPets(gain) { return forScore(function (row) { return !!row.scoring && row.scoring.type === 'pet'; }, gain); }
   function forScore(match, gain) {
-    var out = {};
-    EVENTS.forEach(function (event) {
-      var best = null;
-      rules.days(event).forEach(function (day) {
-        day.rows.forEach(function (row) {
-          if (!match(row)) return;
-          var rate = rules.rate(row), cell = { day: day.day, points: rate === null || gain === null || gain === undefined ? null : gain * rate, unpublished: rate === null };
-          best = keep(best, cell);
-        });
-      });
-      out[event] = best;
+    return byEvent(function (best, { day, rows }) {
+      for (const row of rows) {
+        if (!match(row)) continue;
+        var rate = rules.rate(row), points = rate === null || gain == null ? null : gain * rate;
+        best = keep(best, day, points, rate === null);
+      }
+      return best;
     });
-    return out;
   }
   // The most any row scores in any event, for a one-line summary above a folded table.
   function most(rows) {

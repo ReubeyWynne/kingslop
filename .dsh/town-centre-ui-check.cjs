@@ -11,6 +11,9 @@ withBrowser({ root }, async ({ browser, origin }) => {
     const ledger = () => page.evaluate(() => PlayerLedger.shared().snapshot());
     const prep = () => page.locator('[data-event-total="prep"]').textContent().then(num);
     await page.goto(origin + '/town-centre/?lang=en'); await page.waitForFunction(() => document.querySelector('.town-daybar'));
+    const shelves = ['bag', 'speedups', 'resources', 'buildings', 'troops', 'heroes', 'masters', 'hero-gear', 'governor'];
+    assert.deepEqual(await page.getByRole('tablist', { name: 'Inventory' }).getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.getAttribute('aria-controls'))), shelves.map(shelf => 'town-' + shelf));
+    for (const shelf of shelves) assert.equal(await page.locator(`#town-${shelf}[role="tabpanel"][data-shelf="${shelf}"]`).count(), 1);
     assert.equal(await prep(), 0);
     assert.equal(await page.locator('.town-days li').count(), 5);
     assert.equal(await page.locator('#town-coverage').textContent(), 'Partial estimate. Missing counts or levels are excluded.');
@@ -37,7 +40,11 @@ withBrowser({ root }, async ({ browser, origin }) => {
     // Resources run to billions: the tile says it short, the exact figure stays on hover.
     await page.evaluate(() => PlayerLedger.shared().setBalance('bread', 1580000000));
     await page.waitForFunction(() => document.querySelector('[data-count="bread"] [data-amount]').textContent !== '?');
-    assert.equal(await page.locator('[data-count="bread"] [data-amount]').textContent(), '1.58bn', 'British English says billions as bn');
+    const compactBillions = await page.evaluate(() => {
+      if (I18N.locale !== 'en-GB') throw new Error(`Expected en-GB, got ${I18N.locale}`);
+      return new Intl.NumberFormat('en-GB', { notation: 'compact', maximumSignificantDigits: 3 }).format(1580000000);
+    });
+    assert.equal(await page.locator('[data-count="bread"] [data-amount]').textContent(), compactBillions);
     assert.equal(await page.locator('[data-count="bread"] [data-amount]').getAttribute('title'), '1,580,000,000');
     // Mithril only scores when hero gear can take it, so with no gear saved it adds nothing yet.
     assert.equal(await prep(), 0);

@@ -1,17 +1,66 @@
 ---
 layout: page
 self: sim
+rooms:
+  - key: coliseum
+    name: Coliseum
+    days: [1, 2]
+    window: monTue
+    dayLabel: Mon–Tue
+    checks: Heroes + hero gear
+    start: [50, 10, 40]
+    alt: [55, 15, 30]
+  - key: forest
+    name: Forest of Life
+    days: [3, 4]
+    window: wedThu
+    dayLabel: Wed–Thu
+    checks: Pets
+    start: [50, 15, 35]
+    alt: [55, 10, 35]
+  - key: crystal
+    name: Crystal Cave
+    days: [3, 4]
+    window: wedThu
+    dayLabel: Wed–Thu
+    checks: Governor charms
+    start: [60, 20, 20]
+    alt: [65, 15, 20]
+  - key: nexus
+    name: Knowledge Nexus
+    days: [5, 6]
+    window: friSat
+    dayLabel: Fri–Sat
+    checks: Academy + War Academy research
+    start: [50, 20, 30]
+    alt: [55, 15, 35]
+  - key: molten
+    name: Molten Fort
+    days: [5, 6]
+    window: friSat
+    dayLabel: Fri–Sat
+    checks: Governor gear
+    start: [60, 15, 25]
+    alt: [65, 15, 20]
+  - key: spire
+    name: Radiant Spire
+    days: [0]
+    window: sun
+    dayLabel: Sunday
+    checks: the full combat build — your own troops
+    start: [50, 15, 35]
+    alt: [55, 10, 35]
 ---
 {%- comment -%}
   The three troop types, in troop-table order. key = the id suffix behind
   every input, name = the dictionary key of the visible label, fallback = the
   English label the markup ships with, art = the image behind its tile.
   sides = the two army cards and the id prefix of every input they edit.
-  stats adds the player-save field and the tile's short label.
+  stats adds the tile's short label and marks the stats that only matter in a fight.
 {%- endcomment -%}
 {%- assign types = "inf|sim.calc.inf|Infantry|infantry,cav|sim.calc.cav|Cavalry|cavalry,arc|sim.calc.arc|Archery|archer" | split: "," -%}
 {%- assign sides = "you|sim-,foe|sim-foe-" | split: "," -%}
-{%- assign stats = "atk|sim.calc.atk|Attack %|attack|atk,let|sim.calc.let|Lethality %|lethality|leth,def|sim.load.def|Defense %|defense|def,hea|sim.load.hea|Health %|health|hp" | split: "," -%}
+{%- assign stats = "atk|sim.calc.atk|Attack %|atk,let|sim.calc.let|Lethality %|leth,def|sim.load.def|Defense %|def|fight,hea|sim.load.hea|Health %|hp|fight" | split: "," -%}
 {%- comment -%} The heroes that fight (_data/combat.json heroSkills), newest generation first. {%- endcomment -%}
 {%- assign fighters = site.data.heroes.heroes | sort: "generation" | reverse -%}
 
@@ -34,7 +83,7 @@ self: sim
   </section>
 
   {%- capture heroNames -%}{% for h in fighters %}{% if site.data.combat.heroSkills[h.key] %}{{ h.key }}:{{ h.name }}|{% endif %}{% endfor %}{%- endcapture -%}
-  <section class="section sim-console" id="console" x-data="simulator($el.dataset)" data-worker="../js/sim-worker.js?v={{ site.time | date: '%s' }}" data-heroes="{{ heroNames | escape }}"
+  <section class="section sim-console" id="console" x-data="simulator($el.dataset)" data-worker="../js/sim-worker.js?v={{ site.time | date: '%s' }}" data-heroes="{{ heroNames | escape }}" data-rooms="{{ rooms | jsonify | escape }}"
     :data-view="view" :data-run="runState" @tabs:select="picked($event.detail)" @input="edited" @change="edited" @popstate.window="popped">
     <div class="sim-heading">
       <h2 data-i18n="sim.console.title">The console</h2>
@@ -87,7 +136,7 @@ self: sim
                   <span class="army-count"{% if sd[0] == 'you' %} :hidden="!shows('march')" hidden{% endif %}><b class="inkwell" x-text="typeCountText('{{ sd[1] }}', '{{ tp[0] }}')">50,000</b> <span class="army-tier" x-text="tier('{{ sd[1] }}', '{{ tp[0] }}')">T10 · TG0</span></span>
                   <span class="army-stats">
                     {%- for s in stats %}{% assign sp = s | split: "|" %}
-                    {% assign fightOnly = false %}{% if sd[0] == 'you' %}{% if sp[0] == 'def' or sp[0] == 'hea' %}{% assign fightOnly = true %}{% endif %}{% endif %}<span class="army-stat"{% if fightOnly %} :hidden="!shows('fight')" hidden{% endif %}><span data-i18n="sim.army.s.{{ sp[0] }}">{{ sp[4] }}</span> <b class="inkwell" x-text="stat('{{ sd[1] }}{{ sp[0] }}-{{ tp[0] }}')">0%</b></span>
+                    <span class="army-stat"{% if sd[0] == 'you' and sp[4] == 'fight' %} :hidden="!shows('fight')" hidden{% endif %}><span data-i18n="sim.army.s.{{ sp[0] }}">{{ sp[3] }}</span> <b class="inkwell" x-text="stat('{{ sd[1] }}{{ sp[0] }}-{{ tp[0] }}')">0%</b></span>
                     {%- endfor %}
                   </span>
                 </span>
@@ -126,22 +175,8 @@ self: sim
         <div class="sim-panel" data-mode="bear-ratio" :hidden="mode !== 'bear-ratio'">
           <h3 class="calc-title sim-panel-title" data-i18n="sim.calc.titleTag">TRY IT — YOUR BEAR RATIO</h3>
           <p class="calc-out" id="sim-headline" x-html="ratio.headline">The ideal march lands here.</p>
-          <div class="sim-out" id="sim-out" role="table" data-i18n-key="sim.calc.tableAria" data-i18n-attr="aria-label" :hidden="!ratio.ok" hidden>
-            <div class="sim-head" role="row">
-              <span role="columnheader" data-i18n="sim.calc.thType">Troop</span>
-              <span role="columnheader" data-i18n="sim.calc.thA">A factor</span>
-              <span role="columnheader" data-i18n="sim.calc.thWeight">weight</span>
-              <span role="columnheader" data-i18n="sim.calc.thShare">ideal share</span>
-            </div>
-            {%- for t in types %}{% assign tp = t | split: "|" %}
-            <div class="sim-row" role="row">
-              <span class="sim-type" role="cell" data-i18n="{{ tp[1] }}">{{ tp[2] }}</span>
-              <span class="sim-a" role="cell" x-text="ratio.rows.{{ tp[0] }}.a"></span>
-              <span class="sim-w" role="cell" x-text="ratio.rows.{{ tp[0] }}.w"></span>
-              <span class="sim-share" role="cell" x-text="ratio.rows.{{ tp[0] }}.share"></span>
-            </div>
-            {%- endfor %}
-          </div>
+          {% include simulator/result-table.html id="sim-out" aria="sim.calc.tableAria" result="ratio" ready="ok"
+            columns="a|sim-a|sim.calc.thA|A factor,w|sim-w|sim.calc.thWeight|weight,share|sim-share|sim.calc.thShare|ideal share" %}
           <p class="calc-out" id="sim-k" x-html="ratio.k"></p>
           <details id="reading-kills" class="sim-why">
             <summary data-i18n="sim.why">how this reads</summary>
@@ -157,22 +192,8 @@ self: sim
         <div class="sim-panel" data-mode="bear-damage" :hidden="mode !== 'bear-damage'" hidden>
           <h3 class="calc-title sim-panel-title" data-i18n="sim.dmg.titleTag">TRY IT — YOUR BEAR MARCH</h3>
           <p class="calc-out" id="sim-dmg-headline" x-html="march.headline"></p>
-          <div class="sim-out march-out" id="sim-dmg-out" role="table" data-i18n-key="sim.dmg.tableAria" data-i18n-attr="aria-label" :hidden="!march.ok" hidden>
-            <div class="sim-head" role="row">
-              <span role="columnheader" data-i18n="sim.calc.thType">Troop</span>
-              <span role="columnheader" data-i18n="sim.dmg.thCount">troops</span>
-              <span role="columnheader" data-i18n="sim.dmg.thYours">your share</span>
-              <span role="columnheader" data-i18n="sim.dmg.thIdeal">ideal share</span>
-            </div>
-            {%- for t in types %}{% assign tp = t | split: "|" %}
-            <div class="sim-row" role="row">
-              <span class="sim-type" role="cell" data-i18n="{{ tp[1] }}">{{ tp[2] }}</span>
-              <span class="sim-n" role="cell" x-text="march.rows.{{ tp[0] }}.n"></span>
-              <span class="sim-a" role="cell" x-text="march.rows.{{ tp[0] }}.yours"></span>
-              <span class="sim-share" role="cell" x-text="march.rows.{{ tp[0] }}.ideal"></span>
-            </div>
-            {%- endfor %}
-          </div>
+          {% include simulator/result-table.html id="sim-dmg-out" extra="march-out" aria="sim.dmg.tableAria" result="march" ready="ok"
+            columns="n|sim-n|sim.dmg.thCount|troops,yours|sim-a|sim.dmg.thYours|your share,ideal|sim-share|sim.dmg.thIdeal|ideal share" %}
           <p class="calc-out" id="sim-dmg-ideal" x-html="march.ideal"></p>
           <p class="note bench" data-i18n-html="sim.dmg.bench"><b>A damage figure — and the bracket it lands in — needs
             heroes.</b> The bear's own skills and the lead's and joiners' hero kits ride on every hit, and those are not in
@@ -202,48 +223,15 @@ self: sim
               <span role="columnheader" data-i18n="sim.mystic.thStart">start</span>
               <span role="columnheader" data-i18n="sim.mystic.thAlt">first alt</span>
             </div>
-            <div class="sim-row" role="row" data-room="coliseum" :class="{ today: today('coliseum'), picked: room === 'coliseum' }">
-              <span class="room-name" role="rowheader"><button type="button" class="room-pick" :aria-pressed="pressed('coliseum')" @click="toggleRoom('coliseum')"><span data-i18n="sim.mystic.r.coliseum">Coliseum</span></button>
-                <em class="room-days" data-i18n="sim.mystic.d.monTue">Mon–Tue</em><span class="room-today" x-show="today('coliseum')" style="display: none" data-i18n="sim.mystic.today">open today</span></span>
-              <span class="room-checks" role="cell" data-i18n="sim.mystic.c.coliseum">Heroes + hero gear</span>
-              <span class="room-ratio" role="cell">50 / 10 / 40</span>
-              <span class="room-alt" role="cell">55 / 15 / 30</span>
+            {%- for trial in rooms %}
+            <div class="sim-row" role="row" data-room="{{ trial.key }}" :class="{ today: today('{{ trial.key }}'), picked: room === '{{ trial.key }}' }">
+              <span class="room-name" role="rowheader"><button type="button" class="room-pick" :aria-pressed="pressed('{{ trial.key }}')" @click="toggleRoom('{{ trial.key }}')"><span data-i18n="sim.mystic.r.{{ trial.key }}">{{ trial.name }}</span></button>
+                <em class="room-days" data-i18n="sim.mystic.d.{{ trial.window }}">{{ trial.dayLabel }}</em><span class="room-today" x-show="today('{{ trial.key }}')" style="display: none" data-i18n="sim.mystic.today">open today</span></span>
+              <span class="room-checks" role="cell" data-i18n="sim.mystic.c.{{ trial.key }}">{{ trial.checks }}</span>
+              <span class="room-ratio" role="cell">{{ trial.start | join: ' / ' }}</span>
+              <span class="room-alt" role="cell">{{ trial.alt | join: ' / ' }}</span>
             </div>
-            <div class="sim-row" role="row" data-room="forest" :class="{ today: today('forest'), picked: room === 'forest' }">
-              <span class="room-name" role="rowheader"><button type="button" class="room-pick" :aria-pressed="pressed('forest')" @click="toggleRoom('forest')"><span data-i18n="sim.mystic.r.forest">Forest of Life</span></button>
-                <em class="room-days" data-i18n="sim.mystic.d.wedThu">Wed–Thu</em><span class="room-today" x-show="today('forest')" style="display: none" data-i18n="sim.mystic.today">open today</span></span>
-              <span class="room-checks" role="cell" data-i18n="sim.mystic.c.forest">Pets</span>
-              <span class="room-ratio" role="cell">50 / 15 / 35</span>
-              <span class="room-alt" role="cell">55 / 10 / 35</span>
-            </div>
-            <div class="sim-row" role="row" data-room="crystal" :class="{ today: today('crystal'), picked: room === 'crystal' }">
-              <span class="room-name" role="rowheader"><button type="button" class="room-pick" :aria-pressed="pressed('crystal')" @click="toggleRoom('crystal')"><span data-i18n="sim.mystic.r.crystal">Crystal Cave</span></button>
-                <em class="room-days" data-i18n="sim.mystic.d.wedThu">Wed–Thu</em><span class="room-today" x-show="today('crystal')" style="display: none" data-i18n="sim.mystic.today">open today</span></span>
-              <span class="room-checks" role="cell" data-i18n="sim.mystic.c.crystal">Governor charms</span>
-              <span class="room-ratio" role="cell">60 / 20 / 20</span>
-              <span class="room-alt" role="cell">65 / 15 / 20</span>
-            </div>
-            <div class="sim-row" role="row" data-room="nexus" :class="{ today: today('nexus'), picked: room === 'nexus' }">
-              <span class="room-name" role="rowheader"><button type="button" class="room-pick" :aria-pressed="pressed('nexus')" @click="toggleRoom('nexus')"><span data-i18n="sim.mystic.r.nexus">Knowledge Nexus</span></button>
-                <em class="room-days" data-i18n="sim.mystic.d.friSat">Fri–Sat</em><span class="room-today" x-show="today('nexus')" style="display: none" data-i18n="sim.mystic.today">open today</span></span>
-              <span class="room-checks" role="cell" data-i18n="sim.mystic.c.nexus">Academy + War Academy research</span>
-              <span class="room-ratio" role="cell">50 / 20 / 30</span>
-              <span class="room-alt" role="cell">55 / 15 / 30</span>
-            </div>
-            <div class="sim-row" role="row" data-room="molten" :class="{ today: today('molten'), picked: room === 'molten' }">
-              <span class="room-name" role="rowheader"><button type="button" class="room-pick" :aria-pressed="pressed('molten')" @click="toggleRoom('molten')"><span data-i18n="sim.mystic.r.molten">Molten Fort</span></button>
-                <em class="room-days" data-i18n="sim.mystic.d.friSat">Fri–Sat</em><span class="room-today" x-show="today('molten')" style="display: none" data-i18n="sim.mystic.today">open today</span></span>
-              <span class="room-checks" role="cell" data-i18n="sim.mystic.c.molten">Governor gear</span>
-              <span class="room-ratio" role="cell">60 / 15 / 25</span>
-              <span class="room-alt" role="cell">65 / 15 / 20</span>
-            </div>
-            <div class="sim-row" role="row" data-room="spire" :class="{ today: today('spire'), picked: room === 'spire' }">
-              <span class="room-name" role="rowheader"><button type="button" class="room-pick" :aria-pressed="pressed('spire')" @click="toggleRoom('spire')"><span data-i18n="sim.mystic.r.spire">Radiant Spire</span></button>
-                <em class="room-days" data-i18n="sim.mystic.d.sun">Sunday</em><span class="room-today" x-show="today('spire')" style="display: none" data-i18n="sim.mystic.today">open today</span></span>
-              <span class="room-checks" role="cell" data-i18n="sim.mystic.c.spire">the full combat build — your own troops</span>
-              <span class="room-ratio" role="cell">50 / 15 / 35</span>
-              <span class="room-alt" role="cell">55 / 10 / 35</span>
-            </div>
+            {%- endfor %}
           </div>
           <details id="reading-rooms" class="sim-why">
             <summary data-i18n="sim.why">how this reads</summary>
@@ -271,31 +259,8 @@ self: sim
         <div class="fight" id="sim-fight" :hidden="!shows('fight')" hidden>
           <h3 class="calc-title" data-i18n="sim.fight.title">The fight, as typed</h3>
           <p class="calc-out" id="sim-fight-headline" x-html="fight.headline"></p>
-          <div class="sim-out fight-out" id="sim-fight-out" role="table" data-i18n-key="sim.fight.tableAria" data-i18n-attr="aria-label" :hidden="!fight.ready" hidden>
-            <div class="sim-head" role="row">
-              <span role="columnheader" data-i18n="sim.calc.thType">Troop</span>
-              <span role="columnheader" data-i18n="sim.fight.thYou">you</span>
-              <span role="columnheader" data-i18n="sim.fight.thLeft">left</span>
-              <span role="columnheader" data-i18n="sim.fight.thFoe">them</span>
-              <span role="columnheader" data-i18n="sim.fight.thLeft">left</span>
-            </div>
-            {%- for t in types %}{% assign tp = t | split: "|" %}
-            <div class="sim-row" role="row">
-              <span class="sim-type" role="cell" data-i18n="{{ tp[1] }}">{{ tp[2] }}</span>
-              <span class="sim-n" role="cell" x-text="fight.rows.{{ tp[0] }}.you"></span>
-              <span class="sim-share" role="cell" x-text="fight.rows.{{ tp[0] }}.left"></span>
-              <span class="sim-n" role="cell" x-text="fight.rows.{{ tp[0] }}.foe"></span>
-              <span class="sim-left-foe" role="cell" x-text="fight.rows.{{ tp[0] }}.foeLeft"></span>
-            </div>
-            {%- endfor %}
-            <div class="sim-row sim-sum" role="row">
-              <span class="sim-type" role="cell" data-i18n="sim.fight.total">Total</span>
-              <span class="sim-n" role="cell" x-text="fight.rows.sum.you"></span>
-              <span class="sim-share" role="cell" x-text="fight.rows.sum.left"></span>
-              <span class="sim-n" role="cell" x-text="fight.rows.sum.foe"></span>
-              <span class="sim-left-foe" role="cell" x-text="fight.rows.sum.foeLeft"></span>
-            </div>
-          </div>
+          {% include simulator/result-table.html id="sim-fight-out" extra="fight-out" aria="sim.fight.tableAria" result="fight" ready="ready" total=true
+            columns="you|sim-n|sim.fight.thYou|you,left|sim-share|sim.fight.thLeft|left,foe|sim-n|sim.fight.thFoe|them,foeLeft|sim-left-foe|sim.fight.thLeft|left" %}
 
           <h3 class="calc-title" data-i18n="sim.sweep.title">Find the mix that wins</h3>
           <div class="sim-ocr sweep-go">
@@ -307,7 +272,7 @@ self: sim
             <output id="sim-sweep-metrics" class="sim-run-metrics" :hidden="runHidden" x-text="meter" hidden></output>
             {% include ascii/hammer-loader.html %}
           </div>
-          <output id="sim-sweep-status" class="sim-ocr-status" :class="noteClass" aria-live="polite" :hidden="!note" x-text="noteText" hidden></output>
+          <output id="sim-sweep-status" class="sim-ocr-status" :class="{ bad: note }" aria-live="polite" :hidden="!note" x-text="noteText" hidden></output>
 
           <div class="sweep-result" id="sim-sweep-result" :hidden="!swept" :data-stale="stale ? '' : null" x-effect="reveal && $el.scrollIntoView({ block: 'nearest' })" hidden>
             <p class="calc-out" id="sim-sweep-headline" x-html="bestLine"></p>
@@ -340,7 +305,7 @@ self: sim
             <div class="sweep-set" id="sim-sweep-set">
               <span class="sim-field">
                 <label for="sim-sw-step" data-i18n="sim.sweep.step">grid step</label>
-                <select id="sim-sw-step" x-model="f['sim-sw-step']">
+                <select id="sim-sw-step" x-model="f[$el.id]">
                   <option value="0.1">10%</option>
                   <option value="0.05">5%</option>
                   <option value="0.025">2.5%</option>
@@ -349,29 +314,20 @@ self: sim
               </span>
               <span class="sim-field">
                 <label for="sim-sw-battles" data-i18n="sim.sweep.battles">battles per mix</label>
-                <select id="sim-sw-battles" x-model="f['sim-sw-battles']">
+                <select id="sim-sw-battles" x-model="f[$el.id]">
                   <option value="20" :disabled="!fits(20)">20</option>
                   <option value="50" :disabled="!fits(50)">50</option>
                   <option>100</option>
                   <option value="250" :disabled="!fits(250)">250</option>
                 </select>
               </span>
+              {%- assign limits = 'mininf|minInf|infantry from,maxinf|maxInf|infantry to,mincav|minCav|cavalry from,maxcav|maxCav|cavalry to' | split: ',' %}
+              {%- for limit in limits %}{% assign field = limit | split: '|' %}
               <span class="sim-field">
-                <label for="sim-sw-mininf" data-i18n="sim.sweep.minInf">infantry from</label>
-                <input id="sim-sw-mininf" x-model="f['sim-sw-mininf']" type="number" min="0" max="100" step="5" inputmode="numeric">
+                <label for="sim-sw-{{ field[0] }}" data-i18n="sim.sweep.{{ field[1] }}">{{ field[2] }}</label>
+                <input id="sim-sw-{{ field[0] }}" x-model="f[$el.id]" type="number" min="0" max="100" step="5" inputmode="numeric">
               </span>
-              <span class="sim-field">
-                <label for="sim-sw-maxinf" data-i18n="sim.sweep.maxInf">infantry to</label>
-                <input id="sim-sw-maxinf" x-model="f['sim-sw-maxinf']" type="number" min="0" max="100" step="5" inputmode="numeric">
-              </span>
-              <span class="sim-field">
-                <label for="sim-sw-mincav" data-i18n="sim.sweep.minCav">cavalry from</label>
-                <input id="sim-sw-mincav" x-model="f['sim-sw-mincav']" type="number" min="0" max="100" step="5" inputmode="numeric">
-              </span>
-              <span class="sim-field">
-                <label for="sim-sw-maxcav" data-i18n="sim.sweep.maxCav">cavalry to</label>
-                <input id="sim-sw-maxcav" x-model="f['sim-sw-maxcav']" type="number" min="0" max="100" step="5" inputmode="numeric">
-              </span>
+              {%- endfor %}
             </div>
           </details>
 
@@ -398,8 +354,8 @@ self: sim
 
     <!-- ── Edit dialogs: one per side, a tab per troop type ── -->
     {%- for side in sides %}{% assign sd = side | split: "|" %}{% capture dlg %}sim-edit-{{ sd[0] }}{% endcapture %}
-    <dialog class="sim-dialog" id="{{ dlg }}" aria-labelledby="{{ dlg }}-title" x-effect="dialog === '{{ dlg }}' ? $el.open || $el.showModal() : $el.open && $el.close()"
-      @close="dialog = null" @click.self="outside($event, $el.getBoundingClientRect()) && (dialog = null)" @tabs:select="pickTroop('{{ sd[0] }}', $event.detail)">
+    <dialog class="sim-dialog" id="{{ dlg }}" aria-labelledby="{{ dlg }}-title" x-effect="syncDialog($el)" @close="dialog = null"
+      @click.self="closeOutside($event)" @tabs:select="pickTroop('{{ sd[0] }}', $event.detail)">
       <div class="sim-dialog-head">
         {%- if sd[0] == 'foe' %}
         <h2 id="sim-edit-foe-title" data-i18n="sim.foe.title">The opponent</h2>
@@ -431,11 +387,11 @@ self: sim
           {%- for slot in (1..3) %}{% if slot == 1 %}{% assign sl = '' %}{% else %}{% assign sl = slot %}{% endif %}
           <div class="sim-tier-row"{% if slot > 1 %} :hidden="shown('{{ sd[1] }}', '{{ tp[0] }}') < {{ slot }}" hidden{% endif %}>
           <label class="sim-field sim-count"><span data-i18n="sim.dmg.thCount">troops</span>
-            <input id="{{ sd[1] }}n{{ sl }}-{{ tp[0] }}" type="number" min="0" step="1000" inputmode="numeric" placeholder="0" data-unit-input="count" x-model="f['{{ sd[1] }}n{{ sl }}-{{ tp[0] }}']" :aria-label="label('{{ sd[1] }}', '{{ tp[0] }}', 'n')"></label>
+            <input id="{{ sd[1] }}n{{ sl }}-{{ tp[0] }}" type="number" min="0" step="1000" inputmode="numeric" placeholder="0" data-unit-input="count" x-model="f[$el.id]" :aria-label="label('{{ sd[1] }}', '{{ tp[0] }}', 'n')"></label>
           <label class="sim-field"><span data-i18n="sim.dmg.thTier">tier</span>
-            <select id="{{ sd[1] }}tier{{ sl }}-{{ tp[0] }}" x-model="f['{{ sd[1] }}tier{{ sl }}-{{ tp[0] }}']" :aria-label="label('{{ sd[1] }}', '{{ tp[0] }}', 'tier')">{% for i in (1..11) %}<option value="{{ i }}">T{{ i }}</option>{% endfor %}</select></label>
+            <select id="{{ sd[1] }}tier{{ sl }}-{{ tp[0] }}" x-model="f[$el.id]" :aria-label="label('{{ sd[1] }}', '{{ tp[0] }}', 'tier')">{% for i in (1..11) %}<option value="{{ i }}">T{{ i }}</option>{% endfor %}</select></label>
           <label class="sim-field"><span data-i18n="sim.dmg.thTg">TG</span>
-            <select id="{{ sd[1] }}tg{{ sl }}-{{ tp[0] }}" x-model="f['{{ sd[1] }}tg{{ sl }}-{{ tp[0] }}']" :aria-label="label('{{ sd[1] }}', '{{ tp[0] }}', 'tg')">{% for i in (0..8) %}<option value="{{ i }}">TG{{ i }}</option>{% endfor %}</select></label>
+            <select id="{{ sd[1] }}tg{{ sl }}-{{ tp[0] }}" x-model="f[$el.id]" :aria-label="label('{{ sd[1] }}', '{{ tp[0] }}', 'tg')">{% for i in (0..8) %}<option value="{{ i }}">TG{{ i }}</option>{% endfor %}</select></label>
           {%- if slot > 1 %}
           <button type="button" class="roster-remove" @click="removeRow('{{ sd[1] }}', '{{ tp[0] }}', {{ slot | minus: 1 }})" aria-label="Remove this tier" data-i18n-key="sim.roster.remove" data-i18n-attr="aria-label">×</button>
           {%- endif %}
@@ -446,8 +402,8 @@ self: sim
         <fieldset class="sim-troop-stats">
           <legend data-i18n="sim.army.stats">Bonus Details</legend>
           {%- for s in stats %}{% assign sp = s | split: "|" %}
-          {% assign fightOnly = false %}{% if sd[0] == 'you' %}{% if sp[0] == 'def' or sp[0] == 'hea' %}{% assign fightOnly = true %}{% endif %}{% endif %}<label class="sim-field"{% if fightOnly %} :hidden="!shows('fight')" hidden{% endif %}><span data-i18n="{{ sp[1] }}">{{ sp[2] }}</span>
-            <input id="{{ sd[1] }}{{ sp[0] }}-{{ tp[0] }}" type="number" min="0" step="0.1" inputmode="decimal" x-model="f['{{ sd[1] }}{{ sp[0] }}-{{ tp[0] }}']" :aria-label="label('{{ sd[1] }}', '{{ tp[0] }}', '{{ sp[0] }}')"></label>
+          <label class="sim-field"{% if sd[0] == 'you' and sp[4] == 'fight' %} :hidden="!shows('fight')" hidden{% endif %}><span data-i18n="{{ sp[1] }}">{{ sp[2] }}</span>
+            <input id="{{ sd[1] }}{{ sp[0] }}-{{ tp[0] }}" type="number" min="0" step="0.1" inputmode="decimal" x-model="f[$el.id]" :aria-label="label('{{ sd[1] }}', '{{ tp[0] }}', '{{ sp[0] }}')"></label>
           {%- endfor %}
         </fieldset>
       </div>
@@ -461,8 +417,7 @@ self: sim
 
     {%- comment -%} A side's heroes: three leads and four joiners. Only their skills enter the fight. {%- endcomment -%}
     {%- for side in sides %}{% assign sd = side | split: "|" %}{% capture dlg %}sim-heroes-{{ sd[0] }}{% endcapture %}
-    <dialog class="sim-dialog sim-heroes" id="{{ dlg }}" aria-labelledby="{{ dlg }}-title" x-effect="dialog === '{{ dlg }}' ? $el.open || $el.showModal() : $el.open && $el.close()"
-      @close="dialog = null" @click.self="outside($event, $el.getBoundingClientRect()) && (dialog = null)">
+    <dialog class="sim-dialog sim-heroes" id="{{ dlg }}" aria-labelledby="{{ dlg }}-title" x-effect="syncDialog($el)" @close="dialog = null" @click.self="closeOutside($event)">
       <div class="sim-dialog-head">
         <h2 id="{{ dlg }}-title" data-i18n="sim.heroes.{{ sd[0] }}Title">{% if sd[0] == 'foe' %}Their heroes{% else %}Your heroes{% endif %}</h2>
         <button type="button" @click="dialog = null" data-i18n="sim.army.done">done</button>
@@ -471,43 +426,43 @@ self: sim
         gear stats are already in the report's Bonus Details.</p>
       {%- if sd[0] == 'you' %}
       <label class="sim-field sim-role"><span data-i18n="sim.heroes.role">The fight</span>
-        <select id="sim-fight-role" x-model="f['sim-fight-role']">
+        <select id="sim-fight-role" x-model="f[$el.id]">
           <option value="solo" data-i18n="sim.heroes.roleSolo">Field fight — no joiners</option>
           <option value="rally" data-i18n="sim.heroes.roleRally">You rally their garrison</option>
           <option value="defender" data-i18n="sim.heroes.roleDefend">You hold against their rally</option>
         </select></label>
       {%- endif %}
+      {%- assign heroGroups = "hero,join" | split: "," %}
+      {%- for kind in heroGroups %}
       <fieldset class="sim-hero-set">
+        {%- if kind == 'hero' %}
         <legend data-i18n="sim.heroes.leads">Leads</legend>
-        {%- for t in types %}{% assign tp = t | split: "|" %}
-        <div class="sim-hero-row">
-          <label class="sim-field sim-hero-pick"><span data-i18n="{{ tp[1] }}">{{ tp[2] }}</span>
-            <select id="{{ sd[1] }}hero-{{ tp[0] }}" x-model="f['{{ sd[1] }}hero-{{ tp[0] }}']"><option value="" data-i18n="sim.heroes.empty">no hero</option>{% for h in fighters %}{% if h.type == tp[0] and site.data.combat.heroSkills[h.key] %}<option value="{{ h.key }}">{{ h.name }}</option>{% endif %}{% endfor %}</select></label>
-          <label class="sim-field"><span data-i18n="sim.heroes.level">skill level</span>
-            <select id="{{ sd[1] }}hero-lv-{{ tp[0] }}" x-model="f['{{ sd[1] }}hero-lv-{{ tp[0] }}']">{% for i in (1..5) %}<option value="{{ i }}">{{ i }}</option>{% endfor %}</select></label>
-          <label class="sim-field"><span data-i18n="sim.heroes.gear">gear level</span>
-            <select id="{{ sd[1] }}hero-gear-{{ tp[0] }}" x-model="f['{{ sd[1] }}hero-gear-{{ tp[0] }}']">{% for i in (0..10) %}<option value="{{ i }}">{{ i }}</option>{% endfor %}</select></label>
-        </div>
-        {%- endfor %}
-      </fieldset>
-      <fieldset class="sim-hero-set">
+        {%- assign heroSlots = types %}
+        {%- else %}
         <legend data-i18n="sim.heroes.joiners">Joiners</legend>
         <p class="sim-gloss" data-i18n-html="sim.heroes.joinLede">Their <b>first skill</b> only, and four at most: the
           highest skill levels count. Joiners fight only in a rally or a garrison.</p>
-        {%- for i in (1..4) %}
+        {%- assign heroSlots = (1..4) %}
+        {%- endif %}
+        {%- for slot in heroSlots %}
+        {%- assign lp = slot | split: "|" %}
         <div class="sim-hero-row">
-          <label class="sim-field sim-hero-pick"><span data-i18n="sim.heroes.joiner">joiner</span>
-            <select id="{{ sd[1] }}join-{{ i }}" x-model="f['{{ sd[1] }}join-{{ i }}']"><option value="" data-i18n="sim.heroes.empty">no hero</option>{% for h in fighters %}{% if site.data.combat.heroSkills[h.key] %}<option value="{{ h.key }}">{{ h.name }}</option>{% endif %}{% endfor %}</select></label>
+          <label class="sim-field sim-hero-pick"><span data-i18n="{{ lp[1] | default: 'sim.heroes.joiner' }}">{{ lp[2] | default: 'joiner' }}</span>
+            <select id="{{ sd[1] }}{{ kind }}-{{ lp[0] }}" x-model="f[$el.id]"><option value="" data-i18n="sim.heroes.empty">no hero</option>{% for h in fighters %}{% if site.data.combat.heroSkills[h.key] %}{% if kind == 'join' or h.type == lp[0] %}<option value="{{ h.key }}">{{ h.name }}</option>{% endif %}{% endif %}{% endfor %}</select></label>
           <label class="sim-field"><span data-i18n="sim.heroes.level">skill level</span>
-            <select id="{{ sd[1] }}join-lv-{{ i }}" x-model="f['{{ sd[1] }}join-lv-{{ i }}']">{% for l in (1..5) %}<option value="{{ l }}">{{ l }}</option>{% endfor %}</select></label>
+            <select id="{{ sd[1] }}{{ kind }}-lv-{{ lp[0] }}" x-model="f[$el.id]">{% for i in (1..5) %}<option value="{{ i }}">{{ i }}</option>{% endfor %}</select></label>
+          {%- if kind == 'hero' %}
+          <label class="sim-field"><span data-i18n="sim.heroes.gear">gear level</span>
+            <select id="{{ sd[1] }}hero-gear-{{ lp[0] }}" x-model="f[$el.id]">{% for i in (0..10) %}<option value="{{ i }}">{{ i }}</option>{% endfor %}</select></label>
+          {%- endif %}
         </div>
         {%- endfor %}
       </fieldset>
+      {%- endfor %}
     </dialog>
     {%- endfor %}
 
-    <dialog class="sim-dialog" id="sim-roster-dialog" aria-labelledby="sim-roster-title" x-effect="dialog === 'sim-roster-dialog' ? $el.open || $el.showModal() : $el.open && $el.close()"
-      @close="dialog = null" @click.self="outside($event, $el.getBoundingClientRect()) && (dialog = null)">
+    <dialog class="sim-dialog" id="sim-roster-dialog" aria-labelledby="sim-roster-title" x-effect="syncDialog($el)" @close="dialog = null" @click.self="closeOutside($event)">
       <div class="sim-dialog-head">
         <h2 id="sim-roster-title" data-i18n="sim.roster.title">Your troops</h2>
         <button type="button" @click="dialog = null" data-i18n="sim.army.done">done</button>
