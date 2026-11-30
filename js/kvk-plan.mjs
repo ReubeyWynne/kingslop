@@ -107,7 +107,7 @@ function priorities(snapshot, event) {
     var record = heroes[hero.key], at = record.stars, step = at === null || at >= heroSpend.STAR_STEPS.length ? null : heroSpend.STAR_STEPS[at];
     var own = confirmed(snapshot, heroSpend.shardId(hero.key));
     out.heroes.push({ kind: 'hero', id: hero.key, name: hero.name, generation: hero.generation, rarity: hero.rarity, troop: heroType(hero.key), tier: tierOf(snapshot, 'hero', hero.key),
-      rank: at, stars: at, next: step === null ? null : { shards: step, own: own, ready: own !== null && own >= step } });
+      rank: at, stars: at, exclusive: heroSpend.EXCLUSIVE.includes(hero.key), next: step === null ? null : { shards: step, own: own, ready: own !== null && own >= step } });
   });
   masterSpend.MASTERS.forEach(function (master) {
     if (!Object.hasOwn(masters, master.id)) return;

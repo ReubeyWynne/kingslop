@@ -12,38 +12,39 @@ import rules from '../event-rules.mjs';
 const EN = {
   'event.prep': 'KvK prep', 'event.sg': 'Strongest Governor', opens: 'day 1 on {date}', today: 'on now',
   total: 'points from your save', dayLabel: 'Day {n}', none: 'Nothing in your save scores in this event yet.',
-editCounts: 'Change the counts on the Town Centre',
+  editCounts: 'Change the counts on the Town Centre', items: 'Each item', missing: 'Missing from your save ({n})',
   'col.item': 'Item', 'col.day': 'Day', 'col.points': 'Points', 'col.route': 'Spent on', 'col.keep': 'What stays',
   'route.troops': 'Training troops', 'route.research': 'Research', 'route.buildings': 'Buildings', 'route.heroes': 'Hero stars and widgets', 'route.gear': 'Hero gear',
-  'route.governor': 'Governor gear and charms', 'route.masters': 'Masters', 'route.pets': 'Pet refinement', 'route.general': 'Any timer', 'route.healing': 'Healing', 'route.other': 'Other',
+  'route.governor': 'Governor gear and charms', 'route.masters': 'Masters', 'route.pets': 'Pet refinement', 'route.general': 'General speedups', 'route.healing': 'Healing', 'route.other': 'Other',
   'gain.troops': '{n} T{tier} troops', 'gain.building': '{name} {from} → {to}', 'gain.stars': '{name} {from} → {to}', 'gain.widget': '{name} widget {from} → {to}',
   'gain.gear': '{n} enhancement steps', 'gain.governor': '+{n}% {troop} {stats}', 'gain.class': '{name}: {class}', 'gain.study': '{name} Special Research {from} → {to}',
-  'gain.skills': '{name}: {n} skill levels', 'gain.rolls': '{n} rolls of {mark}', 'keep.research': 'research levels, ranked on the Research plan', 'keep.general': 'whatever timer you spend them on',
-  'keep.healing': 'nothing: healed troops were yours already', 'keep.other': '—',
-  'Stat.lethality': 'Lethality', 'Stat.health': 'Health', 'stat.attack': 'attack', 'stat.defence': 'defence', 'stat.defense': 'defence', 'stat.lethality': 'lethality', 'stat.health': 'health',
+  'gain.skills': '{name}: {n} skill levels', 'gain.rolls': '{n} rolls of {mark}', 'keep.research': 'levels on the Research plan', 'keep.general': 'levels of whatever you speed up',
+  'keep.healing': 'nothing new', 'keep.other': '—',
+  'Stat.attack': 'Attack', 'Stat.lethality': 'Lethality', 'Stat.defense': 'Defence', 'Stat.health': 'Health', 'stat.attack': 'attack', 'stat.defence': 'defence', 'stat.defense': 'defence', 'stat.lethality': 'lethality', 'stat.health': 'health',
   'troop.inf': 'infantry', 'troop.cav': 'cavalry', 'troop.arc': 'archers', 'Troop.inf': 'Infantry', 'Troop.cav': 'Cavalry', 'Troop.arc': 'Archers',
-  'hold.advance': 'Advance {name} at level {level}', 'hold.advanceWhy': 'It waits at its level cap. The Advance adds {score} Pet Advancement score, {points} points {days}.',
-  'hold.marks': 'Use your Taming Marks {days}', 'hold.marksWhy': '{list}: {points} points, counted only for the refines you keep.',
-  'hold.refine': 'Record the refinement of {pets}', 'hold.refineWhy': 'Refinement opens at pet level 10, and these pets are past it.',
-  'hold.pair': '{Low} trails {high} on your {troop}', 'hold.pairWhy': '{Low} {lowValue}% against {high} {highValue}%. The two multiply, so +1% {low} is worth {ratio}× +1% {high}.',
-  'hold.troop': '{Troop} come first in your priority but are not your strongest troop', 'hold.troopWhy': 'Your {strongest} hit and hold {ratio}× as hard on your Bonus Overview.',
-  'hold.refineTroop': '{Troop} have the least refinement', 'hold.refineTroopWhy': '{value}% across their four slots, against {mostValue}% for {most}, though your priority puts them first.',
-  'hold.over': '{name} is ahead of {lead}', 'hold.overWhy': '{name} is {tierName} at {rank}; {lead} is Lead at {leadRank}.',
-  'hold.none': 'Nothing stands out. Record more of your account and this list fills in.',
-  'link.pets': 'Open on Pets', 'link.refine': 'Record it below', 'link.sim': 'Read your Bonus Overview',
+  'hold.advance': 'Advance {name} for {points} points {days}.',
+  'hold.marks': 'Refine with {list} for {points} points {days}.', 'hold.marksWhy': 'Only kept refines score.',
+  'hold.refine': 'Copy the refinement of {pets} from the Refine screen.',
+  'hold.troop': '{Troop} lead your priority, but your {strongest} are {ratio}× stronger.',
+  'hold.refineTroop': '{Troop} lead your priority but have the least refinement: {value}% against {mostValue}% on {most}.',
+  'hold.over': '{name} ({tierName}, {rank}) is ahead of {lead} (Lead, {leadRank}).',
+  'hold.none': 'Nothing to fix yet. Record more of your account to fill this list.',
+  'link.pets': 'Pets', 'link.refine': 'Record it', 'link.sim': 'Open the simulator',
+  'ov.title': 'Bonus Overview', 'ov.gain': '×{n}',
   'group.heroes': 'Heroes', 'group.masters': 'Masters', 'group.pets': 'Pets', 'group.empty': 'None recorded yet.',
   'tier.1': 'Lead', 'tier.2': 'Keep up', 'tier.3': 'Spare', 'tier.0': 'Skip', tierFor: '{name} priority',
-  'next.stars': 'next star step: {n} shards', 'next.starsHave': 'next star step: {n} shards, {own} held', 'next.top': 'at the top',
-  'next.class': 'next class at {level}: {n} emblems', 'next.classHave': 'next class at {level}: {n} emblems, {own} held',
-  'next.advance': 'Advance at {level}: {points} points', 'next.waiting': 'Advance waiting: {points} points',
+  'next.stars': '{n} shards to the next star step', 'next.starsHave': '{n} shards for the next star step, {own} held', 'next.top': 'maxed',
+  'next.class': '{n} emblems for the class at {level}', 'next.classHave': '{n} emblems for the class at {level}, {own} held',
+  'next.advance': 'Advance at {level}: {points} points', 'next.waiting': 'Advance now: {points} points', own: 'own shards only',
   'level.pet': 'level {n}', 'level.master': 'affinity {n}', unread: '?',
   'refine.lethality': 'Lethality', 'refine.health': 'Health', 'refine.pet': '{name}, level {level}', 'refine.closed': 'Refinement opens at level 10.',
-  'refine.total': 'Across your pets', 'refine.slot': '{name} {troop} {stat} (%)', 'refine.none': 'Tame a pet on the Pets page to record its refinement.',
+  'refine.total': 'All pets', 'refine.slot': '{name} {troop} {stat} (%)', 'refine.none': 'Tame a pet on the Pets page to record its refinement.',
   'marks.points': '{points} points {days}', 'marks.unknown': 'Enter how many you hold.',
   'mark.advanced-taming-mark': 'Advanced Taming Marks', 'mark.common-taming-mark': 'Common Taming Marks',
   onDay: 'on day {n}', onDays: 'on days {n}', speedup: '{kind} speedups', saved: 'Saved', saveFailed: 'Could not save', and: ' and '
 };
 const TIER_NAMES = [1, 2, 3, 0];
+const STATS = ['attack', 'lethality', 'defense', 'health'];
 const store = () => Alpine.store('ledger').store;
 // The last view worked out, by what it was worked out from: getters are read many times a render.
 let cached = { key: null, value: null };
@@ -67,18 +68,23 @@ Alpine.data('kvkPlanner', () => ({
     if (cached.key !== key) cached = { key, value: snapshot ? this.work(snapshot) : this.empty() };
     return cached.value;
   },
-  empty() { return { total: '—', days: [], lines: [], missing: [], routes: [], holds: [], groups: [], refine: { pets: [], totals: [], marks: [] }, none: this.say('none') }; },
+  empty() { return { total: '—', days: [], lines: [], missing: [], missingTitle: '', routes: [], holds: [], overview: null, statNames: [], groups: [], refine: { pets: [], totals: [], marks: [], read: 0 }, none: this.say('none') }; },
   work(snapshot) {
     const best = Town.forLedger(store() || globalThis.PlayerLedger.current()).best(this.event), event = this.event;
     const top = Math.max(1, ...best.days.map(d => d.total));
+    const holds = K.bottlenecks(snapshot, event, { profile: this.profile });
+    const missing = best.unknown.map(id => this.missingName(id)).filter((name, at, list) => list.indexOf(name) === at);
     return {
       total: this.fmt(best.total), partial: !best.complete,
       none: best.lines.length ? '' : this.say('none'),
       days: best.days.map(d => ({ day: d.day, label: this.say('dayLabel', { n: this.fmt(d.day) }), total: this.fmt(d.total), style: '--share: ' + (d.total / top).toFixed(3) })),
       lines: best.lines.map((line, at) => ({ key: at, name: this.item(line), day: this.fmt(line.day), points: this.fmt(line.points) })),
-      missing: best.unknown.map(id => this.missingName(id)).filter((name, at, list) => list.indexOf(name) === at),
-      routes: K.keep(snapshot, best, event).map(route => ({ id: route.id, name: this.say('route.' + route.id), points: this.fmt(route.points), days: this.days(route.days), keep: this.keepText(route) })),
-      holds: K.bottlenecks(snapshot, event, { profile: this.profile }).map((hold, at) => Object.assign({ key: hold.kind + at, n: this.fmt(at + 1), kind: hold.kind }, this.holdText(hold))),
+      missing, missingTitle: this.say('missing', { n: this.fmt(missing.length) }),
+      routes: K.keep(snapshot, best, event).map((route, at, list) => ({ id: route.id, name: this.say('route.' + route.id), points: this.fmt(route.points), days: this.days(route.days), keep: this.keepText(route), style: '--share: ' + (route.points / list[0].points).toFixed(3) })),
+      // The trailing stats are drawn in the Bonus Overview grid, so the list leaves them out.
+      holds: holds.filter(hold => hold.kind !== 'pair').map((hold, at) => Object.assign({ key: hold.kind + at, kind: hold.kind }, this.holdText(hold))),
+      overview: this.overviewView(snapshot, holds.filter(hold => hold.kind === 'pair')),
+      statNames: STATS.map(id => ({ id, name: this.say('Stat.' + id) })),
       groups: this.groups(K.priorities(snapshot, event)),
       refine: this.refineView(K.refinement(snapshot, event))
     };
@@ -144,21 +150,33 @@ Alpine.data('kvkPlanner', () => ({
   // ── What holds you back ──────────────────────────────────────────────
   holdText(h) {
     const days = h.days ? this.days(h.days) : '';
-    if (h.kind === 'advance') return { title: this.say('hold.advance', { name: h.name, level: this.fmt(h.level) }), why: this.say('hold.advanceWhy', { score: this.fmt(h.score), points: this.fmt(h.points), days }), href: '../pets/#pet-' + h.id, link: this.say('link.pets') };
-    if (h.kind === 'marks') return { title: this.say('hold.marks', { days }), why: this.say('hold.marksWhy', { list: h.marks.map(m => this.fmt(m.have) + ' ' + this.say('mark.' + m.id)).join(this.say('and')), points: this.fmt(h.points) }), href: '#refinement', link: this.say('link.refine') };
-    if (h.kind === 'refine') return { title: this.say('hold.refine', { pets: h.pets.join(this.say('and')) }), why: this.say('hold.refineWhy'), href: '#refinement', link: this.say('link.refine') };
-    if (h.kind === 'pair') {
-      const v = { troop: this.troop(h.troop), low: this.say('stat.' + h.low), Low: this.say('Stat.' + h.low), high: this.say('stat.' + h.high), lowValue: this.num(h.lowValue), highValue: this.num(h.highValue), ratio: this.num(h.ratio) };
-      return { title: this.say('hold.pair', v), why: this.say('hold.pairWhy', v), href: '../battle-simulator/', link: this.say('link.sim') };
-    }
-    if (h.kind === 'troop') return { title: this.say('hold.troop', { Troop: this.troop(h.troop, true) }), why: this.say('hold.troopWhy', { strongest: this.troop(h.strongest), ratio: this.num(h.ratio) }) };
-    if (h.kind === 'refineTroop') return { title: this.say('hold.refineTroop', { Troop: this.troop(h.troop, true) }), why: this.say('hold.refineTroopWhy', { value: this.num(h.value), mostValue: this.num(h.mostValue), most: this.troop(h.most) }), href: '#refinement', link: this.say('link.refine') };
+    if (h.kind === 'advance') return { title: this.say('hold.advance', { name: h.name, points: this.fmt(h.points), days }), why: '', href: '../pets/#pet-' + h.id, link: this.say('link.pets') };
+    if (h.kind === 'marks') return { title: this.say('hold.marks', { list: h.marks.map(m => this.fmt(m.have) + ' ' + this.say('mark.' + m.id)).join(this.say('and')), points: this.fmt(h.points), days }), why: this.say('hold.marksWhy'), href: '#refinement', link: this.say('link.refine') };
+    if (h.kind === 'refine') return { title: this.say('hold.refine', { pets: h.pets.join(this.say('and')) }), why: '', href: '#refinement', link: this.say('link.refine') };
+    if (h.kind === 'troop') return { title: this.say('hold.troop', { Troop: this.troop(h.troop, true), strongest: this.troop(h.strongest), ratio: this.num(h.ratio) }), why: '' };
+    if (h.kind === 'refineTroop') return { title: this.say('hold.refineTroop', { Troop: this.troop(h.troop, true), value: this.num(h.value), mostValue: this.num(h.mostValue), most: this.troop(h.most) }), why: '', href: '#refinement', link: this.say('link.refine') };
     if (h.kind === 'over') {
       const rank = n => h.group === 'heroes' ? this.stars(n) : this.say(h.group === 'pets' ? 'level.pet' : 'level.master', { n: this.fmt(n) });
-      const v = { name: h.name, lead: h.lead, tierName: this.say('tier.' + h.tier), rank: rank(h.rank), leadRank: rank(h.leadRank) };
-      return { title: this.say('hold.over', v), why: this.say('hold.overWhy', v), href: '#priorities', link: '' };
+      return { title: this.say('hold.over', { name: h.name, lead: h.lead, tierName: this.say('tier.' + h.tier), rank: rank(h.rank), leadRank: rank(h.leadRank) }), why: '' };
     }
     return { title: '', why: '' };
+  },
+
+  // ── Bonus Overview ────────────────────────────────────────────────────
+  // Each troop's four stats as bars. The trailing stats that the engine ranks highest (its pair
+  // findings, at most two) carry what +1% on them is worth against +1% on their partner.
+  overviewView(snapshot, pairs) {
+    const totals = K.overview(snapshot);
+    if (!totals) return null;
+    const w = K.weights(snapshot, this.profile).weights, weight = t => w[t] ? w[t][0] + w[t][1] : 0;
+    const known = K.TYPES.filter(t => totals[t]);
+    const first = known.slice().sort((x, y) => weight(y) - weight(x))[0];
+    const top = Math.max(1, ...known.flatMap(t => STATS.map(k => totals[t][k])));
+    return known.map(t => {
+      const v = totals[t], gain = {};
+      pairs.filter(p => p.troop === t).forEach(p => { gain[p.low] = this.say('ov.gain', { n: this.num(p.ratio) }); });
+      return { troop: t, name: this.troop(t, true), first: t === first, cells: STATS.map(k => ({ stat: k, value: this.num(Math.round(v[k] * 10) / 10) + '%', gain: gain[k] || '', style: '--share: ' + Math.sqrt(Math.max(0, v[k]) / top).toFixed(3) })) };
+    });
   },
 
   // ── Priorities ────────────────────────────────────────────────────────
@@ -167,7 +185,7 @@ Alpine.data('kvkPlanner', () => ({
     return ['heroes', 'masters', 'pets'].map(group => ({
       id: group, name: this.say('group.' + group), empty: rows[group].length ? '' : this.say('group.empty'),
       rows: rows[group].map(row => ({ key: row.kind + ':' + row.id, kind: row.kind, id: row.id, name: row.name, tier: String(row.tier), lead: row.tier === 1, dim: row.tier === 0,
-        label: this.say('tierFor', { name: row.name }), standing: this.standing(row), next: this.nextText(row), art: this.art(row) }))
+        label: this.say('tierFor', { name: row.name }), standing: this.standing(row), next: [this.nextText(row), row.exclusive ? this.say('own') : ''].filter(Boolean).join(' · '), art: this.art(row) }))
     }));
   },
   art(row) { return row.kind === 'hero' ? '../img/heroes/' + row.id + '.webp' : row.kind === 'master' ? '../img/masters/' + row.id + '.webp' : '../img/pets/' + row.id + '.webp'; },
@@ -190,6 +208,7 @@ Alpine.data('kvkPlanner', () => ({
       none: r.pets.length ? '' : this.say('refine.none'),
       pets: r.pets.map(pet => ({ id: pet.id, title: this.say('refine.pet', { name: pet.name, level: pet.level === null ? '?' : this.fmt(pet.level) }), open: pet.open, art: '../img/pets/' + pet.id + '.webp',
         cells: K.SLOTS.map(slot => { const [t, stat] = slot.split('-'); return { slot, value: pet.slots[slot] === null ? '' : pet.slots[slot], label: this.say('refine.slot', { name: pet.name, troop: this.troop(t), stat: this.say('stat.' + stat) }) }; }) })),
+      read: r.read,
       totals: K.TYPES.map(t => ({ troop: t, name: this.troop(t, true), lethality: this.num(r.totals[t].lethality) + '%', health: this.num(r.totals[t].health) + '%' })),
       marks: r.marks.map(m => ({ id: m.id, name: this.say('mark.' + m.id), have: m.have === null ? '' : m.have, points: m.points === null ? this.say('marks.unknown') : this.say('marks.points', { points: this.fmt(m.points), days: this.days(m.days) }), unknown: m.have === null }))
     };
