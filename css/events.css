@@ -154,11 +154,49 @@ html, body { overscroll-behavior-x: none; }
   padding: 0;
   border: 0;
   color: var(--ink);
-  background: #090d14;
+  background: transparent;
   isolation: isolate;
   -webkit-tap-highlight-color: transparent;
-  overflow: auto;
+  /* Clip, not hide: a hidden box can still be scrolled by script, and
+     focusing the close button while the sheet sat below the screen
+     scrolled the dialog, so the sheet rose from halfway up. */
+  overflow: hidden;
+  overflow: clip;
   overscroll-behavior: contain;
+}
+/* The deck is a sheet. The panel carries everything you see and slides up
+   over a shade that dims the page; script moves it with the finger and
+   hands each release to a transform transition, so the motion runs on the
+   compositor and a touch can catch it part-way. Only the panel's position
+   and the shade's opacity change while it moves, never a property that the
+   covers inherit, so a frame never restyles the deck. */
+.deck-shade { position: fixed; inset: 0; background: rgba(5, 8, 13, 0.72); pointer-events: none; }
+.deck-panel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  /* No bounce or stretch at the ends: a drag down from the top is the
+     sheet's own. */
+  overscroll-behavior: none;
+  background: #090d14;
+  /* Sideways for the strip; a drag down belongs to the sheet. When the deck
+     is taller than the screen (a phone on its side) the panel scrolls too,
+     and a drag down pulls the sheet only from the top of that scroll. */
+  touch-action: pan-x;
+}
+.page-deck.is-tall .deck-panel { touch-action: pan-x pan-y; }
+.page-deck.is-moving .deck-panel { will-change: transform; }
+.deck-grabber {
+  position: absolute;
+  z-index: 2;
+  top: max(0.4rem, calc(env(safe-area-inset-top) - 0.6rem));
+  left: 50%;
+  width: 2.25rem;
+  height: 4px;
+  margin-left: -1.125rem;
+  border-radius: 2px;
+  background: rgba(241, 227, 194, 0.22);
+  pointer-events: none;
 }
 .page-deck[data-selected="home"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #F5C851; --deck-ground: #25231b; }
 .page-deck[data-selected="bearhunt"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #AEC878; --deck-ground: #1d2320; }
@@ -207,17 +245,18 @@ html, body { overscroll-behavior-x: none; }
 }
 .deck-atmosphere { background: radial-gradient(ellipse 80% 60% at 50% 46%, rgba(241, 227, 194, 0.035), transparent 72%); }
 .page-deck .ascii-ambient > span { opacity: 0.18; }
-.page-deck::backdrop { background: rgba(5, 8, 13, 0.8); }
-html.deck-open { overflow-y: hidden; scrollbar-gutter: stable; }
+.page-deck::backdrop { background: transparent; }
+html.deck-settled { overflow-y: hidden; scrollbar-gutter: stable; }
 /* The deck covers the whole screen, so the page under it is hidden while
-   it is open. Android Chrome sometimes draws a frame without the dialog's
+   it rests open. It shows again while the sheet moves, so the sheet rises
+   over the page and slides off it. Android Chrome sometimes draws a frame without the dialog's
    layers when the selection changes; with the page still painted, that
    frame showed the page through the deck as a flash. Hidden, the page has
    no layers to show, frees the memory its own layers held, and the root
    under the dialog is the deck's own night colour. */
-html.deck-open, html.deck-open body { background: #090d14; }
-html.deck-open body > :not(.page-deck) { visibility: hidden; }
-html.deck-open body > .save-slots:modal { visibility: visible; }
+html.deck-settled, html.deck-settled body { background: #090d14; }
+html.deck-settled body > :not(.page-deck) { visibility: hidden; }
+html.deck-settled body > .save-slots:modal { visibility: visible; }
 .deck-sheet {
   position: relative;
   z-index: 1;
@@ -324,6 +363,10 @@ html.deck-open body > .save-slots:modal { visibility: visible; }
   scroll-margin-inline: 1rem;
   -webkit-user-drag: none;
   isolation: isolate;
+  /* The ring holds three copies of every cover. Only the few near the
+     screen are styled, laid out and painted, so opening the deck does not
+     draw forty-odd scenes in its first frame. */
+  content-visibility: auto;
   --amber: var(--deck-accent);
   --amber-dim: color-mix(in srgb, var(--deck-accent) 76%, #090d14);
 }
@@ -415,10 +458,6 @@ html.deck-open body > .save-slots:modal { visibility: visible; }
 .deck-pip.is-selected::before { content: "\25C6"; }
 .deck-pip:is(.is-selected, .is-last) { color: var(--deck-accent); }
 html[dir="rtl"] .deck-card { direction: rtl; }
-@media (prefers-reduced-motion: no-preference) {
-  .page-deck[open] { animation: deck-reveal 0.16s ease-out; }
-  @keyframes deck-reveal { from { opacity: 0; } }
-}
 @media (max-height: 540px) {
   .deck-sheet { gap: 0.4rem; }
   .deck-stage { --strip-height: 32rem; }
@@ -471,6 +510,55 @@ html[data-entry="deck"]::view-transition-group(root) { animation-duration: 0.4s;
   @keyframes vt-in-right { from { transform: translateX(100%); } }
   @keyframes vt-out-right { to { transform: translateX(100%); } }
   @keyframes vt-in-left { from { transform: translateX(-100%); } }
+}
+
+/* The page deck's morph (js/page-deck.js): the page itself is pictured as
+   one piece and shrinks into the place of its own cover while the deck
+   fills in around it; closing grows the page back out of the cover. The
+   cover is not pictured on its own (an element inside the open dialog
+   pictures blank), so the page's picture travels to the cover's place,
+   measured into --morph-*, and dissolves off the cover in the deck's own
+   picture. The topbar joins the page's picture rather than holding still.
+   The picture is clipped to the moving frame and keeps its top edge, so a
+   page taller than its cover is cut at the bottom, not squeezed. */
+html.deck-morph-page { view-transition-name: deck-morph; }
+html.deck-morph .topbar { view-transition-name: none; }
+html.deck-morph::view-transition { background: #090d14; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Only transform and clip-path move, so the compositor runs the whole
+     morph; animating the frame's width and height made the main thread lay
+     it out on every frame. The frame keeps the screen's size and shape,
+     scales down evenly to the cover's width, and its clip trims off what
+     falls below the cover. */
+  html.deck-morph::view-transition-group(deck-morph) {
+    top: 0;
+    left: 0;
+    width: var(--morph-vw);
+    height: var(--morph-vh);
+    transform-origin: 0 0;
+    animation: deck-morph-in 0.45s cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  html.deck-morph.deck-morph-out::view-transition-group(deck-morph) { animation-name: deck-morph-out; }
+  html.deck-morph::view-transition-old(deck-morph),
+  html.deck-morph::view-transition-new(deck-morph) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    mix-blend-mode: normal;
+  }
+  html.deck-morph::view-transition-old(deck-morph) { animation: vt-dissolve-out 0.45s cubic-bezier(0.5, 0, 0.75, 0) both; }
+  html.deck-morph::view-transition-new(deck-morph) { animation: vt-dissolve-in 0.18s ease-out both; }
+  html.deck-morph::view-transition-old(root) { animation: vt-dissolve-out 0.45s ease both; }
+  @keyframes vt-dissolve-out { to { opacity: 0; } }
+  @keyframes deck-morph-in {
+    from { transform: none; clip-path: inset(0 0 0 0 round 0); }
+    to { transform: translate(var(--morph-x), var(--morph-y)) scale(var(--morph-k)); clip-path: inset(0 0 var(--morph-cut) 0 round var(--morph-r)); }
+  }
+  @keyframes deck-morph-out {
+    from { transform: translate(var(--morph-x), var(--morph-y)) scale(var(--morph-k)); clip-path: inset(0 0 var(--morph-cut) 0 round var(--morph-r)); }
+    to { transform: none; clip-path: inset(0 0 0 0 round 0); }
+  }
 }
 
 /* No motion: the swap is instant — neither the dissolve nor the slide. */

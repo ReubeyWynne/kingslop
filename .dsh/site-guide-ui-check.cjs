@@ -35,9 +35,12 @@ withBrowser({ root }, async ({ browser, origin }) => {
   }
   await page.screenshot({ path: path.join(output, 'note-390.png') });
   await page.locator('#ledger-btn').click();
+  // The deck tells the guide it is open once the page has shrunk into its card.
+  await page.waitForFunction(() => document.documentElement.classList.contains('deck-settled') && !document.documentElement.classList.contains('deck-morph'));
   assert.equal(await shown(page, note), false, 'opening the deck retires the note');
   assert.equal(await shown(page, rail), true, 'the rail note shows on the first open');
   assert.equal(await page.locator('.deck-rail').evaluate(el => el.classList.contains('is-waking')), true);
+  await page.waitForFunction(() => document.documentElement.classList.contains('deck-settled') && !document.documentElement.classList.contains('deck-morph'));
   await page.screenshot({ path: path.join(output, 'rail-390.png') });
   const pip = await page.locator('.deck-pip').nth(4).boundingBox();
   await page.mouse.click(pip.x + pip.width / 2, pip.y + pip.height / 2);
@@ -66,7 +69,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.locator('#ledger-btn').click();
   assert.equal(await shown(page, rail), false);
   await page.locator('.deck-guide').click();
-  assert.equal(await page.locator('#page-deck').evaluate(el => el.open), false);
+  await page.waitForFunction(() => !document.getElementById('page-deck').open);
   assert.equal(await shown(page, note), true, 'show me how brings the note back');
   await page.locator('#site-guide .site-guide-done').click();
   assert.equal(await shown(page, note), false);
@@ -77,6 +80,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.waitForURL(/upgrade-priority/);
   assert.equal((await state(page)).door, 'done');
   await page.locator('#ledger-btn').click();
+  await page.waitForFunction(() => document.documentElement.classList.contains('deck-settled') && !document.documentElement.classList.contains('deck-morph'));
   assert.equal(await shown(page, rail), true, 'replay brings the rail note back too');
   await page.close();
 
