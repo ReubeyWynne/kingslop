@@ -293,13 +293,16 @@
       panel.addEventListener('transitionend', g.end);
       glide = g;
     }
-    // Two frames on: the first draws the deck in place, so the glide starts
-    // on the frame after it rather than losing its opening to that work.
+    // After the next frame is drawn: the frame that first draws the deck in
+    // place is slow, so the glide starts after it rather than losing its
+    // opening to that work. A resize observer reports during that frame's
+    // rendering, and a task queued from there runs once the frame is out.
     function afterPaint(fn) {
       var token = motion;
       function run() { if (token === motion) fn(); }
-      if (typeof window.requestAnimationFrame !== 'function') { window.setTimeout(run, 32); return; }
-      window.requestAnimationFrame(function () { window.requestAnimationFrame(run); });
+      if (typeof window.ResizeObserver !== 'function' || !panel) { window.setTimeout(run, 32); return; }
+      var watch = new window.ResizeObserver(function () { watch.disconnect(); window.setTimeout(run, 0); });
+      watch.observe(panel);
     }
     // At rest the page under the deck is hidden (see the CSS); while the
     // sheet moves the page shows, so the sheet travels over it.
