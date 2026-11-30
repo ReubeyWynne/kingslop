@@ -30,6 +30,14 @@ var MASTER = { fields: ['affinity', 'ready', 'skills', 'research'], optional: ['
 /* Pets you have tamed: level (1–100, null for unread) and whether the Advance at that level is done
    (only at levels 10, 20 … 100, where the level cap breaks). The skill level is the number of Advances. */
 var PET = { fields: ['level', 'advanced'], level: 100 };
+/* Pet refinement: each pet's six slots, rolled with Taming Marks from pet level 10, as the
+   percentage the game shows on the pet's Refine screen. A slot not read is absent. */
+var REFINE = ['inf-lethality', 'inf-health', 'cav-lethality', 'cav-health', 'arc-lethality', 'arc-health'];
+function refineValue(value) { return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 && Math.abs(Math.round(value * 100) - value * 100) < 1e-6; }
+function refineRecord(value) { return object(value) && Object.keys(value).length > 0 && Object.keys(value).every(function (key) { return REFINE.includes(key) && refineValue(value[key]); }); }
+/* KvK priorities: a tier for each hero, master and pet, keyed kind:id. 1 Lead, 2 Keep up,
+   3 Spare, 0 Skip; an absent key is Keep up. */
+var KVK_TIER = /^(?:hero|master|pet):[a-z][a-z0-9-]{0,39}$/;
 /* Research: each Academy (a…) or War Academy (w…) research's level, keyed as in
    _data/research.json, 0 for not started; an absent key is unread. `speed` is the research speed
    (%) the game shows, absent until given. */
@@ -319,6 +327,11 @@ function validate(value) {
   if (value.pets !== undefined) {
     valid(object(value.pets) && object(value.pets.roster) && object(value.pets.provenance) && same(Object.keys(value.pets.roster).sort(), Object.keys(value.pets.provenance).sort()));
     Object.keys(value.pets.roster).forEach(function (key) { valid(id(key) && petRecord(value.pets.roster[key]) && provenance(value.pets.provenance[key])); });
+    valid(Object.keys(value.pets).every(function (key) { return ['roster', 'provenance', 'refine', 'refineProvenance'].includes(key); }));
+    if (value.pets.refine !== undefined || value.pets.refineProvenance !== undefined) {
+      valid(object(value.pets.refine) && object(value.pets.refineProvenance) && same(Object.keys(value.pets.refine).sort(), Object.keys(value.pets.refineProvenance).sort()));
+      Object.keys(value.pets.refine).forEach(function (key) { valid(id(key) && refineRecord(value.pets.refine[key]) && provenance(value.pets.refineProvenance[key])); });
+    }
   }
   if (value.research !== undefined) {
     var research = value.research;
@@ -338,7 +351,7 @@ function validate(value) {
   valid(object(value.preferences) && object(value.preferences.heroGear));
   if (value.preferences.kingdom !== undefined) valid(kingdomProfile(value.preferences.kingdom));
   if (value.preferences.training !== undefined) valid(object(value.preferences.training) && Object.keys(value.preferences.training).every(function (key) { return Object.hasOwn(TRAINING_PLANS, key) && TRAINING_PLANS[key].includes(value.preferences.training[key]); }));
-  valid(Object.keys(value.preferences).every(function (key) { return key === 'heroGear' || key === 'governor' || key === 'training' || key === 'kingdom' || key === 'buildings' || key === 'priority'; }) && Object.keys(value.preferences.heroGear).every(function (key) { return PREFS.includes(key); }));
+  valid(Object.keys(value.preferences).every(function (key) { return key === 'heroGear' || key === 'governor' || key === 'training' || key === 'kingdom' || key === 'buildings' || key === 'priority' || key === 'kvk'; }) && Object.keys(value.preferences.heroGear).every(function (key) { return PREFS.includes(key); }));
   if (value.preferences.governor !== undefined) {
     var gov = value.preferences.governor;
     valid(object(gov) && Object.keys(gov).every(function (key) { return Object.hasOwn(GOVERNOR_PREFS, key); }));
@@ -355,6 +368,11 @@ function validate(value) {
     valid(object(priority) && Object.keys(priority).length && Object.keys(priority).every(function (key) { return key === 'role' || key === 'goals'; }));
     if (priority.role !== undefined) valid(PRIORITY_ROLES.includes(priority.role));
     if (priority.goals !== undefined) valid(goals(priority.goals) && priority.goals.length);
+  }
+  if (value.preferences.kvk !== undefined) {
+    var kvk = value.preferences.kvk;
+    valid(object(kvk) && same(Object.keys(kvk), ['tiers']) && object(kvk.tiers) && Object.keys(kvk.tiers).length && Object.keys(kvk.tiers).length <= 200 &&
+      Object.keys(kvk.tiers).every(function (key) { return KVK_TIER.test(key) && [0, 1, 3].includes(kvk.tiers[key]); }));
   }
   var prefs = value.preferences.heroGear;
   if (prefs.included !== undefined) valid(object(prefs.included) && ['inf', 'cav', 'arc'].every(function (key) { return typeof prefs.included[key] === 'boolean'; }));
@@ -656,7 +674,34 @@ function create(storage, events) {
   }
   function pets() {
     var section = snapshot().pets || { roster: {}, provenance: {} };
-    return { roster: copy(section.roster), provenance: copy(section.provenance) };
+    return { roster: copy(section.roster), provenance: copy(section.provenance), refine: copy(section.refine || {}), refineProvenance: copy(section.refineProvenance || {}) };
+  }
+  /* A pet's refinement slots ({ 'arc-lethality': 4.69 }), merged over what is saved; a slot set
+     to null is forgotten, and null for the whole record forgets every slot. */
+  function setPetRefine(key, slots, source, expected) {
+    valid(id(key) && (slots === null || object(slots) && Object.keys(slots).every(function (slot) { return REFINE.includes(slot) && (slots[slot] === null || refineValue(slots[slot])); })));
+    return transaction(function (value) {
+      if (!value.pets) value.pets = { roster: {}, provenance: {} };
+      var section = value.pets, next = slots === null ? {} : Object.assign({}, section.refine && section.refine[key]);
+      if (slots !== null) Object.keys(slots).forEach(function (slot) { if (slots[slot] === null) delete next[slot]; else next[slot] = slots[slot]; });
+      if (same(section.refine && section.refine[key], Object.keys(next).length ? next : undefined)) return;
+      if (!section.refine) { section.refine = {}; section.refineProvenance = {}; }
+      if (Object.keys(next).length) { section.refine[key] = next; section.refineProvenance[key] = { source: source || 'manual', at: new Date().toISOString() }; }
+      else { delete section.refine[key]; delete section.refineProvenance[key]; }
+      if (!Object.keys(section.refine).length) { delete section.refine; delete section.refineProvenance; }
+    }, expected);
+  }
+  // KvK priorities: { tiers: { 'hero:amadeus': 1 } }, every absent key Keep up.
+  function kvk() { var saved = snapshot().preferences.kvk; return { tiers: copy(saved ? saved.tiers : {}) }; }
+  // One tier: 1 Lead, 2 Keep up (the default, so it is not stored), 3 Spare, 0 Skip; null forgets it.
+  function setKvkTier(kind, key, tier) {
+    var name = kind + ':' + key;
+    valid(KVK_TIER.test(name) && (tier === null || [0, 1, 2, 3].includes(tier)));
+    return transaction(function (next) {
+      var tiers = Object.assign({}, next.preferences.kvk && next.preferences.kvk.tiers);
+      if (tier === null || tier === 2) delete tiers[name]; else tiers[name] = tier;
+      if (Object.keys(tiers).length) next.preferences.kvk = { tiers: tiers }; else delete next.preferences.kvk;
+    });
   }
   // A record marks the pet as tamed (missing fields stay unread); null forgets it.
   function setPet(key, record, source, expected) {
@@ -673,7 +718,11 @@ function create(storage, events) {
     }
     return transaction(function (value) {
       if (!value.pets) value.pets = { roster: {}, provenance: {} };
-      if (next === null) { delete value.pets.roster[key]; delete value.pets.provenance[key]; return; }
+      if (next === null) {
+        delete value.pets.roster[key]; delete value.pets.provenance[key];
+        if (value.pets.refine && Object.hasOwn(value.pets.refine, key)) { delete value.pets.refine[key]; delete value.pets.refineProvenance[key]; if (!Object.keys(value.pets.refine).length) { delete value.pets.refine; delete value.pets.refineProvenance; } }
+        return;
+      }
       if (same(value.pets.roster[key], next)) return;
       value.pets.roster[key] = next; value.pets.provenance[key] = { source: source || 'manual', at: new Date().toISOString() };
     }, expected);
@@ -1023,7 +1072,7 @@ function create(storage, events) {
   if (events && events.addEventListener) events.addEventListener('storage', function (event) {
     if ((event.key === KEY || event.key === null) && (!event.storageArea || event.storageArea === storage)) { try { current = read(); notify(); } catch (error) { if (events.dispatchEvent && typeof CustomEvent === 'function') events.dispatchEvent(new CustomEvent('player-ledger:error', { detail: error.message })); } }
   });
-  return { seasonal: seasonal, setSeasonal: setSeasonal, kingdom: kingdom, setKingdom: setKingdom, snapshot: snapshot, balance: balance, setBalance: setBalance, setHeroGearPart: setHeroGearPart, combat: combat, setCombat: setCombat, heroes: heroes, setHero: setHero, masters: masters, setMaster: setMaster, pets: pets, setPet: setPet, research: research, setResearch: setResearch, setResearchSpeed: setResearchSpeed, buildings: buildings, setBuilding: setBuilding, setBuildings: setBuildings, setBuildingPriorities: setBuildingPriorities, priority: priority, setPriorityRole: setPriorityRole, setPriorityGoals: setPriorityGoals, training: training, setTraining: setTraining, setTrainingPlan: setTrainingPlan, setTrainingBuff: setTrainingBuff, governor: governor, setGovernor: setGovernor, applyGovernor: applyGovernor, setGovernorPreference: setGovernorPreference, resetGovernor: resetGovernor, subscribe: function (listener) { listeners.push(listener); return function () { listeners = listeners.filter(function (item) { return item !== listener; }); }; }, migrate: migrate, heroGear: function (engine) { return project(snapshot(), engine); }, writeHeroGear: writeHeroGear, applyImport: applyImport, undoImport: undoImport, importJSON: importJSON, history: history, backup: backup, exportJSON: function () { return JSON.stringify(backup(), null, 2); } };
+  return { seasonal: seasonal, setSeasonal: setSeasonal, kingdom: kingdom, setKingdom: setKingdom, snapshot: snapshot, balance: balance, setBalance: setBalance, setHeroGearPart: setHeroGearPart, combat: combat, setCombat: setCombat, heroes: heroes, setHero: setHero, masters: masters, setMaster: setMaster, pets: pets, setPet: setPet, setPetRefine: setPetRefine, kvk: kvk, setKvkTier: setKvkTier, research: research, setResearch: setResearch, setResearchSpeed: setResearchSpeed, buildings: buildings, setBuilding: setBuilding, setBuildings: setBuildings, setBuildingPriorities: setBuildingPriorities, priority: priority, setPriorityRole: setPriorityRole, setPriorityGoals: setPriorityGoals, training: training, setTraining: setTraining, setTrainingPlan: setTrainingPlan, setTrainingBuff: setTrainingBuff, governor: governor, setGovernor: setGovernor, applyGovernor: applyGovernor, setGovernorPreference: setGovernorPreference, resetGovernor: resetGovernor, subscribe: function (listener) { listeners.push(listener); return function () { listeners = listeners.filter(function (item) { return item !== listener; }); }; }, migrate: migrate, heroGear: function (engine) { return project(snapshot(), engine); }, writeHeroGear: writeHeroGear, applyImport: applyImport, undoImport: undoImport, importJSON: importJSON, history: history, backup: backup, exportJSON: function () { return JSON.stringify(backup(), null, 2); } };
 }
 /* The one inventory rule every calculator reads by: a confirmed amount, or null when the
    balance is unknown, unsupported or missing. Never infer a confirmed zero from an absent entry. */
@@ -1034,7 +1083,7 @@ function confirmed(snapshot, id) {
 
 // The exports as one object: the default export, what the page's classic scripts read as
 // window.PlayerLedger and what require() returns to the CommonJS checks.
-const api = { KEY: KEY, LEGACY_KEY: LEGACY, confirmed: confirmed, ITEMS: copy(ITEMS), GOVERNOR: copy(GOVERNOR), TROOP_TYPES: TYPES.slice(), TRAINING: TRAINING.slice(), COMBAT_STATS: STATS.slice(), HERO: copy(HERO), MASTER: copy(MASTER), PET: copy(PET), troopId: troopId, masterEmblemId: masterEmblemId, heroShardId: heroShardId, heroWidgetId: heroWidgetId, widgetChestId: widgetChestId, buildingLevel: buildingLevel, IMPORT_SOURCES: IMPORT_SOURCES.slice(), empty: empty, seasonalRecord: seasonalRecord, validate: validate, validHistory: validHistory, HISTORY_KEY: HISTORY, GOALS: copy(GOALS), goal: goal, create: create };
+const api = { KEY: KEY, LEGACY_KEY: LEGACY, confirmed: confirmed, ITEMS: copy(ITEMS), GOVERNOR: copy(GOVERNOR), TROOP_TYPES: TYPES.slice(), TRAINING: TRAINING.slice(), COMBAT_STATS: STATS.slice(), HERO: copy(HERO), MASTER: copy(MASTER), PET: copy(PET), REFINE: REFINE.slice(), troopId: troopId, masterEmblemId: masterEmblemId, heroShardId: heroShardId, heroWidgetId: heroWidgetId, widgetChestId: widgetChestId, buildingLevel: buildingLevel, IMPORT_SOURCES: IMPORT_SOURCES.slice(), empty: empty, seasonalRecord: seasonalRecord, validate: validate, validHistory: validHistory, HISTORY_KEY: HISTORY, GOALS: copy(GOALS), goal: goal, create: create };
 const exportedITEMS = api.ITEMS;
 const exportedGOVERNOR = api.GOVERNOR;
 const exportedTROOP_TYPES = api.TROOP_TYPES;
