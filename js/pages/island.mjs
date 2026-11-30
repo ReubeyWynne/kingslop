@@ -77,7 +77,7 @@ Alpine.data('island', (artBase, examplesSrc) => {
 
   return {
     rev: 0, owns: {}, hasStore: !!store,
-    collectionOpen: false, collectionQuery: '', collectionOwned: false, collectionStatus: '',
+    collectionOpen: false, collectionQuery: '', collectionOwned: false, collectionPage: 0, collectionStatus: '',
     owner: { mine: true }, full: true, deckOpen: false, jump: false, examples: [],
     brush: null, pending: null, lifted: null, cardId: null, ground: null,
     islandInfoOpen: false,
@@ -197,8 +197,16 @@ Alpine.data('island', (artBase, examplesSrc) => {
           id: d.id, slug: d.slug, name: d.name, img: d.icon ? `${artBase}${d.id}.webp` : null,
           amount, manual: manual ?? '', placeholder: observed ? String(observed.placed + observed.stored) : 'Unknown',
           source: observed ? `Last capture: ${fmt(observed.placed)} placed · ${fmt(observed.stored)} in warehouse` : '',
+          buffs: [...(buffSources || [])].flatMap(([id, source]) => source.contributors
+            .filter(entry => entry.kind === 'building' && entry.id === d.id)
+            .map(entry => `${islandBuffs.attributes[id]?.[0] || `Buff #${id}`} · Lv ${fmt(entry.level)} · +${fmtBuff(entry.points / islandBuffs.scale / 100)}`)),
         };
       }).filter(row => !this.collectionOwned || row.amount > 0);
+    },
+    get collectionView() {
+      const rows = this.collection, pages = Math.max(1, Math.ceil(rows.length / 8));
+      const page = Math.min(this.collectionPage, pages - 1);
+      return { page, pages, rows: rows.slice(page * 8, page * 8 + 8) };
     },
     setOwned(slug, input) {
       const value = input.value === '' ? null : input.valueAsNumber;

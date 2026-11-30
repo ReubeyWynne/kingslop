@@ -139,8 +139,9 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await page.getByRole('button', { name: 'Leave full screen and show the page' }).press('Enter');
     await page.getByRole('button', { name: 'Fill the screen with the board' }).waitFor();
     assert.equal(await page.locator('.island-corner .island-full').count(), 1);
-    await page.locator('#island-owned summary').click();
+    await page.getByText('Manage decorations', { exact: true }).click();
     await page.getByRole('searchbox', { name: 'Find a decoration' }).fill('Reservoir');
+    await page.locator('[data-decoration="build_7001"] summary').click();
     const reservoir = page.getByRole('spinbutton', { name: 'Owned count: Reservoir' });
     assert.equal(await reservoir.getAttribute('placeholder'), '4');
     assert.match(await page.locator('[data-decoration="build_7001"]').innerText(), /1 placed · 3 in warehouse/);
@@ -198,16 +199,18 @@ await withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) =
     await savedBuffs.waitFor({ state: 'hidden' });
     assert.deepEqual(await buffs(), {}, 'undo clears first-time Island buffs from the ledger and page');
     assert.equal(await readPlan(), null);
-    await page.locator('#island-owned summary').click();
+    await page.getByText('Manage decorations', { exact: true }).click();
     await page.getByRole('searchbox', { name: 'Find a decoration' }).fill('Noel Go Round');
+    await page.locator('[data-decoration="build_7114"] summary').click();
     const seasonal = page.getByRole('spinbutton', { name: 'Owned count: Noel Go Round' });
     await seasonal.fill('2');
     await seasonal.press('Tab');
     await page.waitForFunction(() => PlayerLedger.shared().balance('island-piece-7114').amount === 2);
     await page.reload();
     await showPage();
-    await page.locator('#island-owned summary').click();
+    await page.getByText('Manage decorations', { exact: true }).click();
     await page.getByRole('searchbox', { name: 'Find a decoration' }).fill('Noel Go Round');
+    await page.locator('[data-decoration="build_7114"] summary').click();
     assert.equal(await seasonal.inputValue(), '2');
 
     const unsafe = requests.slice(start).filter(([url, method, body]) => {

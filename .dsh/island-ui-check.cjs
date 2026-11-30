@@ -77,9 +77,27 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   await page.locator('.island-full').click();
   assert.equal(await page.locator('.island-full').getAttribute('aria-label'), 'Fill the screen with the board');
   assert(await page.locator('.island-presets .island-preset').count() >= 9);
-  await page.locator('#island-owned summary').click();
+  await page.getByText('Manage decorations', { exact: true }).click();
+  assert.equal(await page.locator('[data-decoration]').count(), 8);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  assert.match(await page.getByRole('navigation', { name: 'Decoration pages' }).innerText(), /2 \/ /);
   await page.getByRole('checkbox', { name: 'Owned only' }).check();
   assert.equal(await page.locator('[data-decoration]').count(), 1);
+  await page.locator('[data-decoration] summary').click();
   assert.equal(await page.getByRole('spinbutton', { name: 'Owned count: ' + name }).inputValue(), '1');
+
+  // A building left of the near corner in game must be picked there on the board.
+  await page.evaluate(() => SaveSlots.storage.setItem('bh:island-plan:v1', JSON.stringify({
+    v: 2, pieces: [[1647, 'build_7000', 0, 1], [604, 'build_7009', 0, 1]], surfaces: [], unmapped: []
+  })));
+  await page.reload();
+  const fullscreen = page.locator('.island-full');
+  await fullscreen.click();
+  await fullscreen.click();
+  const board = await cv.boundingBox();
+  const scale = Math.min(board.width / (60 * 32 * 1.3), (board.height - 80) / (60 * 16 * 1.4));
+  await cv.click({ position: { x: board.width / 2 - 6 * 16 * scale, y: board.height / 2 + 43 * 8 * scale } });
+  await page.getByRole('heading', { name: 'Hearth Grill', exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(SaveSlots.storage.getItem('bh:island-plan:v1')).pieces[1][0]), 604);
   assert.deepEqual(errors, []);
 });
