@@ -1,8 +1,9 @@
 /* The Heroes page's KvK points controller: what each owned hero's shards and widgets score
    when spent. The plan and every rate come from HeroSpend and the event rules, the same
    numbers the Town Centre totals use. heroes/index.html binds to it with x-data="heroPoints".
-   Its words and the names of missing facts are js/hero-points.js, which Town Centre shares. */
-import { Alpine } from '../alpine.mjs';
+   Town Centre shares its formatter. */
+import { pointsPanel } from '../points-panel.mjs';
+import P from '../hero-points.mjs';
 import HeroSpend from '../hero-spend.mjs';
 import EventRules from '../event-rules.mjs';
 
@@ -11,7 +12,7 @@ const EMPTY = { rows: [], total: '—', open: null, unknowns: [], events: [], le
 /* The panel as plain text, from a ledger snapshot: one row per owned hero, best first. */
 function present(snapshot) {
   if (!snapshot) return EMPTY;
-  const api = globalThis.BH, P = globalThis.HeroPoints, t = key => P.t(api, key), fill = (key, values) => P.fill(api, key, values);
+  const api = globalThis.BH, t = key => P.t(api, key), fill = (key, values) => P.fill(api, key, values);
   const plan = HeroSpend.plan(snapshot);
   const scored = Object.entries(plan.heroes).map(([key, hero]) => ({ key, hero, points: HeroSpend.points(EventRules, 'prep', hero) }))
     .sort((a, b) => b.points.total - a.points.total || a.hero.name.localeCompare(b.hero.name));
@@ -71,13 +72,4 @@ function dayStrips(wrap, events) {
   return wrap;
 }
 
-Alpine.data('heroPoints', () => ({
-  view: EMPTY,
-  // Worked out once per save or language switch, not on every binding that reads it.
-  init() { Alpine.effect(() => { Alpine.store('i18n').v; this.view = present(Alpine.store('ledger').snapshot); }); },
-  // The shared event table is built by event-points.js, so it is placed rather than bound.
-  placeEvents(el) {
-    const events = this.view.events;
-    el.replaceChildren(...(events.length ? [dayStrips(globalThis.EventPoints.table(globalThis.BH, events, 'hero-event-points'), events)] : []));
-  }
-}));
+pointsPanel('heroPoints', EMPTY, present, dayStrips);
