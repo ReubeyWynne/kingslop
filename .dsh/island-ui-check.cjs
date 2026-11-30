@@ -13,6 +13,9 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   await page.goto(origin + '/island/');
   const cv = page.locator('.island-board > canvas'), key = async (k, n = 1) => { for (let i = 0; i < n; i++) await cv.press(k); };
   await page.locator('.island-presets li').first().waitFor();
+  const fullscreen = page.locator('.island-full');
+  assert.equal(await fullscreen.getAttribute('aria-pressed'), 'false');
+  await fullscreen.click();
   assert.equal(await page.locator('.island-hint').innerText(), 'Tap open ground to see what fits there');
   assert.equal(await page.locator('.island-undo').isDisabled(), true);
 
@@ -72,27 +75,39 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   await page.locator('.island-deck .island-close').click();
   assert.equal(await page.locator('.island-deck').isVisible(), false);
 
-  // Full screen is the default; the page shows the presets and what's yours.
+  // Leaving fullscreen returns to the catalogue and presets.
   assert.equal(await page.locator('.island-full').getAttribute('aria-pressed'), 'true');
   await page.locator('.island-full').click();
   assert.equal(await page.locator('.island-full').getAttribute('aria-label'), 'Fill the screen with the board');
   assert(await page.locator('.island-presets .island-preset').count() >= 9);
-  await page.getByText('Manage decorations', { exact: true }).click();
-  await page.waitForFunction(() => document.querySelectorAll('[data-decoration]').length === 8);
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Decoration pages' }).locator('output').filter({ hasText: /^2 \/ / }).waitFor();
+  const grid = page.getByRole('region', { name: 'Buildings', exact: true }).locator('.island-collection');
+  assert(await grid.locator('[data-decoration]').count() > 8);
+  const [first, second] = await Promise.all([grid.locator('summary').nth(0).boundingBox(), grid.locator('summary').nth(1).boundingBox()]);
+  assert.equal(first.y, second.y, 'decoration tiles share a row at mobile width');
+  await grid.locator('summary').nth(0).click();
+  await grid.locator('summary').nth(1).click();
+  assert.equal(await page.locator('.island-collection details[open]').count(), 1);
   await page.getByRole('checkbox', { name: 'Owned only' }).check();
   await page.waitForFunction(() => document.querySelectorAll('[data-decoration]').length === 1);
   await page.locator('[data-decoration] summary').click();
   assert.equal(await page.getByRole('spinbutton', { name: 'Owned count: ' + name }).inputValue(), '1');
+
+  await page.getByRole('checkbox', { name: 'Owned only' }).uncheck();
+  const wonders = page.getByRole('region', { name: 'Wonders', exact: true });
+  await wonders.getByText('Harbor of Hope', { exact: true }).waitFor();
+  await wonders.getByText('Golden Sunset Lighthouse', { exact: true }).click();
+  const level = wonders.getByRole('spinbutton', { name: 'Wonder level: Golden Sunset Lighthouse' });
+  await level.fill('3');
+  await level.press('Tab');
+  await page.waitForFunction(() => PlayerLedger.shared().balance('island-wonder-8511').amount === 3);
+  await wonders.getByText('Level 3', { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => PlayerLedger.shared().islandBuffs().buffs), {});
 
   // A building left of the near corner in game must be picked there on the board.
   await page.evaluate(() => SaveSlots.storage.setItem('bh:island-plan:v1', JSON.stringify({
     v: 2, pieces: [[1647, 'build_7000', 0, 1], [604, 'build_7009', 0, 1]], surfaces: [], unmapped: []
   })));
   await page.reload();
-  const fullscreen = page.locator('.island-full');
-  await fullscreen.click();
   await fullscreen.click();
   const board = await cv.boundingBox();
   const scale = Math.min(board.width / (60 * 32 * 1.3), (board.height - 80) / (60 * 16 * 1.4));
