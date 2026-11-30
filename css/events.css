@@ -778,7 +778,7 @@ html.contents-open { overflow: hidden; }
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--c) 50%, transparent);
   border-radius: 3px;
-  background: linear-gradient(170deg, color-mix(in srgb, var(--c) 16%, var(--void)), var(--void) 72%);
+  background: color-mix(in srgb, var(--c) 6%, var(--void-2));
 }
 .contents-cover .deck-ascii { top: 44%; height: 70%; }
 .contents-cover p { position: absolute; inset: auto 0 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin: 0; padding: 0.7rem 0.95rem 0.8rem; background: linear-gradient(transparent, color-mix(in srgb, var(--void) 88%, transparent) 40%); }
@@ -839,38 +839,37 @@ html.contents-open { overflow: hidden; }
   gap: 0.1rem;
   height: 3.6rem;
   padding: 0 0.3rem;
-  border: 1px solid color-mix(in srgb, var(--c, var(--amber)) 60%, transparent);
-  border-radius: 1.8rem;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--c, var(--amber)) 16%, rgba(16, 19, 28, 0.86)), color-mix(in srgb, var(--c, var(--amber)) 6%, rgba(11, 13, 20, 0.92)));
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
-  /* A second rule inside the first, like the frame of a book plate. */
-  box-shadow: inset 0 0 0 3px rgba(11, 13, 20, 0.55), inset 0 0 0 4px color-mix(in srgb, var(--c, var(--amber)) 18%, transparent), 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 28px color-mix(in srgb, var(--c, var(--amber)) 12%, transparent);
+  /* A slip of the ledger that floats: a flat field, a hairline in the
+     page's colour and a wide dark shadow, paired as every float is. */
+  border: 1px solid color-mix(in srgb, var(--c, var(--amber)) 45%, transparent);
+  border-radius: 2px;
+  background: var(--void-2);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
   opacity: 0;
   visibility: hidden;
-  transform: translate3d(-50%, calc(100% + 2rem), 0) scale(0.94);
+  transform: translate3d(-50%, calc(100% + 2rem), 0);
   transition: opacity 0.22s ease, transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.42s;
   touch-action: pan-y;
   -webkit-tap-highlight-color: transparent;
 }
-.page-pill.is-up { opacity: 1; visibility: visible; transform: translate3d(-50%, 0, 0); transition: opacity 0.22s ease, transform 0.5s cubic-bezier(0.34, 1.3, 0.64, 1), visibility 0s; }
-.pill-step { position: relative; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 50%; color: color-mix(in srgb, var(--c, var(--amber)) 55%, var(--ink-dim)); font: 400 1.7rem/1 var(--display-2); text-decoration: none; }
-.pill-step:hover, .pill-step:focus-visible { color: var(--ink); background: rgba(241, 227, 194, 0.07); }
-.pill-step:active { background: rgba(241, 227, 194, 0.12); }
+.page-pill.is-up { opacity: 1; visibility: visible; transform: translate3d(-50%, 0, 0); transition: opacity 0.22s ease, transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s; }
+.pill-step { position: relative; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; color: var(--ink-muted); font: 400 1.7rem/1 var(--display-2); text-decoration: none; }
+.pill-step:hover, .pill-step:focus-visible { color: var(--c, var(--amber)); }
+.pill-step:active { opacity: 0.6; }
 /* Hairlines between the arrows and the page's name. */
 .pill-step[rel="prev"]::after, .pill-step[rel="next"]::before { content: ""; position: absolute; top: 25%; bottom: 25%; width: 1px; background: color-mix(in srgb, var(--c, var(--amber)) 30%, transparent); }
 .pill-step[rel="prev"]::after { inset-inline-end: -0.1rem; }
 .pill-step[rel="next"]::before { inset-inline-start: -0.1rem; }
-.pill-here { display: flex; align-items: center; gap: 0.6rem; height: 2.9rem; padding: 0 0.9rem 0 0.7rem; border: 0; border-radius: 1.45rem; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
-.pill-here:hover, .pill-here:focus-visible { background: rgba(241, 227, 194, 0.07); }
-.pill-here:active { background: rgba(241, 227, 194, 0.12); }
+.pill-here { display: flex; align-items: center; gap: 0.6rem; height: 2.9rem; padding: 0 0.9rem 0 0.7rem; border: 0; border-radius: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.pill-here:hover .pill-name, .pill-here:focus-visible .pill-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.pill-here:active { opacity: 0.7; }
 .pill-leaf { font-size: 1.35rem; line-height: 1; color: var(--c, var(--amber)); }
 .pill-text { display: grid; gap: 0.3rem; justify-items: start; }
-.pill-name { max-width: 52vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 0.98rem/1 var(--display-2); letter-spacing: 0.03em; color: color-mix(in srgb, var(--c, var(--amber)) 35%, var(--ink)); }
+.pill-name { max-width: 52vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 0.98rem/1 var(--display-2); letter-spacing: 0.03em; color: var(--ink); }
 /* The ring as a row of marks, each in its own page's colour; this page's mark is a diamond. */
-.pill-rail { display: flex; align-items: center; gap: 3px; height: 7px; background: linear-gradient(rgba(241, 227, 194, 0.14), rgba(241, 227, 194, 0.14)) center / 100% 1px no-repeat; }
-.pill-rail i { width: 4px; height: 4px; border-radius: 50%; background: var(--c); opacity: 0.45; }
-.pill-rail i.is-here { width: 6px; height: 6px; margin-inline: 1px; border-radius: 1px; opacity: 1; transform: rotate(45deg); }
+.pill-rail { display: flex; align-items: center; gap: 3px; height: 7px; }
+.pill-rail i { width: 4px; height: 4px; background: var(--c); opacity: 0.45; }
+.pill-rail i.is-here { width: 6px; height: 6px; margin-inline: 1px; opacity: 1; transform: rotate(45deg); }
 .pill-rail i[data-page="home"] { --c: #F5C851; }
 .pill-rail i[data-page="kvksg"] { --c: #5FC8A6; }
 .pill-rail i[data-page="seasonal"] { --c: #CAA0F1; }
