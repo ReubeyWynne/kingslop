@@ -1,0 +1,46 @@
+{
+  "note": "The contents page (_includes/page-nav.html): every page, in four groups. Home sits above them. colour is the page's own signal, the same one its theme and the old deck used.",
+  "home": { "self": "home", "tail": "", "labelKey": "ev.switch.home", "label": "Home", "ledeKey": "ev.deck.lede.home", "lede": "the guides, the tools, and the maths behind them.", "colour": "#F5C851" },
+  "groups": [
+    {
+      "key": "kingdom", "labelKey": "nav.group.kingdom", "label": "Your kingdom", "noteKey": "nav.note.kingdom", "note": "what you own and what to build next",
+      "pages": [
+        { "self": "town", "tail": "town-centre/", "labelKey": "town.nav", "label": "Town Centre", "ledeKey": "nav.lede.town", "lede": "your inventory, your saves, and the event points they can score.", "colour": "#DC8FDB", "feature": true },
+        { "self": "priority", "tail": "upgrade-priority/", "labelKey": "priority.title", "label": "Upgrade priority", "ledeKey": "nav.lede.priority", "lede": "the next upgrade worth your resources.", "colour": "#DD8FD6" },
+        { "self": "kingdom", "tail": "kingdom-timeline/", "labelKey": "kingdom.title", "label": "Kingdom timeline", "ledeKey": "nav.lede.kingdom", "lede": "find your kingdom’s chapter and what it has unlocked.", "colour": "#A3C9DA" },
+        { "self": "island", "tail": "island/", "labelKey": "import.island.title", "label": "The Island", "ledeKey": "nav.lede.island", "lede": "lay out your island and track its decorations.", "colour": "#7DBDF0" }
+      ]
+    },
+    {
+      "key": "events", "labelKey": "nav.group.events", "label": "Events", "noteKey": "nav.note.events", "note": "one page for each event",
+      "pages": [
+        { "self": "events", "tail": "events/", "labelKey": "ev.switch.cycle", "label": "Event Cycle", "ledeKey": "ev.deck.lede.events", "lede": "what’s on today, what scores, and what to save.", "colour": "#5FC8A6" },
+        { "self": "bear", "tail": "bear-hunt/", "labelKey": "ev.switch.bear", "label": "Bear Hunt", "ledeKey": "ev.deck.lede.bear", "lede": "build your marches, fill rallies, and run the hunt.", "colour": "#AEC878" },
+        { "self": "vikings", "tail": "vikings-vengeance/", "labelKey": "ev.switch.vikings", "label": "Vikings", "ledeKey": "ev.deck.lede.vikings", "lede": "empty your city, reinforce others, and plan the HQ waves.", "colour": "#E08A3C" },
+        { "self": "swordland", "tail": "swordland-showdown/", "labelKey": "ev.switch.swordland", "label": "Swordland", "ledeKey": "ev.deck.lede.swordland", "lede": "aim for 180,000 and plan your match.", "colour": "#E05555" },
+        { "self": "castle", "tail": "castle-battle/", "labelKey": "castle.nav", "label": "Castle", "ledeKey": "castle.deck.lede", "lede": "take the castle, keep it reinforced, and hold it.", "colour": "#DFAA77" },
+        { "self": "kvkplan", "tail": "kvk-planner/", "labelKey": "kvkp.title", "label": "KvK planner", "ledeKey": "nav.lede.kvkplan", "lede": "the moves that build your account and score in KvK.", "colour": "#E2D46E" },
+        { "self": "seasonal", "tail": "seasonal/", "labelKey": "seasonal.nav", "label": "Seasonal", "ledeKey": "seasonal.lede", "lede": "what your Fantasy Theater amulets are worth.", "colour": "#CAA0F1" }
+      ]
+    },
+    {
+      "key": "heroes", "labelKey": "nav.group.heroes", "label": "Heroes and battle", "noteKey": "nav.note.heroes", "note": "your fighters and their fights",
+      "pages": [
+        { "self": "heroes", "tail": "heroes/", "labelKey": "directory.nav", "label": "Heroes", "ledeKey": "ev.deck.lede.heroes", "lede": "find the right hero for each job.", "colour": "#E68AB4" },
+        { "self": "gear", "tail": "hero-gear/", "labelKey": "ev.switch.gear", "label": "Gear", "ledeKey": "ev.deck.lede.gear", "lede": "plan your next upgrade and the resources it needs.", "colour": "#72CBDD" },
+        { "self": "masters", "tail": "masters/", "labelKey": "masters.nav", "label": "Masters", "ledeKey": "ev.deck.lede.masters", "lede": "each master’s next class, and the emblems it takes.", "colour": "#A29BF4" },
+        { "self": "pets", "tail": "pets/", "labelKey": "pets.nav", "label": "Pets", "ledeKey": "ev.deck.lede.pets", "lede": "keep your pets fed and happy, and plan each Advance.", "colour": "#F0907A" },
+        { "self": "sim", "tail": "battle-simulator/", "labelKey": "ev.switch.sim", "label": "Simulator", "ledeKey": "ev.deck.lede.sim", "lede": "read a battle report once and answer every fight.", "colour": "#88A8F0" }
+      ]
+    },
+    {
+      "key": "growth", "labelKey": "nav.group.growth", "label": "Growth", "noteKey": "nav.note.growth", "note": "the long upgrades",
+      "pages": [
+        { "self": "buildings", "tail": "buildings/", "labelKey": "reqs.nav", "label": "Building requirements", "ledeKey": "ev.deck.lede.buildings", "lede": "every upgrade between you and your next goal.", "colour": "#D8B08C" },
+        { "self": "research", "tail": "research/", "labelKey": "research.title", "label": "Research", "ledeKey": "ev.deck.lede.research", "lede": "every research line, where you stand and what comes next.", "colour": "#D98FE0" },
+        { "self": "governor", "tail": "governor-gear/", "labelKey": "gov.nav", "label": "Governor", "ledeKey": "ev.deck.lede.governor", "lede": "where your materials take your gear and charms.", "colour": "#86D48A" },
+        { "self": "vip", "tail": "vip-calculator/", "labelKey": "ev.switch.vip", "label": "VIP", "ledeKey": "ev.deck.lede.vip", "lede": "the date you’ll reach each VIP level.", "colour": "#C5A3EE" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{% comment %} The page nav (js/page-deck.js): the contents page, every page in four groups (_data/contents.json),
+   and the pill, which a sideways swipe calls up to step through the ring of pages in _data/nav.json. {% endcomment %}{% assign c = site.data.contents %}{% assign here = nil %}{% if c.home.self == self or c.home.self == navSelf %}{% assign here = c.home %}{% endif %}{% for g in c.groups %}{% for e in g.pages %}{% if e.self == self or e.self == navSelf %}{% assign here = e %}{% endif %}{% endfor %}{% endfor %}
+<dialog id="page-contents" class="page-contents" aria-labelledby="contents-title">
+  <div class="contents-bar">
+    <h2 id="contents-title" data-i18n="nav.title">All pages</h2>
+    <button type="button" class="deck-save-slots" data-save-slots-open aria-haspopup="dialog" aria-controls="save-slots">
+      <span class="visually-hidden" data-i18n="saveSlots.title">Save slots</span>
+      <bdi data-save-slot-name>Your save</bdi>
+      <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" class="contents-close" data-i18n="ev.deck.close" autofocus>close</button>
+  </div>
+  <div class="contents-list">
+    {% if here %}{% assign token = site.data.pages[here.self].token %}{% capture scene %}{% include ascii/deck-scene.html token=token %}{% endcapture %}{% assign scene = scene | strip %}<div class="contents-cover{% if scene == '' %} is-plain{% endif %}" data-page="{{ token }}" style="--c: {{ here.colour }}">
+      {% if scene != '' %}<div class="deck-ascii" aria-hidden="true">{{ scene }}</div>{% endif %}
+      <p><span class="contents-cover-name" data-i18n="{{ here.labelKey }}">{{ here.label }}</span><span class="contents-here" data-i18n="nav.here">you are here</span></p>
+    </div>{% endif %}
+    <a class="contents-home contents-row" href="{{ p.depth }}" style="--c: {{ c.home.colour }}"{% if c.home.self == self or c.home.self == navSelf %} aria-current="page"{% endif %}><b data-i18n="{{ c.home.labelKey }}">{{ c.home.label }}</b><small data-i18n="{{ c.home.ledeKey }}">{{ c.home.lede }}</small></a>
+    {% for g in c.groups %}<section class="contents-group" aria-labelledby="contents-{{ g.key }}">
+      <h3 id="contents-{{ g.key }}"><span data-i18n="{{ g.labelKey }}">{{ g.label }}</span> <small data-i18n="{{ g.noteKey }}">{{ g.note }}</small></h3>
+      <div class="contents-rows">{% for e in g.pages %}
+        <a class="contents-row{% if e.feature %} is-feature{% endif %}" href="{{ p.depth }}{{ e.tail }}" style="--c: {{ e.colour }}"{% if e.self == self or e.self == navSelf %} aria-current="page"{% endif %}><b data-i18n="{{ e.labelKey }}">{{ e.label }}</b><small data-i18n="{{ e.ledeKey }}">{{ e.lede }}</small></a>{% endfor %}
+      </div>
+    </section>
+    {% endfor %}<p class="contents-foot"><a class="contents-guide" href="#site-guide" data-guide-replay data-i18n="guide.replay">how to read this site</a></p>
+  </div>
+</dialog>
+{% if p.swipePrev or p.swipeNext %}<nav class="page-pill" id="page-pill" aria-label="Nearby pages" data-i18n-key="nav.pill" data-i18n-attr="aria-label"{% if here %} style="--c: {{ here.colour }}"{% endif %} inert>
+  {% if p.swipePrev %}<a class="pill-step" href="{{ p.swipePrev.url }}" rel="prev" aria-label="Previous page" data-i18n-key="ev.deck.prev" data-i18n-attr="aria-label">‹</a>{% endif %}
+  <button type="button" class="pill-here" aria-haspopup="dialog" aria-controls="page-contents" aria-label="All pages" data-i18n-key="nav.title" data-i18n-attr="aria-label">
+    <span class="pill-leaf" aria-hidden="true">❧</span>
+    <span class="pill-text">{% if here %}<span class="pill-name" data-i18n="{{ here.labelKey }}">{{ here.label }}</span>{% endif %}
+      <span class="pill-rail" aria-hidden="true">{% for n in site.data.nav %}{% assign entry = site.data.pages[n.self] %}<i data-page="{{ entry.token }}"{% if n.self == self or n.self == navSelf %} class="is-here"{% endif %}></i>{% endfor %}</span>
+    </span>
+  </button>
+  {% if p.swipeNext %}<a class="pill-step" href="{{ p.swipeNext.url }}" rel="next" aria-label="Next page" data-i18n-key="ev.deck.next" data-i18n-attr="aria-label">›</a>{% endif %}
+</nav>{% endif %}
+<dialog id="save-slots" class="save-slots" aria-labelledby="save-slots-title">
+  <h2 id="save-slots-title" data-i18n="saveSlots.title">Save slots</h2>
+  <form data-slot-select>
+    <label for="save-slot-choice" data-i18n="saveSlots.choose">Choose a save</label>
+    <select id="save-slot-choice" autofocus></select>
+    <button type="submit" data-i18n="saveSlots.open">Open save</button>
+  </form>
+  <form data-slot-name>
+    <label for="save-slot-name" data-i18n="saveSlots.name">Save name</label>
+    <input id="save-slot-name" maxlength="40" required>
+    <div class="save-slots-actions">
+      <button type="submit" value="rename" data-i18n="saveSlots.rename">Rename current save</button>
+      <button type="submit" value="create" data-i18n="saveSlots.create">Create empty save</button>
+    </div>
+  </form>
+  <p role="status" data-slot-status></p>
+  <form method="dialog"><button data-i18n="ev.deck.close">close</button></form>
+</dialog>
