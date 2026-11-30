@@ -1161,6 +1161,8 @@ html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="
 .page-deck .deck-save-slots { display: inline-flex; align-items: center; gap: .2rem; min-width: 0; max-width: 12rem; padding: 0 .15rem; border: 0; background: transparent; color: var(--ink-dim); font-size: var(--step--1); }
 .page-deck .deck-save-slots:hover, .page-deck .deck-save-slots:focus-visible { color: var(--amber); text-decoration: underline; text-underline-offset: .25em; }
 .deck-save-slots svg { flex: none; width: .75rem; height: .75rem; }
+.deck-save-slots .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.deck-header :is(.deck-town, .deck-close) { flex: none; }
 .save-slots { position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: min(24rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); height: fit-content; padding: 1rem; border: 1px solid var(--signal-line); background: var(--void-2); color: var(--ink); }
 .save-slots::backdrop { background: rgba(10, 8, 6, .8); }
 .save-slots h2 { margin: 0 0 .8rem; font-size: 1.2rem; }

@@ -453,7 +453,17 @@
     // animations are paused and set to how far the finger has pulled, then
     // played on, or back, when it lets go.
     var morph = null;
-    function canMorph() { return typeof document.startViewTransition === 'function' && !stillMotion.matches && !!panel; }
+    // The morph is on trial: on a real Android phone the browser can drop the
+    // view transition part-way (a change in the viewport's size ends it), and
+    // the swipe then showed the sheet over a blank screen. It runs only where
+    // someone has asked for it with ?morph=1 (and ?morph=0 turns it off).
+    var morphTrial = false;
+    try {
+      var askMorph = /[?&]morph=([01])(?:&|$)/.exec(location.search);
+      if (askMorph) localStorage.setItem('ks:deck-morph', askMorph[1]);
+      morphTrial = localStorage.getItem('ks:deck-morph') === '1';
+    } catch (e) { /* private mode: no trial */ }
+    function canMorph() { return morphTrial && typeof document.startViewTransition === 'function' && !stillMotion.matches && !!panel; }
     function morphAnimations() {
       if (typeof document.getAnimations !== 'function') return [];
       return document.getAnimations().filter(function (a) {
@@ -508,6 +518,9 @@
         html.classList.remove('deck-morph', 'deck-morph-page');
         if (morph === m) morph = null;
         if (m.mode === 'open' && deck.open && !closing) {
+          // A transition that the browser dropped leaves the finger on the
+          // sliding sheet, so the page shows behind it until it rests.
+          if (sheetX || sheetY) unsettle();
           if (m.step) browseDeck(position + m.step);
           else if (m.settle) finishDeckScroll();
           riseDeck(0);
