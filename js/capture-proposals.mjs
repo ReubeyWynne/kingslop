@@ -236,12 +236,36 @@ function addPets(rows, section) {
   }
 }
 
+/* Troops at home, out on marches and in the infirmary. A soldier id is type × 10000 + tier × 100
+   (type 1 infantry, 2 cavalry, 3 archers); its Truegold level follows its camp's building level:
+   35 opens TG1 and each 5 levels add one. Without the camps the Truegold level is unknown, so no row. */
+const SOLDIER_TYPES = { 1: 'inf', 2: 'cav', 3: 'arc' }, CAMP = { inf: 321, cav: 322, arc: 323 };
+const TROOP_NAMES = { inf: 'infantry', cav: 'cavalry', arc: 'archers' };
+function campTg(level) { return level >= 35 ? Math.min(5, Math.floor((level - 30) / 5)) : 0; }
+function addTroops(rows, troops, hospital, camps) {
+  const tg = new Map(camps.rows.map((row) => [row.id, campTg(row.level)]));
+  const totals = new Map();
+  for (const section of [troops, hospital]) {
+    for (const row of section?.rows ?? []) {
+      const type = SOLDIER_TYPES[Math.floor(row?.id / 10000)], tier = Math.floor((row?.id % 10000) / 100);
+      if (!type || row.id % 100 || tier < 1 || tier > 11 || !tg.has(CAMP[type]) || !integer(row.count, 0, MAX_BALANCE)) continue;
+      const key = `troop-${type}-t${tier}-tg${tg.get(CAMP[type])}`;
+      totals.set(key, { type, tier, count: (totals.get(key)?.count ?? 0) + row.count });
+    }
+  }
+  const at = time(troops.at);
+  for (const [key, { type, tier, count }] of totals) {
+    if (integer(count, 0, MAX_BALANCE)) propose(rows, 'inventory', key, count, at, `T${tier} ${TROOP_NAMES[type]}`);
+  }
+}
+
 export function projectCapture(account) {
   const rows = [];
   const backpack = snapshot(account, 'backpack');
   const resources = snapshot(account, 'resources');
   const currencies = snapshot(account, 'currencies');
   const pets = snapshot(account, 'pets');
+  const troops = snapshot(account, 'troops'), camps = snapshot(account, 'camps');
   const heroes = snapshot(account, 'heroes');
   const masters = snapshot(account, 'masters');
   const heroGear = snapshot(account, 'heroGear');
@@ -263,6 +287,7 @@ export function projectCapture(account) {
   if (currencies) addInventory(rows, currencies, data.currency);
   if (heroes) addRoster(rows, heroes, 'heroes', data.heroes, heroPatch);
   if (pets) addPets(rows, pets);
+  if (troops && camps) addTroops(rows, troops, snapshot(account, 'hospital'), camps);
   if (masters) addRoster(rows, masters, 'masters', data.masters, masterPatch);
   if (governor) addGovernor(rows, governor);
   if (academy) addResearch(rows, academy, 'a');

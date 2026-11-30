@@ -99,6 +99,13 @@ assert.deepEqual(projectCapture({ sections: { pets: { at, rows: [
   ['petRefine', 'lion', { 'arc-lethality': 9.56, 'cav-health': 8.73 }, 'Lion'],
   ['pets', 'grizzly-bear', { level: 50, advanced: true }, 'Grizzly Bear']
 ], 'tamed pets import their level, advance and refinement in hundredths of a %');
+const troopRows = (sections) => projectCapture({ sections }).rows.map(({ id, value }) => [id, value]);
+const army = { troops: { at, rows: [{ id: 31000, count: 300 }, { id: 11000, count: 50 }, { id: 31001, count: 9 }] },
+  hospital: { at, rows: [{ id: 31000, count: 7 }] },
+  camps: { at, rows: [{ id: 321, level: 34 }, { id: 323, level: 52 }] } };
+assert.deepEqual(troopRows(army), [['troop-arc-t10-tg4', 307], ['troop-inf-t10-tg0', 50]],
+  'troops add the infirmary and take the Truegold level from their camp');
+assert.deepEqual(troopRows({ troops: army.troops }), [], 'without the camps the Truegold level is unknown');
 assert.deepEqual(projectCapture({ sections: { heroes: { rows: [{ id: 50011, level: 1, stars: 22, training: 80 }] } } })
   .rows.map(row => row.value), [{ level: 80, stars: 22 }], 'a trained hero fights at the training level');
 const [captured] = (await readCapture(makeCapture({
