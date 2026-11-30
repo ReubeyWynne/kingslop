@@ -216,7 +216,8 @@ html.deck-open { overflow-y: hidden; scrollbar-gutter: stable; }
    no layers to show, frees the memory its own layers held, and the root
    under the dialog is the deck's own night colour. */
 html.deck-open, html.deck-open body { background: #090d14; }
-html.deck-open body > :not(.page-deck, .save-slots) { visibility: hidden; }
+html.deck-open body > :not(.page-deck) { visibility: hidden; }
+html.deck-open body > .save-slots:modal { visibility: visible; }
 .deck-sheet {
   position: relative;
   z-index: 1;
@@ -1079,8 +1080,10 @@ html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="
 .save-slots-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .save-slots [data-slot-status]:empty { display: none; }
 @media (max-width: 420px) {
-  .deck-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem; }
-  .deck-header .deck-guide { grid-row: 2; grid-column: 1 / -1; margin-inline-start: 0; padding: 0; }
+  .deck-header { gap: .35rem; }
+  .deck-header .deck-guide { min-width: 0; margin-inline-start: 0; padding: .15rem; white-space: normal; line-height: 1.1; }
+  .deck-header .deck-save-slots { flex: 1 1 auto; min-width: 0; padding-inline: .25rem; font-size: var(--step--1); line-height: 1.1; }
+  .deck-header :is(.deck-town, .deck-close) { padding-inline: .4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .deck-rail.is-waking .deck-pip::before { animation: none; }

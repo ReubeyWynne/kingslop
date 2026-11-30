@@ -237,6 +237,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
       await page.locator('.deck-next').click();
     }
   }
+  await selected(page, 'home');
   await page.evaluate(() => document.documentElement.style.fontSize = '200%');
   await selected(page, 'home');
   await fits(page, true);
