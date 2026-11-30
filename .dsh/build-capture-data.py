@@ -69,6 +69,9 @@ for material in [*governor['materials'], governor['chest']]:
     name = 'Harvest Custom Chest' if material['id'] == 'harvest-chest' else material['label']
     item(exact_item(name), material['id'], material['label'], material['key'])
 
+# The Hero Roulette's Lucky Chip; the client names it per event, so the id is fixed here.
+item(600027, 'lucky-chip', 'Lucky Chip', 'kvkp.luckyChip')
+
 for xp in (10, 100):
     item(exact_item(f'{xp} Enhancement XP Part'), 'hero-gear-xp', 'Hero gear XP', factor=xp)
 
@@ -108,6 +111,9 @@ assert all(f'chest-supply-{n}k' in inventory for n in (1, 10, 100)) and all(f'ch
 
 # The resources the city holds (the login's produced-resource snapshot): bread, wood, stone, iron and
 # gold, and the secured bread, wood, stone and iron that items gave, which the town's totals include.
+# Gems are currency 101 in the login's currency snapshot (message 1301).
+currency = {101: 'gems'}
+inventory['gems'] = ['Gems', 'kvkp.gems']
 wallet = {102: 'bread', 103: 'wood', 104: 'stone', 105: 'iron', 106: 'gold', 192: 'bread', 193: 'wood', 194: 'stone', 195: 'iron'}
 
 
@@ -191,7 +197,8 @@ catalogue = {'items': items, 'inventory': inventory, 'heroes': heroes, 'heroGear
              'governorPieces': governor_pieces,
              'governorGear': governor_ids(ids['lords_equipment'], len(governor['gear']['levels']), 6, 3),
              'governorCharms': governor_ids(ids['lords_gems'], len(governor['charms']['levels']), 3, 2),
-             'research': research, 'wallet': {k: [v] for k, v in wallet.items()}}
+             'research': research, 'wallet': {k: [v] for k, v in wallet.items()},
+             'currency': {k: [v] for k, v in currency.items()}}
 
 # One compact line per table keeps generated diffs readable without shipping full game tables.
 out = '{\n' + ',\n'.join(json.dumps(key) + ':' + json.dumps(table, ensure_ascii=False, separators=(',', ':'), sort_keys=True)

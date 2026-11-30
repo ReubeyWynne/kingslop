@@ -86,6 +86,12 @@ assert.deepEqual(projectCapture({ sections: {
   academy: { rows: [{ id: 3092, level: 4 }, { id: 3092, level: 5 }] }
 } }), { rows: [], gearSets: [] });
 assert.deepEqual(projectCapture({}), { rows: [], gearSets: [] });
+assert.deepEqual(projectCapture({ sections: {
+  currencies: { at, rows: [{ id: 101, count: 230575 }, { id: 107, count: 9 }] },
+  backpack: { at, rows: [{ id: 600027, count: 3 }] }
+} }).rows.map(({ id, value }) => [id, value]), [['lucky-chip', 3], ['gems', 230575]], 'gems and Lucky Chips import');
+assert.deepEqual(projectCapture({ sections: { heroes: { rows: [{ id: 50011, level: 1, stars: 22, training: 80 }] } } })
+  .rows.map(row => row.value), [{ level: 80, stars: 22 }], 'a trained hero fights at the training level');
 const [captured] = (await readCapture(makeCapture({
   accounts: [{ sections: ['island'], islandCase: 'buffs' }]
 }))).accounts;

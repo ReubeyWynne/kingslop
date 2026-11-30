@@ -73,7 +73,9 @@ function skills(observations, configured, min, max) {
 
 function heroPatch(hero, [, , , maxStars, skillIds, hasWidget]) {
   const patch = {};
-  if (integer(hero.level, 1, 200)) patch.level = hero.level;
+  // Hero training lends a level (field 8) while the hero's own level stays at 1: the higher one fights.
+  const level = Math.max(integer(hero.level, 1, 200) ? hero.level : 0, integer(hero.training, 1, 200) ? hero.training : 0);
+  if (level) patch.level = level;
   // Client star is already the ledger ladder index: 6 × stars plus the tier.
   if (integer(hero.stars, 0, maxStars)) patch.stars = hero.stars;
   if (hasWidget && integer(hero.widget, 0, 10)) patch.widget = hero.widget;
@@ -217,6 +219,7 @@ export function projectCapture(account) {
   const rows = [];
   const backpack = snapshot(account, 'backpack');
   const resources = snapshot(account, 'resources');
+  const currencies = snapshot(account, 'currencies');
   const heroes = snapshot(account, 'heroes');
   const masters = snapshot(account, 'masters');
   const heroGear = snapshot(account, 'heroGear');
@@ -235,6 +238,7 @@ export function projectCapture(account) {
       if (integer(total, 0, MAX_BALANCE)) rows.push({ ...row, value: total, at: time(Math.max(resources.at ?? 0, backpack.at ?? 0)) ?? row.at });
     }
   }
+  if (currencies) addInventory(rows, currencies, data.currency);
   if (heroes) addRoster(rows, heroes, 'heroes', data.heroes, heroPatch);
   if (masters) addRoster(rows, masters, 'masters', data.masters, masterPatch);
   if (governor) addGovernor(rows, governor);

@@ -135,8 +135,9 @@ function islandSection(at, snapshot) {
 const snapshots = new Map([
   [1101, snapshot('backpack', list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && row.count >= 0))],
   [1901, snapshot('resources', list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && row.count >= 0))],
+  [1301, snapshot('currencies', list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && row.count >= 0))],
   [8651, snapshot('heroGear', list({ 1: num('id'), 2: num('enhancement'), 4: num('mastery'), 5: num('slot'), 6: num('heroId') }, validId))],
-  [1801, snapshot('heroes', list({ 0: num('id'), 1: num('level'), 3: num('stars'), 4: ['skills', skillList], 7: num('widget') }, validId))],
+  [1801, snapshot('heroes', list({ 0: num('id'), 1: num('level'), 3: num('stars'), 4: ['skills', skillList], 7: num('widget'), 8: num('training') }, validId))],
   [10476, snapshot('governor', list({ 0: num('slot'), 1: nested('equipment', {
     0: num('id'), 1: ['charms', list({ 0: num('slot'), 1: num('id') })],
   }) }, (row) => positive(row.slot) && row.equipment !== undefined))],
