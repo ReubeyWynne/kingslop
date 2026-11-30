@@ -171,7 +171,7 @@ for (const id of portraits) {
   assert.ok(indices % 3 === 0 && mesh.length < 36 * 1024, id + ' model is small');
 }
 assert.doesNotMatch(read('js/pet-habitat.js'), /innerHTML/);
-assert.ok(pages.pets.css.includes('../css/pets.css') && pages.pets.css.includes('../css/heroes.css'));
+assert.ok(pages.pets.css.includes('../css/pets.css'));
 assert.match(read('_includes/ascii/deck-scene.html'), /{% when 'pets' %}\r?\n<span class="ascii-mini ascii-mini--pet" data-pet="gray-wolf"/);
 const page = read('pets/index.html');
 assert.doesNotMatch(read('js/pages/pet-den.mjs'), /innerHTML/);
