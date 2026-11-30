@@ -38,6 +38,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
   assert.equal(await shown(page, note), false, 'opening the deck retires the note');
   assert.equal(await shown(page, rail), true, 'the rail note shows on the first open');
   assert.equal(await page.locator('.deck-rail').evaluate(el => el.classList.contains('is-waking')), true);
+  await page.waitForFunction(() => document.documentElement.classList.contains('deck-settled'));
   await page.screenshot({ path: path.join(output, 'rail-390.png') });
   const pip = await page.locator('.deck-pip').nth(4).boundingBox();
   await page.mouse.click(pip.x + pip.width / 2, pip.y + pip.height / 2);
@@ -66,7 +67,7 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await page.locator('#ledger-btn').click();
   assert.equal(await shown(page, rail), false);
   await page.locator('.deck-guide').click();
-  assert.equal(await page.locator('#page-deck').evaluate(el => el.open), false);
+  await page.waitForFunction(() => !document.getElementById('page-deck').open);
   assert.equal(await shown(page, note), true, 'show me how brings the note back');
   await page.locator('#site-guide .site-guide-done').click();
   assert.equal(await shown(page, note), false);

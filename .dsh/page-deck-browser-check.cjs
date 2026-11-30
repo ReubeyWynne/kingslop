@@ -155,6 +155,8 @@ withBrowser({ root }, async ({ browser, origin }) => {
   await touchPage.waitForFunction(() => document.querySelector('#ledger-btn').getAttribute('aria-controls') === 'page-deck');
   await touchPage.locator('#ledger-btn').click();
   await selected(touchPage, 'home');
+  // The covers are measured below, so let the sheet come to rest first.
+  await touchPage.waitForFunction(() => document.documentElement.classList.contains('deck-settled'));
   const cdp = await touchPage.context().newCDPSession(touchPage);
   const zones = ['.deck-card.is-selected .deck-ascii', '.deck-card.is-selected .deck-card-title', '.deck-card.is-selected .deck-card-lede', '.deck-position'];
   for (const [i, zone] of zones.entries()) {
@@ -172,6 +174,44 @@ withBrowser({ root }, async ({ browser, origin }) => {
   }
   assert.equal(await touchPage.locator('#page-deck').evaluate(el => el.open), true);
   await touchPage.close();
+  // The sheet: a sideways swipe on the page has to mean it, follows the
+  // finger, and sinks back if let go early; a drag down or Back closes it.
+  const sheet = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+  const sheetErrors = []; sheet.on('pageerror', error => sheetErrors.push(error.message));
+  await sheet.goto(origin + '/bear-hunt/?lang=en');
+  await sheet.waitForFunction(() => document.querySelector('#ledger-btn').getAttribute('aria-controls') === 'page-deck');
+  await sheet.waitForTimeout(400);
+  const touch = await sheet.context().newCDPSession(sheet);
+  const isOpen = () => sheet.locator('#page-deck').evaluate(el => el.open);
+  async function stroke(points, wait = 16) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [points[0]] });
+    for (const point of points.slice(1)) { await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] }); await sheet.waitForTimeout(wait); }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  const line = (x, y, dx, dy, steps = 12) => Array.from({ length: steps + 1 }, (_, i) => ({ x: Math.round(x + dx * i / steps), y: Math.round(y + dy * i / steps) }));
+  await stroke(line(300, 600, -90, -120));
+  await sheet.waitForTimeout(600);
+  assert.equal(await isOpen(), false, 'a diagonal stroke is reading, not the deck');
+  await stroke(line(300, 500, -60, 0), 40);
+  await sheet.waitForTimeout(700);
+  assert.equal(await isOpen(), false, 'a short slow pull sinks back');
+  assert.equal(await sheet.evaluate(() => document.documentElement.className.includes('deck-')), false);
+  await stroke(line(320, 500, -220, 6));
+  await sheet.waitForFunction(() => document.documentElement.classList.contains('deck-settled'));
+  assert.equal(await sheet.locator('.deck-panel').evaluate(el => getComputedStyle(el).transform), 'none');
+  assert.equal(await sheet.evaluate(() => history.state && history.state.pageDeck), true);
+  await stroke(line(200, 60, 0, 420));
+  await sheet.waitForFunction(() => !document.getElementById('page-deck').open);
+  assert.equal(await sheet.evaluate(() => document.documentElement.className.includes('deck-')), false);
+  await sheet.waitForFunction(() => !(history.state && history.state.pageDeck));
+  await sheet.locator('#ledger-btn').click();
+  await sheet.waitForFunction(() => document.documentElement.classList.contains('deck-settled'));
+  const address = sheet.url();
+  await sheet.goBack();
+  await sheet.waitForFunction(() => !document.getElementById('page-deck').open);
+  assert.equal(sheet.url(), address, 'Back closes the deck without leaving the page');
+  assert.deepEqual(sheetErrors, []);
+  await sheet.close();
   // The rail jumps to the mark under a tap, scrubs as a press slides along
   // it, steps and clamps from the keyboard while keeping focus, and never
   // closes the deck as a background tap would.

@@ -210,7 +210,175 @@
       announceDeck();
     }
 
-    function openDeck() {
+    // ── The sheet — rises, follows the finger, slides away ──
+    // The deck opens as a sheet over the page. Script only places it: each
+    // touchmove sets the panel's transform and the shade's opacity, and each
+    // release hands the rest of the way to a CSS transform transition, which
+    // the compositor runs at the screen's own rate. A touch on a moving sheet
+    // catches it on the frame it shows and the finger carries on from there.
+    var panel = deck ? deck.querySelector('.deck-panel') : null;
+    var shade = deck ? deck.querySelector('.deck-shade') : null;
+    var stillMotion = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+    var EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+    var RISE_MS = 420;
+    var FALL_MS = 320;
+    var PEEK = 0.45;
+    var EDGE = 24;
+    var sheetY = 0;
+    var glide = null;
+    var motion = 0;
+    var closing = false;
+    var shown = false;
+    var drag = null;
+    var lastPageScroll = -Infinity;
+
+    function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+    function screenHeight() { return window.innerHeight || document.documentElement.clientHeight || 800; }
+    function sheetHeight() { return (panel && panel.clientHeight) || screenHeight(); }
+    function screenWidth() { return window.innerWidth || document.documentElement.clientWidth || 390; }
+    function sample(list, t, value) {
+      list.push([t, value]);
+      while (list.length > 2 && t - list[0][0] > 100) list.shift();
+    }
+    function speedOf(list) {
+      if (list.length < 2) return 0;
+      var a = list[0], b = list[list.length - 1];
+      return b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
+    }
+    function place(y) {
+      sheetY = y;
+      if (!panel) return;
+      panel.style.transform = y ? 'translate3d(0, ' + y.toFixed(1) + 'px, 0)' : '';
+      if (shade) shade.style.opacity = String(clamp(1 - y / sheetHeight(), 0, 1));
+    }
+    function setGlide(timing) {
+      if (panel) panel.style.transition = timing ? 'transform ' + timing : '';
+      if (shade) shade.style.transition = timing ? 'opacity ' + timing : '';
+    }
+    // Stop a running glide where it is on screen.
+    function catchSheet() {
+      motion++;
+      if (!glide) return;
+      var g = glide;
+      glide = null;
+      window.clearTimeout(g.timer);
+      panel.removeEventListener('transitionend', g.end);
+      var y = sheetY;
+      var m = typeof window.getComputedStyle === 'function' && /matrix(3d)?\(([^)]+)\)/.exec(window.getComputedStyle(panel).transform || '');
+      if (m) { var v = m[2].split(','); y = parseFloat(v[m[1] ? 13 : 5]) || 0; }
+      setGlide('');
+      place(y);
+    }
+    function glideTo(y, ms, done) {
+      catchSheet();
+      if (!panel || stillMotion.matches || ms <= 0 || Math.abs(y - sheetY) < 0.5) {
+        setGlide('');
+        place(y);
+        if (done) done();
+        return;
+      }
+      deck.classList.add('is-moving');
+      setGlide(Math.round(ms) + 'ms ' + EASE);
+      place(y);
+      var g = { timer: 0, end: null };
+      g.end = function (e) {
+        if ((e && e.target !== panel) || glide !== g) return;
+        glide = null;
+        window.clearTimeout(g.timer);
+        panel.removeEventListener('transitionend', g.end);
+        setGlide('');
+        if (done) done();
+      };
+      g.timer = window.setTimeout(g.end, ms + 100);
+      panel.addEventListener('transitionend', g.end);
+      glide = g;
+    }
+    // Two frames on: the first draws the deck in place, so the glide starts
+    // on the frame after it rather than losing its opening to that work.
+    function afterPaint(fn) {
+      var token = motion;
+      function run() { if (token === motion) fn(); }
+      if (typeof window.requestAnimationFrame !== 'function') { window.setTimeout(run, 32); return; }
+      window.requestAnimationFrame(function () { window.requestAnimationFrame(run); });
+    }
+    // At rest the page under the deck is hidden (see the CSS); while the
+    // sheet moves the page shows, so the sheet travels over it.
+    function settle() {
+      if (!deck.open || closing) return;
+      deck.classList.remove('is-moving');
+      document.documentElement.classList.add('deck-settled');
+      measureTall();
+    }
+    function unsettle() {
+      deck.classList.add('is-moving');
+      document.documentElement.classList.remove('deck-settled');
+    }
+    function measureTall() {
+      if (panel && deck.open) deck.classList.toggle('is-tall', panel.scrollHeight > panel.clientHeight + 1);
+    }
+    // While the deck is open, touch only marks a drag; the strip scrolls
+    // natively. A passive listener never makes that scroll wait for script.
+    function passiveTouch(on) {
+      document.removeEventListener('touchmove', trackTouch, { passive: !on });
+      document.addEventListener('touchmove', trackTouch, { passive: on });
+    }
+    function riseDeck(speed) {
+      if (!deck.open || closing) return;
+      passiveTouch(true);
+      holdHistory();
+      var h = sheetHeight();
+      glideTo(0, clamp(speed > 0.05 ? sheetY / speed : RISE_MS * sheetY / h, 220, RISE_MS), settle);
+    }
+
+    // ── Back closes the deck ───────────────────────────────
+    // An open deck holds one history entry at the same address, so the
+    // browser's Back closes it instead of leaving the page. Every other way
+    // of closing it gives the entry back.
+    var history = window.history;
+    var heldHistory = false;
+    var wantHistory = false;
+    var leavingHistory = false;
+    var leavingTo = '';
+    function holdHistory() {
+      wantHistory = true;
+      if (heldHistory || leavingHistory || !history || typeof history.pushState !== 'function') return;
+      try {
+        history.pushState(Object.assign({}, history.state, { pageDeck: true }), '');
+        heldHistory = true;
+      } catch (e) { /* a sandboxed frame */ }
+    }
+    function releaseHistory() {
+      wantHistory = false;
+      if (!heldHistory) return;
+      heldHistory = false;
+      if (history.state && history.state.pageDeck) { leavingHistory = true; history.back(); }
+    }
+    window.addEventListener('popstate', function () {
+      if (leavingTo) { var to = leavingTo; leavingTo = ''; location.assign(to); return; }
+      if (leavingHistory) {
+        leavingHistory = false;
+        if (wantHistory && deck.open && !closing) holdHistory();
+        return;
+      }
+      if (heldHistory && !(history.state && history.state.pageDeck)) {
+        heldHistory = false;
+        closeDeck();
+      }
+    });
+    // A page opened from the deck replaces the deck's entry rather than
+    // stacking on it: Back from there returns to the page, not to the deck.
+    function leaveDeck(href, e) {
+      if (!heldHistory) return false;
+      e.preventDefault();
+      heldHistory = false;
+      wantHistory = false;
+      leavingTo = href;
+      history.back();
+      window.setTimeout(function () { if (leavingTo === href) { leavingTo = ''; location.assign(href); } }, 400);
+      return true;
+    }
+
+    function openDeck(follow) {
       if (!deck || !cards.length || typeof deck.showModal !== 'function') return false;
       if (deck.open) return true;
       returnFocus = document.activeElement;
@@ -223,26 +391,45 @@
       var langBtn = document.getElementById('lang-btn');
       if (langBtn) { langBtn.setAttribute('aria-expanded', 'false'); langBtn.classList.remove('open'); }
       navigatingDeck = false;
-      // While the deck is open, touch only marks a drag; the strip scrolls
-      // natively. A passive listener never makes that scroll wait for script.
-      document.removeEventListener('touchmove', trackTouch, { passive: false });
-      document.addEventListener('touchmove', trackTouch, { passive: true });
+      closing = false;
+      shown = true;
+      // A swipe that pulls the deck up keeps its blocking listener until the
+      // sheet rises, so the page under the finger cannot scroll meanwhile.
+      if (!follow) passiveTouch(true);
+      catchSheet();
+      setGlide('');
+      deck.classList.add('is-moving');
+      place(screenHeight());
       deck.showModal();
+      deck.scrollTop = 0;
       document.documentElement.classList.add('deck-open');
       markLastPage();
       measureDeck();
       browseDeck(Math.max(0, cards.findIndex(function (card) { return card.hasAttribute('aria-current'); })), false, true);
       document.dispatchEvent(new CustomEvent('deck:open'));
+      // A swipe on the page holds the sheet under the finger; a button or
+      // key sends it straight up.
+      if (!follow) {
+        if (stillMotion.matches) riseDeck(0);
+        else afterPaint(function () { riseDeck(0); });
+      }
       return true;
     }
 
     function cleanDeck() {
+      if (!shown) return;
+      shown = false;
+      closing = false;
+      catchSheet();
+      setGlide('');
+      drag = null;
+      if (deck) deck.classList.remove('is-moving', 'is-tall');
+      releaseHistory();
       window.clearTimeout(announceTimer);
-      document.removeEventListener('touchmove', trackTouch, { passive: true });
-      document.addEventListener('touchmove', trackTouch, { passive: false });
+      passiveTouch(false);
       targetPosition = null;
       gesture = null;
-      document.documentElement.classList.remove('deck-open');
+      document.documentElement.classList.remove('deck-open', 'deck-settled');
       var btn = document.getElementById('ledger-btn');
       if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('open'); }
       if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
@@ -250,70 +437,204 @@
       document.dispatchEvent(new CustomEvent('deck:close'));
     }
 
-    function closeDeck() {
-      if (!deck || !deck.open) return;
-      deck.close();
+    function finishClose() {
+      if (deck.open) deck.close();
       cleanDeck();
+    }
+
+    // The sheet slides down off the page. A release carries its speed into
+    // the slide; an instant close (leaving the page) skips it.
+    function closeDeck(instant, speed) {
+      if (!deck || !deck.open) return;
+      if (closing && !instant) return;
+      closing = true;
+      releaseHistory();
+      if (instant || stillMotion.matches || !panel) { catchSheet(); finishClose(); return; }
+      var settled = document.documentElement.classList.contains('deck-settled');
+      catchSheet();
+      unsettle();
+      function fall() {
+        var h = sheetHeight();
+        glideTo(h, clamp(speed > 0.05 ? (h - sheetY) / speed : FALL_MS * (h - sheetY) / h, 160, FALL_MS), finishClose);
+      }
+      // Showing the page again costs a frame of drawing; let that frame pass
+      // before the slide starts.
+      if (settled) afterPaint(fall); else fall();
+    }
+
+    // ── Opening swipe ──────────────────────────────────────
+    // A sideways swipe on the page pulls the deck up. It has to mean it: the
+    // finger must travel mostly sideways from the first 10px, start clear of
+    // the screen edges (the system's own back swipe), not land on anything
+    // that scrolls sideways or on a page still coasting from a fling. The
+    // sheet then follows the finger part of the way; letting go past most of
+    // the pull, or with a flick, opens it, and anything less lets it sink.
+    window.addEventListener('scroll', function () { lastPageScroll = performance.now(); }, { passive: true });
+    function scrollsSideways(el) {
+      for (; el && el !== document.body && el !== document.documentElement; el = el.parentNode) {
+        if (el.nodeType === 1 && el.scrollWidth > el.clientWidth + 1 && typeof window.getComputedStyle === 'function') {
+          var overflow = window.getComputedStyle(el).overflowX;
+          if (overflow === 'auto' || overflow === 'scroll') return true;
+        }
+      }
+      return false;
+    }
+    function pullTravel() { return clamp(screenWidth() * 0.45, 120, 200); }
+    function peek(pull) {
+      var h = sheetHeight(), travel = pullTravel();
+      var over = Math.max(0, pull - travel);
+      place(h * (1 - PEEK * Math.min(1, pull / travel)) - Math.min(40, over * 0.2));
+    }
+    function finishPeek(g) {
+      var travel = pullTravel(), speed = speedOf(g.samples);
+      if (g.pull >= travel * 0.6 || (speed > 0.5 && g.pull > 48)) {
+        browseDeck(position + g.dir);
+        riseDeck(speed * sheetHeight() * PEEK / travel);
+      } else {
+        closeDeck(false, 0);
+      }
     }
 
     document.addEventListener('touchstart', function (e) {
       gesture = null;
       if (!deck || !cards.length || e.touches.length !== 1) return;
       var t = e.target;
-      if (deck.open && !t.closest('.deck-viewport')) return;
-      if (!deck.open && t.closest && t.closest('a, button, input, select, textarea, dialog, [role="dialog"], [contenteditable], #ledger, #toc, .toc, [role="slider"], [data-swipe-ignore]')) return;
       var touch = e.touches[0];
-      gesture = { x: touch.clientX, y: touch.clientY, inDeck: deck.open, active: false };
-      if (deck.open) targetPosition = null;
+      if (deck.open) {
+        if (!t.closest('.deck-viewport')) return;
+        gesture = { x: touch.clientX, y: touch.clientY, inDeck: true, active: false };
+        targetPosition = null;
+        return;
+      }
+      if (t.closest && t.closest('a, button, input, select, textarea, dialog, [role="dialog"], [contenteditable], #ledger, #toc, .toc, [role="slider"], [data-swipe-ignore]')) return;
+      var width = window.innerWidth || 0;
+      if (touch.clientX < EDGE || (width && touch.clientX > width - EDGE)) return;
+      if (performance.now() - lastPageScroll < 250) return;
+      if (scrollsSideways(t)) return;
+      gesture = { x: touch.clientX, y: touch.clientY, inDeck: false, active: false, dir: 1, pull: 0, samples: [] };
     }, { passive: true });
 
     function trackTouch(e) {
-      if (!gesture || e.touches.length !== 1) { gesture = null; return; }
+      if (!gesture || e.touches.length !== 1) {
+        if (gesture && gesture.active && !gesture.inDeck) finishPeek(gesture);
+        gesture = null;
+        return;
+      }
       var dx = e.touches[0].clientX - gesture.x;
       var dy = e.touches[0].clientY - gesture.y;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return;
-      if (Math.abs(dy) >= Math.abs(dx) && !gesture.active) { gesture = null; return; }
-      if (Math.abs(dx) < Math.abs(dy) * 1.2 && !gesture.active) return;
       if (gesture.inDeck) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return;
+        if (Math.abs(dy) >= Math.abs(dx) && !gesture.active) { gesture = null; return; }
+        if (Math.abs(dx) < Math.abs(dy) * 1.2 && !gesture.active) return;
         gesture.active = true;
         suppressUntil = performance.now() + 200;
         return;
       }
       if (!gesture.active) {
-        if (!openDeck()) { gesture = null; return; }
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+        if (Math.abs(dx) < Math.abs(dy) * 2) { gesture = null; return; }
+        if (!openDeck(true)) { gesture = null; return; }
         gesture.active = true;
+        gesture.dir = dx < 0 ? 1 : -1;
       }
       if (e.cancelable) e.preventDefault();
+      gesture.pull = Math.max(0, (gesture.dir === 1 ? -dx : dx) - 10);
+      sample(gesture.samples, performance.now(), gesture.pull);
+      peek(gesture.pull);
     }
     document.addEventListener('touchmove', trackTouch, { passive: false });
 
-    document.addEventListener('touchend', function (e) {
+    document.addEventListener('touchend', function () {
       if (!gesture) return;
       var g = gesture;
       gesture = null;
       // A release that moves nothing gets no scrollend, so settle after a
       // pause; any scroll that does follow clears this and waits for its end.
-      if (g.inDeck) { window.clearTimeout(announceTimer); announceTimer = window.setTimeout(finishDeckScroll, 180); }
+      if (g.inDeck) {
+        window.clearTimeout(announceTimer);
+        announceTimer = window.setTimeout(finishDeckScroll, 180);
+        if (g.active) suppressUntil = performance.now() + 200;
+        return;
+      }
       if (!g.active) return;
       suppressUntil = performance.now() + 200;
-      if (!g.inDeck && e.changedTouches.length) {
-        var dx = e.changedTouches[0].clientX - g.x;
-        browseDeck(position + (dx < 0 ? 1 : -1));
-      }
+      finishPeek(g);
     }, { passive: true });
 
-    document.addEventListener('touchcancel', function () { gesture = null; }, { passive: true });
+    document.addEventListener('touchcancel', function () {
+      var g = gesture;
+      gesture = null;
+      if (g && g.active && !g.inDeck) finishPeek(g);
+    }, { passive: true });
+
+    // ── Swipe down to dismiss ──────────────────────────────
+    // A drag that starts downward anywhere on the sheet takes it with the
+    // finger. Let go past a quarter of the screen, or with a flick down, and
+    // it slides away; otherwise it springs back. Sideways drags stay the
+    // strip's. Everything here is passive: the panel's touch-action already
+    // keeps the browser from taking a downward drag.
+    function wireSheetDrag() {
+      deck.addEventListener('touchstart', function (e) {
+        drag = null;
+        if (!deck.open || closing || e.touches.length !== 1) return;
+        var t = e.target;
+        if (t.closest && t.closest('.deck-rail')) return;
+        if (deck.classList.contains('is-tall') && panel && panel.scrollTop > 0) return;
+        catchSheet();
+        drag = { x: e.touches[0].clientX, y: e.touches[0].clientY, from: sheetY, lock: '', samples: [] };
+      }, { passive: true });
+      deck.addEventListener('touchmove', function (e) {
+        if (!drag || e.touches.length !== 1) return;
+        var dx = e.touches[0].clientX - drag.x;
+        var dy = e.touches[0].clientY - drag.y;
+        if (!drag.lock) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+          drag.lock = dy > 0 && dy > Math.abs(dx) * 1.2 ? 'down' : 'other';
+          if (drag.lock !== 'down') return;
+          unsettle();
+          setGlide('');
+        }
+        if (drag.lock !== 'down') return;
+        place(Math.max(0, drag.from + dy - 10));
+        sample(drag.samples, performance.now(), sheetY);
+        suppressUntil = performance.now() + 200;
+      }, { passive: true });
+      function release() {
+        var d = drag;
+        drag = null;
+        if (!d || !deck.open || closing) return;
+        if (d.lock === 'down') {
+          var speed = speedOf(d.samples);
+          suppressUntil = performance.now() + 200;
+          if ((sheetY > sheetHeight() * 0.25 && speed > -0.2) || (speed > 0.5 && sheetY > 16)) closeDeck(false, speed);
+          else glideTo(0, 300, settle);
+          return;
+        }
+        // A touch that caught the sheet on its way up lets it carry on.
+        if (sheetY !== 0 || !document.documentElement.classList.contains('deck-settled')) riseDeck(0);
+      }
+      deck.addEventListener('touchend', release, { passive: true });
+      deck.addEventListener('touchcancel', release, { passive: true });
+    }
 
     function wireDeck() {
       if (!deck || !cards.length || typeof deck.showModal !== 'function') return;
       buildRing();
-      deck.querySelector('.deck-close').addEventListener('click', closeDeck);
-      deck.addEventListener('cancel', function (e) { e.preventDefault(); closeDeck(); });
+      wireSheetDrag();
+      deck.querySelector('.deck-close').addEventListener('click', function () { closeDeck(); });
+      // Escape, and Android's Back where the browser routes it to the
+      // dialog. Where the browser will not let the close wait, the dialog
+      // closes at once and the close event cleans up.
+      deck.addEventListener('cancel', function (e) {
+        if (e.cancelable === false) return;
+        e.preventDefault();
+        closeDeck();
+      });
       deck.addEventListener('close', cleanDeck);
       viewport.addEventListener('scroll', syncDeckScroll, { passive: true });
       viewport.addEventListener('scrollend', finishDeckScroll);
       deck.addEventListener('click', function (e) {
-        if (performance.now() < suppressUntil && e.detail !== 0) { e.preventDefault(); return; }
+        if (closing || (performance.now() < suppressUntil && e.detail !== 0)) { e.preventDefault(); return; }
         var card = e.target.closest('.deck-card'), missed = false;
         // A tap in the strip that misses every card (the gap beside one, or a card still sliding
         // into place) is meant for the card in the middle, not for closing the deck.
@@ -327,7 +648,14 @@
           navigatingDeck = true;
           document.documentElement.setAttribute('data-entry', 'deck');
           try { sessionStorage.setItem('bh:deck', new URL(card.href).pathname); } catch (err) {}
-          if (missed) location.assign(card.href);
+          if (!leaveDeck(card.href, e) && missed) location.assign(card.href);
+          return;
+        }
+        // The Town Centre link leaves the same way a cover does.
+        var link = e.target.closest('a[href]:not([data-guide-replay])');
+        if (link) {
+          if (link.hasAttribute('aria-current')) { e.preventDefault(); closeDeck(); return; }
+          if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) { navigatingDeck = true; leaveDeck(link.href, e); }
           return;
         }
         if (!e.target.closest('button, .deck-rail')) closeDeck();
@@ -351,7 +679,7 @@
       if (rail) wireRail();
       window.addEventListener('resize', function () {
         measureDeck();
-        if (deck.open) browseDeck(position, false, true);
+        if (deck.open) { browseDeck(position, false, true); if (!glide && !drag) measureTall(); }
       });
       // Covers are sized in rem, so a text-size change moves them without
       // resizing the window; keep the selected one centred.
@@ -407,11 +735,11 @@
     }
 
     window.addEventListener('pagehide', function () {
-      if (deck && deck.open && !navigatingDeck) closeDeck();
+      if (deck && deck.open && !navigatingDeck) closeDeck(true);
     });
     window.addEventListener('pageshow', function (e) {
       if (e.persisted) rememberVisit();
-      if (e.persisted && deck && deck.open) closeDeck();
+      if (e.persisted && deck && deck.open) closeDeck(true);
       navigatingDeck = false;
       document.documentElement.removeAttribute('data-entry');
     });

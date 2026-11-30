@@ -158,11 +158,49 @@ html, body { overscroll-behavior-x: none; }
   padding: 0;
   border: 0;
   color: var(--ink);
-  background: #090d14;
+  background: transparent;
   isolation: isolate;
   -webkit-tap-highlight-color: transparent;
-  overflow: auto;
+  /* Clip, not hide: a hidden box can still be scrolled by script, and
+     focusing the close button while the sheet sat below the screen
+     scrolled the dialog, so the sheet rose from halfway up. */
+  overflow: hidden;
+  overflow: clip;
   overscroll-behavior: contain;
+}
+/* The deck is a sheet. The panel carries everything you see and slides up
+   over a shade that dims the page; script moves it with the finger and
+   hands each release to a transform transition, so the motion runs on the
+   compositor and a touch can catch it part-way. Only the panel's position
+   and the shade's opacity change while it moves, never a property that the
+   covers inherit, so a frame never restyles the deck. */
+.deck-shade { position: fixed; inset: 0; background: rgba(5, 8, 13, 0.72); pointer-events: none; }
+.deck-panel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  /* No bounce or stretch at the ends: a drag down from the top is the
+     sheet's own. */
+  overscroll-behavior: none;
+  background: #090d14;
+  /* Sideways for the strip; a drag down belongs to the sheet. When the deck
+     is taller than the screen (a phone on its side) the panel scrolls too,
+     and a drag down pulls the sheet only from the top of that scroll. */
+  touch-action: pan-x;
+}
+.page-deck.is-tall .deck-panel { touch-action: pan-x pan-y; }
+.page-deck.is-moving .deck-panel { will-change: transform; }
+.deck-grabber {
+  position: absolute;
+  z-index: 2;
+  top: max(0.4rem, calc(env(safe-area-inset-top) - 0.6rem));
+  left: 50%;
+  width: 2.25rem;
+  height: 4px;
+  margin-left: -1.125rem;
+  border-radius: 2px;
+  background: rgba(241, 227, 194, 0.22);
+  pointer-events: none;
 }
 .page-deck[data-selected="home"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #F5C851; --deck-ground: #25231b; }
 .page-deck[data-selected="bearhunt"] :is(.deck-ground, .deck-atmosphere, .deck-header, .deck-groups, .deck-footer) { --deck-accent: #AEC878; --deck-ground: #1d2320; }
@@ -211,16 +249,17 @@ html, body { overscroll-behavior-x: none; }
 }
 .deck-atmosphere { background: radial-gradient(ellipse 80% 60% at 50% 46%, rgba(241, 227, 194, 0.035), transparent 72%); }
 .page-deck .ascii-ambient > span { opacity: 0.18; }
-.page-deck::backdrop { background: rgba(5, 8, 13, 0.8); }
-html.deck-open { overflow-y: hidden; scrollbar-gutter: stable; }
+.page-deck::backdrop { background: transparent; }
+html.deck-settled { overflow-y: hidden; scrollbar-gutter: stable; }
 /* The deck covers the whole screen, so the page under it is hidden while
-   it is open. Android Chrome sometimes draws a frame without the dialog's
+   it rests open. It shows again while the sheet moves, so the sheet rises
+   over the page and slides off it. Android Chrome sometimes draws a frame without the dialog's
    layers when the selection changes; with the page still painted, that
    frame showed the page through the deck as a flash. Hidden, the page has
    no layers to show, frees the memory its own layers held, and the root
    under the dialog is the deck's own night colour. */
-html.deck-open, html.deck-open body { background: #090d14; }
-html.deck-open body > :not(.page-deck) { visibility: hidden; }
+html.deck-settled, html.deck-settled body { background: #090d14; }
+html.deck-settled body > :not(.page-deck) { visibility: hidden; }
 .deck-sheet {
   position: relative;
   z-index: 1;
@@ -327,6 +366,10 @@ html.deck-open body > :not(.page-deck) { visibility: hidden; }
   scroll-margin-inline: 1rem;
   -webkit-user-drag: none;
   isolation: isolate;
+  /* The ring holds three copies of every cover. Only the few near the
+     screen are styled, laid out and painted, so opening the deck does not
+     draw forty-odd scenes in its first frame. */
+  content-visibility: auto;
   --amber: var(--deck-accent);
   --amber-dim: color-mix(in srgb, var(--deck-accent) 76%, #090d14);
 }
@@ -418,10 +461,6 @@ html.deck-open body > :not(.page-deck) { visibility: hidden; }
 .deck-pip.is-selected::before { content: "\25C6"; }
 .deck-pip:is(.is-selected, .is-last) { color: var(--deck-accent); }
 html[dir="rtl"] .deck-card { direction: rtl; }
-@media (prefers-reduced-motion: no-preference) {
-  .page-deck[open] { animation: deck-reveal 0.16s ease-out; }
-  @keyframes deck-reveal { from { opacity: 0; } }
-}
 @media (max-height: 540px) {
   .deck-sheet { gap: 0.4rem; }
   .deck-stage { --strip-height: 32rem; }

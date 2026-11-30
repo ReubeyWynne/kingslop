@@ -1,5 +1,8 @@
 <dialog id="page-deck" class="page-deck" aria-labelledby="deck-title">
+  <div class="deck-shade" aria-hidden="true"></div>
+  <div class="deck-panel">
   <div class="deck-ground" aria-hidden="true"></div>
+  <div class="deck-grabber" aria-hidden="true"></div>
   <div class="deck-atmosphere" aria-hidden="true">{% include ascii/ambient.html %}</div>
   <div class="deck-sheet">
     <header class="deck-header">
@@ -36,6 +39,7 @@
     </footer>
     <p class="guide-rail" id="guide-rail" hidden><span aria-hidden="true">↑</span> <span data-i18n="guide.rail">slide along here to jump</span></p>
     </div>
+  </div>
   </div>
 </dialog>
 
