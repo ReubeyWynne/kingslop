@@ -1,5 +1,18 @@
 window.__BH_I18N_DATA = window.__BH_I18N_DATA || {};
 window.__BH_I18N_DATA["id"] = {
+  "saveSlots.default": "Simpananmu",
+  "saveSlots.title": "Slot simpan",
+  "saveSlots.choose": "Pilih simpanan",
+  "saveSlots.open": "Buka simpanan",
+  "saveSlots.name": "Nama simpanan",
+  "saveSlots.rename": "Ubah nama simpanan saat ini",
+  "saveSlots.create": "Buat simpanan kosong",
+  "saveSlots.failed": "Tidak dapat beralih. Simpanan saat ini masih terbuka.",
+  "saveSlots.invalid": "Masukkan nama sepanjang 1 hingga 40 karakter.",
+  "saveSlots.renamed": "Nama simpanan diubah.",
+  "saveSlots.guest": "Muat simpananmu untuk beralih.",
+  "saveSlots.destination": "Tujuan",
+  "import.island.guest": "Muat simpananmu untuk membuka salinan pulau yang bisa kamu simpan.",
   "seasonal.nav": "Musiman",
   "leads.damageRange": "Antar rally: {lo} tanpa hero pendukung hingga {hi} dengan empat terbaik ({names}).",
   "seasonal.lede": "rencanakan acara musiman dari progresmu saat ini.",

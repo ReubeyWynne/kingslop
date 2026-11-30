@@ -8,7 +8,7 @@ Opening Import from the header moves focus to the inbox heading as the inbox app
 
 `js/pages/screen-import.mjs` tracks selection by file ID. Enqueue happens in selection order, before hashing or reading. Another file finishing updates its own thumbnail and status without changing the selected file, focus, review scroll or action positions. Only the review body scrolls. The original crop stays beside each value, or above a group of fields that share evidence. Low-confidence fields start out unticked. The review can show only fields that need checking or all fields.
 
-`js/import-queue.js` keeps screenshot files, proposals, crops and thumbnail blobs in the `bh-screen-import` IndexedDB queue. It waits for the transaction to commit and uses memory if storage fails. Queued and interrupted screenshots resume after navigation. Session storage holds the screenshot selection, scroll, edits in progress and one undo for this tab. Unknown, failed and superseded files remain visible until removed. Failed screenshots can be retried.
+`js/import-queue.js` keeps screenshots, proposals, crops and thumbnails in IndexedDB. The default save uses `bh-screen-import`. Each named save has a separate queue. The queue waits for a transaction to commit and uses memory if storage fails. Per-slot session storage holds the selection, scroll, edits in progress and one Undo. Guest sheets keep all of these in memory. Failed screenshots can be retried.
 
 ## Confirmed values go directly to their destination
 
@@ -54,9 +54,13 @@ Choose or drop a `.pcap` or `.pcapng` of your own game session, up to 256 MiB. I
 
 The lazily loaded `js/capture-import-worker.mjs` streams the file into the [portable reader](packages/kingshot/README.md). It returns only supported account snapshots and warnings. The inbox does not upload the file or put it in IndexedDB. Leaving the page clears pending capture reviews.
 
-Use **Open Island copy** to inspect or edit the layout without replacing the saved plan. Opening it from another page transfers only the Island snapshot through one-time storage in this tab. If the capture also has account values that you want to keep, save those before opening the copy. Use **Replace saved plan** in the Island details to adopt the copy, or **Back to mine** to keep the previous plan. Warehouse stacks do not say how many copies you own, since some copies can already be placed.
+Use **Open Island copy** to inspect the layout, warehouse and buff sources without changing the saved plan. Opening it from another page carries only the Island snapshot in a one-time handoff to the same save slot. Save any account facts that you want to keep before leaving the inbox. Use **Replace saved plan** in the Island details to adopt this copy, or **Back to mine** to return without saving it. Guests must use **Load mine** before opening an adoptable copy.
 
-Saved percentages appear under **Saved Island buffs** in the Island's Page view. The importer skips the buff totals if it cannot identify a contributor or read its level. It can still open the layout. Stored building stacks do not grant buffs, and flat bonuses such as deployment capacity do not enter the percentage list.
+Saved percentages appear under **Saved Island buffs** in the normal page view. The details show the buildings and owned wonders that contributed to the adopted capture. The importer skips totals if it cannot identify a contributor or read its level. It can still open the layout. Warehouse stacks do not grant buffs. Flat bonuses such as deployment capacity do not enter the percentage list.
+
+**Owned decorations** groups saved buffs with a searchable tile grid. Open a decoration to see its count and its contribution in the adopted capture. An adopted capture distinguishes placed copies from warehouse stock. A manual count takes precedence, and editing the plan does not change the captured counts.
+The Wonders group includes Golden Sunset Lighthouse and Harbor of Hope. You can record their levels without changing the saved capture totals.
+The board and its previews match the game's near and far corners without changing saved grid coordinates.
 
 `js/capture-proposals.mjs` uses `_data/capture-catalogue.json`. Regenerate it with `python .dsh/build-capture-data.py` and the sibling `game-of-kingshot-re/data` tables, or pass that directory as an argument. The catalogue contains selected mined IDs, labels and level bounds, not the full client tables or any observed player data.
 

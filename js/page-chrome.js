@@ -119,21 +119,22 @@
         }
       });
       panel.addEventListener('keydown', function (e) {
-        var i = items.indexOf(document.activeElement);
+        var available = items.filter(function (item) { return !item.disabled; });
+        var i = available.indexOf(document.activeElement);
         if (i === -1) return;
         if (e.key === 'ArrowDown') {
           e.preventDefault();
-          items[(i + 1) % items.length].focus();
+          available[(i + 1) % available.length].focus();
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
-          items[(i + items.length - 1) % items.length].focus();
+          available[(i + available.length - 1) % available.length].focus();
         } else if (e.key === 'Escape') {
           e.preventDefault();
           set(false);
           btn.focus();
         } else if (opts.activate && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
-          opts.activate(items[i]);
+          opts.activate(available[i]);
         }
       });
       if (opts.activate) {
@@ -143,9 +144,11 @@
         });
       }
       document.addEventListener('click', function (e) {
+        if (e.target.closest?.('#save-slots')) return;
         if (open && !btn.contains(e.target) && !panel.contains(e.target)) set(false);
       });
       document.addEventListener('keydown', function (e) {
+        if (e.target.closest?.('#save-slots')) return;
         if (e.key === 'Escape' && open) {
           set(false);
           btn.focus();
@@ -231,7 +234,7 @@
       if (ledgerBtn && ledger) {
         navigation.bindTrigger(ledgerBtn);
         disclosure(ledgerBtn, ledger, {
-          items: 'a',
+          items: 'a, [data-save-slots-open]',
           initial: function () { return ledger.querySelector('a.active'); }
         });
       }

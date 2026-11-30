@@ -152,7 +152,8 @@ test('capture projection keeps placements, warehouse and metadata separate acros
     ],
     warehouse: [{ id: 7005, level: 6, count: 4, uid: 'unused' }, { id: 9991, count: 0 }],
     cleared: false, clearing: [{ id: 5, value: 0, nickname: 'unused' }],
-    skins: [{ scene: 1, id: 0, nickname: 'unused' }]
+    skins: [{ scene: 1, id: 0, nickname: 'unused' }],
+    ownedSkins: [{ id: 8511, level: 2, uid: 'unused' }]
   };
   const before = JSON.stringify(section);
   const preview = projectIsland(section, fixture);
@@ -171,6 +172,8 @@ test('capture projection keeps placements, warehouse and metadata separate acros
       ]
     },
     at: section.at,
+    buildings: section.buildings.map(({ uid, ...building }) => building),
+    ownedSkins: [{ id: 8511, level: 2 }],
     warehouse: [{ id: 7005, level: 6, count: 4 }, { id: 9991, count: 0 }],
     cleared: false, clearing: [{ id: 5, value: 0 }], skins: [{ scene: 1, id: 0 }],
     counts: { placements: 10, pieces: 1, surfaces: 2, unmapped: 7, warehouse: 2 }

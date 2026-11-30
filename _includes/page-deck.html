@@ -8,6 +8,11 @@
     <header class="deck-header">
       <h2 id="deck-title" data-i18n="ev.ledger.aria">the ledger — every page</h2>
       <a class="deck-town" href="{{ p.depth }}town-centre/"{% if self == 'town' %} aria-current="page"{% endif %}><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M6 26V14l10-7 10 7v12h-7v-7h-6v7z"/></svg><span data-i18n="town.nav">Town Centre</span></a>
+      <button type="button" class="deck-save-slots" data-save-slots-open aria-haspopup="dialog" aria-controls="save-slots">
+        <span class="visually-hidden" data-i18n="saveSlots.title">Save slots</span>
+        <bdi data-save-slot-name>Your save</bdi>
+        <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
       <a class="deck-guide" href="#site-guide" data-guide-replay data-i18n="guide.replayShort">show me how</a>
       <button type="button" class="deck-close" data-i18n="ev.deck.close" autofocus>close</button>
     </header>
@@ -41,6 +46,24 @@
     </div>
   </div>
   </div>
+</dialog>
+<dialog id="save-slots" class="save-slots" aria-labelledby="save-slots-title">
+  <h2 id="save-slots-title" data-i18n="saveSlots.title">Save slots</h2>
+  <form data-slot-select>
+    <label for="save-slot-choice" data-i18n="saveSlots.choose">Choose a save</label>
+    <select id="save-slot-choice" autofocus></select>
+    <button type="submit" data-i18n="saveSlots.open">Open save</button>
+  </form>
+  <form data-slot-name>
+    <label for="save-slot-name" data-i18n="saveSlots.name">Save name</label>
+    <input id="save-slot-name" maxlength="40" required>
+    <div class="save-slots-actions">
+      <button type="submit" value="rename" data-i18n="saveSlots.rename">Rename current save</button>
+      <button type="submit" value="create" data-i18n="saveSlots.create">Create empty save</button>
+    </div>
+  </form>
+  <p role="status" data-slot-status></p>
+  <form method="dialog"><button data-i18n="ev.deck.close">close</button></form>
 </dialog>
 
 

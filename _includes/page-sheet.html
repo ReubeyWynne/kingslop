@@ -24,6 +24,8 @@ css/page-sheet.css styles them under:
 <dialog class="{{ include.class }} sheet-confirm" data-sheet="dialog" x-data aria-labelledby="page-sheet-confirm-title">
   <h2 id="page-sheet-confirm-title" data-i18n="{{ include.title }}">{{ include.title_en }}</h2>
   <p data-i18n="{{ include.body }}">{{ include.body_en }}</p>
+  <p><span data-i18n="saveSlots.destination">Destination</span>: <bdi data-sheet="destination" x-text="$store.sheet.destination"></bdi></p>
+  <p role="status" :hidden="!$store.sheet.saveFailed" hidden data-i18n="gear.saveFailed">Could not save.</p>
   <p class="sheet-confirm-actions"><button type="button" data-sheet="cancel" data-i18n="gov.sheet.cancel" @click="$store.sheet.cancel()">cancel</button> <button type="button" data-sheet="confirm" data-i18n="{{ include.confirm }}" @click="$store.sheet.confirm()">{{ include.confirm_en }}</button></p>
 </dialog>
 {%- elsif include.part == "bar" -%}

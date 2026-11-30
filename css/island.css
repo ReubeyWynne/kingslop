@@ -52,12 +52,12 @@ html[data-page="island"] {
 .island-owner { position: relative; min-width: 0; }
 .island-owner button { margin-inline-start: .3rem; padding: 0; border: 0; background: none; color: var(--amber); font: inherit; text-decoration: underline 1px; text-underline-offset: .2em; cursor: pointer; }
 .island-corner { display: flex; flex: none; gap: .4rem; }
-.island-fit, .island-full, .island-import { height: var(--island-tap); border: 1px solid var(--ink-muted); border-radius: 2px; background: var(--chrome); color: var(--ink-dim); cursor: pointer; }
-.island-fit { width: var(--island-tap); font: 1.3rem/1 var(--display-2); }
-.island-full, .island-import { padding: 0 .55rem; font: 700 .76rem var(--body); letter-spacing: .09em; text-transform: uppercase; }
+.island-full, .island-import { height: var(--island-tap); border: 1px solid var(--ink-muted); border-radius: 2px; background: var(--chrome); color: var(--ink-dim); cursor: pointer; }
+.island-full { width: var(--island-tap); font: 1.3rem/1 var(--display-2); }
+.island-import { padding: 0 .55rem; font: 700 .76rem var(--body); letter-spacing: .09em; text-transform: uppercase; }
 .island-corner button:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--amber); border-color: var(--amber-dim); }
 
-/* Full screen is the default: the board covers the page, its chrome and the page carousel. */
+/* Fullscreen covers the page, its chrome and the page carousel. */
 html:has(.island-page[data-full]), html:has(.island-page[data-full]) body { overflow: hidden; overscroll-behavior: none; }
 .island-page[data-full] { z-index: 96; } /* main is its own stacking context; lift it over the topbar */
 .island-page[data-full] .island-board { position: fixed; inset: 0; z-index: 95; height: 100dvh; min-height: 0; max-height: none; border: 0; }
@@ -194,11 +194,34 @@ html[data-page="island"]:has(.island-page[data-full]) .import-dock { z-index: 98
 .island-evidence :is(th, td):first-child { text-align: start; overflow-wrap: anywhere; }
 .island-evidence-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .15rem .55rem; border-block-start: 1px solid var(--signal-line); }
 .island-evidence-actions p { flex: 1 0 100%; margin: .45rem 0 0; }
+.island-buff-sources { margin: .5rem 0; }
+.island-buff-sources > div { padding-block: .35rem; border-block-end: 1px solid var(--signal-line); }
+.island-buff-sources dd { margin: 0; color: var(--amber); }
+.island-buff-sources small, .island-saved-buffs small { display: block; color: var(--ink-dim); overflow-wrap: anywhere; }
+.island-saved-buffs small[hidden] { display: none; }
 
 /* Below the board. */
 .island-more { padding: var(--space-l) 0 0; }
 .island-more h2 { font-size: var(--step-2); margin-bottom: var(--space-s); }
 .island-more p + p { margin-top: .6rem; }
+.island-collection-filter { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: end; margin-block: .8rem; }
+.island-collection-filter label:first-child { display: grid; gap: .2rem; min-width: 0; }
+.island-collection-filter input[type="search"], .island-collection input { min-width: 0; min-height: 44px; width: 100%; padding: .3rem .45rem; border: 1px solid var(--signal-line); background: var(--chrome); color: var(--ink); font: inherit; }
+.island-decoration-band { margin-block: 1rem; }
+.island-decoration-band h3 { margin: 0 0 .4rem; font-size: var(--step-0); color: var(--ink-dim); }
+.island-collection { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.island-collection li { min-width: 0; align-self: start; border: 1px solid var(--signal-line); background: var(--chrome); }
+.island-collection li[data-owned="true"] { border-color: var(--amber-dim); }
+.island-collection summary { display: grid; justify-items: center; align-content: start; gap: .25rem; min-height: 8.5rem; padding: .45rem; cursor: pointer; text-align: center; overflow-wrap: anywhere; }
+.island-decoration-art { display: grid; place-items: center; inline-size: 56px; block-size: 56px; }
+.island-decoration-art[data-art="missing"] { background: var(--void-2); border: 1px solid var(--signal-line); }
+.island-decoration-art img { object-fit: contain; }
+.island-collection summary strong { line-height: 1.15; }
+.island-collection summary small { color: var(--ink-dim); }
+.island-collection details[open] > summary { border-bottom: 1px solid var(--signal-line); color: var(--amber); }
+.island-decoration-detail { padding: .6rem; }
+.island-decoration-detail label { display: grid; gap: .2rem; }
+.island-decoration-detail p { margin-top: .5rem; }
 .island-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--space-s); margin: var(--space-s) 0 0; padding: 0; list-style: none; }
 .island-preset { display: grid; gap: .3rem; width: 100%; padding: 0 0 .4rem; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .island-preset canvas { width: 100%; aspect-ratio: 19 / 12; display: block; border: 1px solid var(--ink-muted); border-radius: 2px; background: var(--island-sea); }

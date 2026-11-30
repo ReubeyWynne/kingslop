@@ -16,7 +16,7 @@
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       var t = e.target;
-      if (t && t.closest && t.closest('input, select, textarea, [contenteditable], #lang-menu, #lang-btn, #ledger, #toc, #page-deck')) return;
+      if (t && t.closest && t.closest('input, select, textarea, [contenteditable], #lang-menu, #lang-btn, #ledger, #toc, #page-deck, #save-slots')) return;
       var url = neighbor(e.key === 'ArrowLeft' ? -1 : 1);
       if (url) { e.preventDefault(); window.location.href = url; }
     });
@@ -367,7 +367,7 @@
       if (history.state && history.state.pageDeck) { leavingHistory = true; history.back(); }
     }
     window.addEventListener('popstate', function () {
-      if (leavingTo) { var to = leavingTo; leavingTo = ''; location.assign(to); return; }
+      if (leavingTo) { var to = leavingTo; leavingTo = ''; go(to); return; }
       if (leavingHistory) {
         leavingHistory = false;
         if (wantHistory && deck.open && !closing) holdHistory();
@@ -380,6 +380,10 @@
     });
     // A page opened from the deck replaces the deck's entry rather than
     // stacking on it: Back from there returns to the page, not to the deck.
+    function go(href) {
+      if (href === location.href) location.reload();
+      else location.assign(href);
+    }
     function leaveDeck(href, e) {
       if (!heldHistory) return false;
       e.preventDefault();
@@ -387,9 +391,13 @@
       wantHistory = false;
       leavingTo = href;
       history.back();
-      window.setTimeout(function () { if (leavingTo === href) { leavingTo = ''; location.assign(href); } }, 400);
+      window.setTimeout(function () { if (leavingTo === href) { leavingTo = ''; go(href); } }, 400);
       return true;
     }
+    // Anything else that reloads or leaves the page while the deck is open
+    // (the save picker) asks first, so the deck's entry does not stay behind
+    // in the history.
+    document.addEventListener('deck:leave', function (e) { leaveDeck(e.detail && e.detail.href || location.href, e); });
 
     function openDeck(follow, from) {
       if (!deck || !cards.length || typeof deck.showModal !== 'function') return false;

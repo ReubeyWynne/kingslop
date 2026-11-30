@@ -5,6 +5,7 @@
    two star-by-widget tables as plain data for the markup. */
 import { Alpine, words } from '../alpine.mjs';
 import L from '../lead-engine.mjs';
+import { isGuest, slotStorage } from '../save-slots.mjs';
 
 const EN = {
   sameHero: 'Pick two different heroes.',
@@ -22,7 +23,7 @@ const PREFS = 'ks.hero-breakpoint.v1', LEAD_PREFS = 'ks.lead-finder.v1';
 const STATS = ['attack', 'lethality', 'defense', 'health'], TYPES = ['inf', 'cav', 'arc'], CHUNK = 3;
 const data = () => globalThis.LeadData;
 const store = () => Alpine.store('ledger').store;
-const read = key => { try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (cause) { return {}; } };
+const read = key => { try { const v = JSON.parse(slotStorage().getItem(key) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (cause) { return {}; } };
 const roster = () => { try { return store() ? store().heroes().roster : {}; } catch (cause) { return {}; } };
 const combat = () => { try { return store() ? store().combat() : { overview: {}, troops: [] }; } catch (cause) { return { overview: {}, troops: [] }; } };
 const stockGen = gen => Math.max(1, Math.min(data().megafauna.generations.length, gen | 0));
@@ -134,7 +135,7 @@ Alpine.data('heroBreakpoint', () => ({
   remember() {
     const v = { job: this.job, account: this.account, gen: this.gen };
     sides.forEach(side => { const h = this[side]; v[side] = { key: h.key, stars: h.stars, widget: h.widget, skills: h.skills.slice() }; });
-    try { localStorage.setItem(PREFS, JSON.stringify(v)); } catch (cause) { /* kept for this visit */ }
+    if (!isGuest()) try { slotStorage().setItem(PREFS, JSON.stringify(v)); } catch (cause) { /* kept for this visit */ }
   },
   restore() {
     const d = data(), v = read(PREFS), start = defaults();

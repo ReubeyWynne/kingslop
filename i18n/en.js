@@ -1,5 +1,18 @@
 window.__BH_I18N_DATA = window.__BH_I18N_DATA || {};
 window.__BH_I18N_DATA["en"] = {
+  "saveSlots.default": "Your save",
+  "saveSlots.title": "Save slots",
+  "saveSlots.choose": "Choose a save",
+  "saveSlots.open": "Open save",
+  "saveSlots.name": "Save name",
+  "saveSlots.rename": "Rename current save",
+  "saveSlots.create": "Create empty save",
+  "saveSlots.failed": "Could not change saves. This save is still open.",
+  "saveSlots.invalid": "Enter a save name of 1 to 40 characters.",
+  "saveSlots.renamed": "Save renamed.",
+  "saveSlots.guest": "Load mine to change saves.",
+  "saveSlots.destination": "Destination",
+  "import.island.guest": "Load mine to open an Island copy you can adopt.",
   "seasonal.nav": "Seasonal",
   "seasonal.lede": "what your Fantasy Theater amulets are worth.",
   "castle.nav": "Castle",

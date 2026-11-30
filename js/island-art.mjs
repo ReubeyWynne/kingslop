@@ -12,10 +12,11 @@ export function tileFrames(family, mask, cell = 0) {
   return variants[(Math.imul(cell + 1, 0x9e3779b1) >>> 0) % variants.length];
 }
 
-export function connectedMask(model, r, c, tile) {
+export function connectedMask(model, r, c, tile, reflectDepth = false) {
   let mask = 0;
   for (let i = 0; i < neighbours.length; i++) {
-    const [bit, dr, dc] = neighbours[i], rr = r + dr, cc = c + dc;
+    const [bit, dr, dc] = neighbours[i];
+    const rr = r + (reflectDepth ? -dc : dr), cc = c + (reflectDepth ? -dr : dc);
     if (!model.inside(rr, cc)) continue;
     const slug = tile.kind === 'surface' ? model.surfaces.get(rr * model.size + cc) : model.pieceAt(rr, cc)?.slug;
     if (!slug) continue;

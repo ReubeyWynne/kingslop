@@ -27,6 +27,8 @@ node_modules/
 !.dsh/capture-fixture.mjs
 !.dsh/capture-kernel-check.mjs
 !.dsh/capture-ledger-check.mjs
+!.dsh/kingshot-ledger-check.mjs
+!.dsh/save-slots-ui-check.mjs
 !.dsh/capture-parity-check.mjs
 !.dsh/capture-proposals-check.mjs
 !.dsh/capture-ui-check.mjs

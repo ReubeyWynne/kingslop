@@ -9,10 +9,11 @@
     document.dispatchEvent(new CustomEvent('ks:server-age-change', { detail: profile.generation === null ? null : { generation: profile.generation } }));
     document.dispatchEvent(new CustomEvent('ks:kingdom-change', { detail: profile }));
   }
-  try {
-    store = window.PlayerLedger.shared();
+  function connect() { try {
+    var guest = window.SiteSaveSlots?.isGuest();
+    store = guest ? window.PlayerLedger.current() : window.PlayerLedger.shared();
     var saved = store.snapshot();
-    if (saved.preferences.kingdom === undefined) {
+    if (!guest && window.SaveSlots?.isDefault !== false && saved.preferences.kingdom === undefined) {
       var raw = localStorage.getItem('ks_server_age'), parsed = raw;
       try { parsed = JSON.parse(raw); } catch (cause) {}
       var generation = Number(parsed && typeof parsed === 'object' ? parsed.generation : parsed);
@@ -23,7 +24,9 @@
     }
     store.subscribe(function () { dispatch(store.kingdom()); });
     last = JSON.stringify(store.kingdom());
-  } catch (cause) { failure = true; }
+  } catch (cause) { failure = true; } }
+  if (window.SiteSaveSlots) document.addEventListener('alpine:init', connect, { once: true });
+  else connect();
   function get() { try { return store ? store.kingdom() : transient || blank(); } catch (cause) { return blank(); } }
   function set(profile) {
     if (failure || !store) throw new Error('Kingdom progression could not be saved');
