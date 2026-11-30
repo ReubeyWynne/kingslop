@@ -23,7 +23,10 @@ const attachCapture = async (target, sections = ['backpack']) => {
   const row = target.locator('[data-import="queue"] [title="slot-test.pcap"][data-state="review"]');
   await row.click();
 };
-const openInbox = target => target.locator('#import-launch').click();
+const openInbox = async target => {
+  await target.locator('#import-launch').click();
+  await target.locator('#screen-import:not([x-ignore])').waitFor();
+};
 const closeInbox = target => target.locator('.import-close').click();
 const openPage = async (target, url) => {
   await target.goto(url);

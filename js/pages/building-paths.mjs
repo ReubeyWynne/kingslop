@@ -15,8 +15,7 @@
 import { Alpine } from '../alpine.mjs';
 import { slotId, slotStorage } from '../save-slots.mjs';
 
-// Read when the page starts: the engine, its data and the sheet are classic scripts listed after
-// this module, which runs earlier.
+// The classic data and guest sheet load after this module. Read them when the page starts.
 let E, D, link, sheet, guest;
 function load() {
   E = globalThis.BuildingPathsEngine; D = globalThis.BuildingPaths; sheet = globalThis.BuildingPathsSheet;

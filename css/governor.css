@@ -4,7 +4,6 @@
 .gov-main { max-width: 74rem; padding-bottom: 1rem; }
 .gov-main .section { padding: .75rem 0; }
 .gov-main h2::before, .gov-dialog h2::before { display: none; }
-.gov-main .visually-hidden, .gov-dialog .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .gov-main fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .gov-main label, .gov-dialog label { display: grid; gap: .2rem; min-width: 0; color: var(--ink-dim); font-size: .95rem; }
 .gov-main input[type="number"] { width: 100%; min-width: 0; padding: .2rem 0; font: 1.2rem var(--display-2); font-variant-numeric: tabular-nums; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; }
@@ -25,15 +24,15 @@
 
 
 
-/* Materials — one strip of icons, gear's three then charms' two. */
-.gov-bag { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .8rem; border-block: 1px solid var(--signal-line); padding: .6rem 0 .3rem; }
-.gov-main .gov-bag label { grid-template-columns: 2.5rem minmax(0, 1fr); column-gap: .6rem; row-gap: 0; align-items: center; }
-.gov-bag label[data-kind="charms"] { border-inline-start: 1px solid var(--signal-line); padding-inline-start: .8rem; }
-.gov-bag label[data-kind="charms"] + label[data-kind="charms"] { border-inline-start: 0; padding-inline-start: 0; }
-.gov-bag label[data-kind="chest"] { border-inline-start: 1px solid var(--signal-line); padding-inline-start: .8rem; }
-.gov-bag img { grid-row: 1 / 3; width: var(--icon-tile); height: var(--icon-tile); object-fit: contain; }
+/* Materials sit three to a row: gear materials, then charm materials and chests. */
+.gov-bag { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem .4rem; border-block: 1px solid var(--signal-line); padding: .6rem 0 .3rem; }
+.gov-left .gov-bag { margin-top: .9rem; }
+.gov-main .gov-bag label { display: flex; flex-direction: column; gap: .1rem; align-items: center; text-align: center; }
+.gov-bag label[data-kind="chest"] { border-inline-start: 1px solid var(--signal-line); padding-inline-start: .4rem; }
+.gov-bag img { width: var(--icon-tile); height: var(--icon-tile); object-fit: contain; }
 .gov-bag label > span { font-size: .8rem; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gov-bag-caption { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: .7rem; margin: 0; color: var(--ink-muted); font-size: .72rem; }
+.gov-main .gov-bag input[type="number"] { text-align: center; border-bottom-color: var(--signal-line); }
 
 
 
@@ -91,12 +90,6 @@
 .gov-applied { display: flex; flex-wrap: wrap; gap: 0 1.2rem; margin: .3rem 0 0; }
 .gov-applied[hidden], .gov-applied button[hidden] { display: none; }
 .gov-main .gov-applied button[data-state="applied"] { color: var(--ink-dim); }
-/* Three to a row: the gear materials, then the charm materials and the chests. */
-.gov-bag { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem .4rem; }
-.gov-main .gov-bag label { display: flex; flex-direction: column; gap: .1rem; align-items: center; text-align: center; }
-.gov-main .gov-bag label[data-kind="charms"] { border-inline-start: 0; padding-inline-start: 0; }
-.gov-main .gov-bag label[data-kind="chest"] { padding-inline-start: .4rem; }
-.gov-main .gov-bag input[type="number"] { text-align: center; border-bottom-color: var(--signal-line); }
 
 /* Notes, save and reference tables. */
 .gov-status { display: block; color: var(--amber); font-size: .9rem; margin-top: .5rem; }
@@ -113,15 +106,11 @@
 @media (max-width: 780px) {
   .gov-main { padding-inline: 1rem; }
   .gov-bag { gap: .3rem; padding-block: .4rem .2rem; }
-  .gov-main .gov-bag label { display: flex; flex-direction: column; gap: .1rem; align-items: center; }
-  .gov-bag label[data-kind="charms"] { padding-inline-start: .3rem; }
   .gov-bag label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .gov-main .gov-bag input[type="number"] { font-size: max(1rem, 16px); text-align: center; border-bottom-color: var(--signal-line); }
+  .gov-main .gov-bag input[type="number"] { font-size: max(1rem, 16px); }
   .gov-main select, .gov-fill select, .gov-dialog select { font-size: max(1rem, 16px); }
   .gov-main .gov-priority select { flex: 1; max-width: none; }
 }
-.gov-left .gov-bag { margin-top: .9rem; }
-.gov-weights > span:first-child { margin-inline-end: .3rem; }
-.gov-weights > span:first-child { align-self: center; }
+.gov-weights > span:first-child { align-self: center; margin-inline-end: .3rem; }
 /* On a guest or link sheet the workspace is a loose leaf; keep its unbound margin narrow so the bag's fields keep their width. */
 .sheet-workspace.loose-leaf { padding-inline: 1.95rem .4rem; }

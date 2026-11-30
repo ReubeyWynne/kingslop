@@ -76,6 +76,8 @@ assert.equal(best.lines.find(l => l.id === 'governor-charms').rate, 70);
 for (const event of Object.keys(rules.data.events)) for (const d of T.best(store.snapshot(), event).days) assert.ok(Number.isSafeInteger(d.total));
 assert.deepEqual(T.topRate('mithril'), { event: 'prep', day: 4, rate: 40000 });
 assert.equal(T.topRate('bread'), null);
+assert.deepEqual(T.topRate('speedup-healing'), { event: 'prep', day: 2, rate: 30 });
+assert.equal(T.topRate('speedup-other'), null);
 
 // Hero shards and widgets: only what owned heroes can consume, from the same plan as the Heroes page.
 store.setBalance('mythic-hero-shard', 500);
@@ -124,6 +126,7 @@ assert.equal(T.buildingPoints(pBest.buildingsMax, 'prep'), most.items.truegold.a
 // Setting every building to one level clamps to what each building has.
 assert.deepEqual(['war-academy', 'academy', 'range'].map(id => B.clamp(id, 'TG 2')), ['TG 2', '30', 'TG 2']);
 assert.deepEqual(['war-academy', 'town-center'].map(id => B.clamp(id, '20')), ['0', '20']);
+assert.deepEqual(['TG2', 'TG 11', 'invalid'].map(level => B.clamp('academy', level)), ['0', '0', '0']);
 for (const id of [...B.RESOURCES, 'truegold', 'tempered-truegold']) store.setBalance(id, null);
 store.setBuilding('academy', null);
 const chestStore = Ledger.create({ getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; } });

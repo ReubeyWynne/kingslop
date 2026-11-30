@@ -43,7 +43,7 @@ export default function (eleventyConfig) {
     const time = new Date();
     const built = await buildScripts({ root, data, bundle, stamp: String(Math.floor(time.getTime() / 1000)) });
     written = built.files;
-    return { url: SITE_URL, time, data, scripts: built.scripts, lateScripts: built.late, workers: built.workers };
+    return { url: SITE_URL, time, data, scripts: built.scripts, lateScripts: built.late, workers: built.workers, screenImport: built.screenImport };
   });
 
   eleventyConfig.on('eleventy.after', ({ directories }) => {

@@ -2,9 +2,9 @@
 
     python3 .dsh/build-ascii.py
 
-Writes css/ascii-frames*.css (stills, plus the -motion-N keyframe parts), _data/ascii_motion.json and _includes/ascii/campfire.html. Do not edit
-those by hand: change the scene here and regenerate. Use --check to verify
-every generated file without writing it.
+Writes CSS stills, each scene's motion parts, _data/ascii_motion.json and
+_includes/ascii/campfire.html. Edit the generator and regenerate these files.
+Use --check to verify every generated file without writing it.
 
 The house style (DESIGN.md, "Animation style"):
   * every scene is a stack of character frames swapped with steps(1, end);
@@ -1053,9 +1053,10 @@ def minis():
     # the seal's quartered field is counterchanged rather than mirrored.
     for name, drawing in (('crown', CROWN), ('charm', CHARM), ('tome', TOME), ('keep', KEEP), ('flask', FLASK)):
         assert symmetrical(drawing), f'{name}: the emblem is not symmetrical about column {MW // 2}'
-    css = ['/* emblems */']
+    scenes = {}
     durations = {'charm': 6.4, 'crown': 8, 'dice': 5.6, 'banner': 3.6, 'moon': 19.6, 'helm': 8, 'seal': 8, 'tome': 8, 'keep': 6, 'flask': 6, 'castle': CASTLE_FRAMES / FPS}
     for kind, duration in durations.items():
+        css = []
         frames, holds = mini_frames(kind)
         if kind == 'moon':
             shadow, _ = moon_surface()
@@ -1078,7 +1079,8 @@ def minis():
             css.append(animation(f'.ascii-mini--{kind}::before', f'ascii-mini-{kind}', frames, duration, holds))
         if kind == 'charm':
             css.extend(charm_layers())
-    return '\n'.join(css) + '\n'
+        scenes[kind] = '\n'.join(css) + '\n'
+    return scenes
 
 
 # ── the beast cage: one pet per pen ──────────────────────────────────────
@@ -1375,15 +1377,15 @@ def march():
         feet = {dx for dx, row, _ in STRIDE[pose] if row == 1}
         assert planted in feet and planted - pose == PLANTED[0], f'march pose {pose} slides'
     assert PLANTED[-1] + 1 in {dx for dx, row, _ in STRIDE[0] if row == 1}, 'march loop slides'
-    css = ['/* march */']
+    scenes = {}
     loop = math.lcm(MARCH_W, MARCH_PENNANT_FRAMES, len(STRIDE))
     for kind, selector, name in (('raid', '.ascii-march::before', 'ascii-march'),
                                  ('hunt', '.ascii-march--hunt::before', 'ascii-hunt-march')):
         frames = [march_frame(kind, i) for i in range(loop)]
         assert march_frame(kind, loop) == frames[0], f'{kind}: march loop does not close'
-        css.append(animation(selector, name, frames, loop / MARCH_FPS))
-    css.append(animation('.ascii-march--raid::after', 'ascii-raid-skyline', [march_far_frame(i) for i in range(loop)], loop / MARCH_FPS))
-    return '\n'.join(css) + '\n'
+        scenes[kind] = animation(selector, name, frames, loop / MARCH_FPS)
+    scenes['raid'] += animation('.ascii-march--raid::after', 'ascii-raid-skyline', [march_far_frame(i) for i in range(loop)], loop / MARCH_FPS)
+    return scenes
 
 
 
@@ -1551,14 +1553,14 @@ def sky_frames():
 
 
 def constellations():
-    css = ['/* constellations */']
-    lines, stars = ursa_frames()
-    css.append(animation('.ascii-mini--ursa::before', 'ascii-ursa-lines', lines, URSA_FRAMES / URSA_FPS))
-    css.append(animation('.ascii-mini--ursa::after', 'ascii-ursa-stars', stars, URSA_FRAMES / URSA_FPS))
-    lines, stars = sky_frames()
-    css.append(animation('.ascii-march--sky::before', 'ascii-sky-lines', lines, SKY_FRAMES / SKY_FPS))
-    css.append(animation('.ascii-march--sky::after', 'ascii-sky-stars', stars, SKY_FRAMES / SKY_FPS))
-    return '\n'.join(css) + '\n'
+    bear_lines, bear_stars = ursa_frames()
+    sky_lines, sky_stars = sky_frames()
+    return {
+        'ursa': animation('.ascii-mini--ursa::before', 'ascii-ursa-lines', bear_lines, URSA_FRAMES / URSA_FPS)
+                + animation('.ascii-mini--ursa::after', 'ascii-ursa-stars', bear_stars, URSA_FRAMES / URSA_FPS),
+        'sky': animation('.ascii-march--sky::before', 'ascii-sky-lines', sky_lines, SKY_FRAMES / SKY_FPS)
+               + animation('.ascii-march--sky::after', 'ascii-sky-stars', sky_stars, SKY_FRAMES / SKY_FPS),
+    }
 
 
 
@@ -1838,14 +1840,25 @@ def swipe():
     return '/* swipe */\n' + animation('.ascii-mini--swipe::before', 'ascii-swipe', frames, len(frames) / SWIPE_FPS)
 
 
+def ambient():
+    return """@keyframes ascii-twinkle {
+  0%, 74%, 94% { content: ' '; }
+  76%, 90% { content: '.'; }
+  80%, 86% { content: '+'; }
+}
+@keyframes ascii-twinkle-faint {
+  0%, 60%, 90% { content: ' '; }
+  64%, 84% { content: '.'; }
+  70%, 78% { content: "'"; }
+}
+"""
+
+
 def split_motion(css):
     """Lift every @keyframes block out of a sheet, in order.
 
-    The stills (each scene's frame 0) stay in the sheet that blocks first paint;
-    the frames that move them, nearly all of the bytes, go to a `-motion` sheet
-    that loads after the page is drawn, and never for reduced motion, which
-    rests on the stills anyway. A scene starts moving the moment its keyframes
-    arrive."""
+    The stills stay in the first-paint sheet. The keyframes only load once a
+    scene is visible, or when the reader opens the page deck."""
     still, motion, at = [], [], 0
     while True:
         start = css.find('@keyframes ', at)
@@ -1885,27 +1898,45 @@ def motion_parts(blocks):
 
 def generated_files():
     header = '/* Generated by .dsh/build-ascii.py — edit the generator, not this file.\n   Layout and colour for these scenes live in css/ascii.css. */\n'
-    motion_header = '/* Generated by .dsh/build-ascii.py — edit the generator, not this file.\n   Part of the keyframes for the stills in the sheet of the same name without\n   -motion-N; _includes/head.html loads every part after first paint, and only\n   without reduced motion. */\n'
+    motion_header = '/* Generated by .dsh/build-ascii.py — edit the generator, not this file. */\n'
     fire_css, fire_markup = campfire()
     baked = portraits_baked()
     shared = {'gray-wolf': baked['gray-wolf']}
     pens = {pet: data for pet, data in baked.items() if pet not in shared}
-    sheets = {
-        'css/ascii-frames.css': fire_css + hearth() + forge() + minis() + pets() + portraits(shared) + march() + constellations() + aurora() + swipe(),
-        'css/ascii-frames-pets.css': backdrops() + portraits(pens).rstrip('\n') + '\n',
+    stars = constellations()
+    scenes = {
+        'campfire': ('.ascii-campfire', fire_css),
+        'hearth': ('.ascii-hearth', hearth()),
+        'forge': ('.ascii-forge', forge()),
+        **{kind: (f'.ascii-mini--{kind}', css) for kind, css in minis().items()},
+        'wolf': ('.ascii-mini--pet[data-pet="gray-wolf"]', pets() + portraits(shared)),
+        **{f'march-{kind}': (f'.ascii-march--{kind}', css) for kind, css in march().items()},
+        'ursa': ('.ascii-mini--ursa', stars['ursa']),
+        'march-sky': ('.ascii-march--sky', stars['sky']),
+        'aurora': ('.ascii-mini--aurora', aurora()),
+        'swipe': ('.ascii-mini--swipe', swipe()),
+        'ambient': ('.ascii-ambient', ambient()),
     }
-    files, loads = {}, {}
-    for name, css in sheets.items():
-        still, blocks = split_motion(css)
-        files[name] = header + still
-        key = 'pets' if name.endswith('-pets.css') else 'shared'
-        loads[key] = []
+    files = {}
+
+    def emit_motion(stem, blocks):
+        paths = []
         for n, part in enumerate(motion_parts(blocks), 1):
-            motion = name.replace('.css', f'-motion-{n}.css')
-            files[motion] = motion_header + part
-            loads[key].append(motion)
-    # The list _includes/head.html loads, so the page always asks for exactly
-    # the parts that exist.
+            path = f'css/{stem}-{n}.css'
+            files[path] = motion_header + part
+            paths.append(path)
+        return paths
+
+    stills = []
+    loads = {'shared': {}}
+    for name, (selector, css) in scenes.items():
+        still, blocks = split_motion(css)
+        stills.append(still)
+        loads['shared'][selector] = emit_motion(f'ascii-frames-motion-{name}', blocks)
+    files['css/ascii-frames.css'] = header + ''.join(stills)
+    pet_still, pet_blocks = split_motion(backdrops() + portraits(pens).rstrip('\n') + '\n')
+    files['css/ascii-frames-pets.css'] = header + pet_still
+    loads['pets'] = emit_motion('ascii-frames-pets-motion', pet_blocks)
     files['_data/ascii_motion.json'] = json.dumps(loads, indent=2) + '\n'
     files['_includes/ascii/campfire.html'] = fire_markup
     return files
@@ -1932,6 +1963,8 @@ def main():
     else:
         for name, text in files.items():
             write(name, text)
+        for name in unexpected:
+            (ROOT / name).unlink()
         print('Wrote ' + ', '.join(files))
     return 0
 

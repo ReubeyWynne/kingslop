@@ -6,6 +6,7 @@
    shows it (js/pages/pet-den.mjs petRefinement), and js/kvk-plan.mjs scores the marks. */
 import rules from './event-rules.mjs';
 import petPlan from './pet-plan.mjs';
+import { bestItemRateDays } from '../packages/kingshot/event-rates.mjs';
 import { REFINE, confirmed } from '../packages/kingshot/ledger.mjs';
 import refineData from '../_data/pet_refinement.json' with { type: 'json' };
 
@@ -15,19 +16,7 @@ var MARKS = ['advanced-taming-mark', 'common-taming-mark'];
 var REFINE_LEVEL = 10;
 
 // The highest rate any day of `event` pays for one of `id`, with the days that pay it.
-function itemRate(event, id) {
-  var out = { rate: 0, days: [] };
-  rules.days(event).forEach(function (entry) {
-    entry.rows.forEach(function (row) {
-      (row.items || []).forEach(function (item) {
-        if (item.id !== id) return;
-        if (item.rate > out.rate) out = { rate: item.rate, days: [entry.day] };
-        else if (item.rate === out.rate && !out.days.includes(entry.day)) out.days.push(entry.day);
-      });
-    });
-  });
-  return out;
-}
+function itemRate(event, id) { return bestItemRateDays(rules.days(event), id); }
 /* Refinement: every tamed pet, its slots (null where not read) with each slot's cap and band
    where the cap was read, whether refinement is open (level 10 or more), the highest band its
    level opens and that band's cap, the account totals per troop and stat from the slots read,

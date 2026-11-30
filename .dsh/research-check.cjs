@@ -43,12 +43,14 @@ assert.equal(R.seconds(1500000, null), 1500000);
 
 // Sums.
 assert.deepEqual([R.rank('24'), R.rank('30-3'), R.rank('TG 5'), R.rank('TG6-2'), R.rank('?')], [24, 33, 55, 62, null]);
+assert.deepEqual(['TG6', 'TG 6-2', 'TG6-5', '24-1', '', null, undefined].map(level => R.rank(level)), [60, 62, null, null, null, null, null]);
 assert.deepEqual(R.climb(pt, 5, 6).cost, pt.levels[5].cost);
 assert.equal(R.climb(pt, 0).levels, 6);
 assert.equal(R.climb(pt, 0).seconds, pt.levels.reduce((n, l) => n + l.seconds, 0));
 assert.deepEqual(R.blocker(pt, 5, { academy: '28' }, {}), { kind: 'building', building: 'academy', level: '29' });
 assert.equal(R.blocker(pt, 5, { academy: '29' }, {}), null);
 assert.equal(R.blocker(pt, 5, {}, {}), null, 'an unread Academy level does not block');
+assert.equal(R.blocker(pt, 5, { academy: '28-1' }, {}), null, 'an invalid Academy level does not block');
 const needy = data.techs.find(t => t.levels[0].after.length);
 const [need, needLevel] = needy.levels[0].after[0];
 assert.deepEqual(R.blocker(needy, 0, {}, { [need]: needLevel - 1 }), { kind: 'tech', key: need, level: needLevel });

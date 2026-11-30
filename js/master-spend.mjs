@@ -9,8 +9,7 @@
      the affinity stat) until Relationship Advancement is paid. The player marks that
      pending class (`ready`) at a level ending in 0, because the game shows it, not us. General Master
      Emblems turn into any master's emblems; converting scores nothing, spending does.
-     Own emblems pay first and general ones are shared by HeroSpend.allocate, the same
-     grouped knapsack that shares general hero shards.
+     Own emblems pay first. The same allocation rule as for hero shards shares general emblems.
    - Manuscripts: each skill level costs its manuscripts and needs its requirement (an
      affinity level, or a total of the master's four skill levels). Level 1 of a skill is
      free once affinity allows it. Steps are paid whole, cheapest first across every
@@ -24,7 +23,8 @@
    Unknown levels or balances count as nothing and are listed, so a total is never inflated. */
 import data from '../_data/masters.json' with { type: 'json' };
 import { confirmed, masterEmblemId as emblemId } from '../packages/kingshot/ledger.mjs';
-import heroSpend from './hero-spend.mjs';
+import { bestItemRate } from '../packages/kingshot/event-rates.mjs';
+import { allocateSharedSteps } from '../packages/kingshot/step-allocation.mjs';
 
 var EMBLEM = 'master-emblem', GENERAL = 'general-master-emblem', MANUSCRIPT = 'masters-manuscript', ITEMS = [EMBLEM, MANUSCRIPT];
 var MASTERS = ((data && data.masters) || []).map(function (master) { return { id: master.id, name: master.name, unlockDay: master.unlockDay, verified: master.verified, classes: master.affinity.classes, skills: master.skills, research: master.research || [] }; });
@@ -74,7 +74,7 @@ function plan(snapshot) {
     if (own === null) note(emblemId(master.id), EMBLEM);
     return { totals: [0, gate(master, roster[master.id].affinity).emblems], own: own || 0, shared: true };
   });
-  var picks = heroSpend.allocate(general || 0, groups), used = 0;
+  var picks = allocateSharedSteps(general || 0, groups), used = 0;
   waiting.forEach(function (master, at) {
     var cost = groups[at].totals[1], step = picks[at].steps, next = gate(master, roster[master.id].affinity);
     masters[master.id].emblems = { from: roster[master.id].affinity, to: roster[master.id].affinity, paid: Boolean(step), className: next.name, cost: cost, spend: step ? cost : 0, own: groups[at].own, ownUsed: step ? cost - picks[at].general : 0, general: picks[at].general };
@@ -156,7 +156,7 @@ function budget(snapshot, known) {
 }
 // Points one master's spendable pieces score in an event, each kind on its best day.
 function points(rules, event, entry) {
-  var emblem = heroSpend.rate(rules, event, EMBLEM), manuscript = heroSpend.rate(rules, event, MANUSCRIPT);
+  var days = rules.days(event), emblem = bestItemRate(days, EMBLEM), manuscript = bestItemRate(days, MANUSCRIPT);
   var emblems = (entry.emblems ? entry.emblems.spend : 0) + (entry.research ? entry.research.spend : 0);
   var fromEmblems = emblem ? emblems * emblem.rate : 0, fromManuscripts = entry.manuscripts && manuscript ? entry.manuscripts.spend * manuscript.rate : 0;
   return { emblems: fromEmblems, manuscripts: fromManuscripts, total: fromEmblems + fromManuscripts, emblemDay: emblem && emblem.day, manuscriptDay: manuscript && manuscript.day };

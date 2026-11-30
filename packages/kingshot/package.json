@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { "./capture": "./capture.mjs", "./ledger": "./ledger.mjs" },
-  "files": ["capture.mjs", "packets.mjs", "snapshots.mjs", "tcp.mjs", "ledger.mjs", "ledger"]
+  "exports": {
+    "./capture": "./capture.mjs",
+    "./ledger": "./ledger.mjs",
+    "./building-levels": "./building-levels.mjs",
+    "./event-rates": "./event-rates.mjs",
+    "./step-allocation": "./step-allocation.mjs"
+  },
+  "files": ["capture.mjs", "packets.mjs", "snapshots.mjs", "tcp.mjs", "ledger.mjs", "ledger", "building-levels.mjs", "event-rates.mjs", "step-allocation.mjs"]
 }

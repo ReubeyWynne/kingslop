@@ -2,6 +2,9 @@
 // unknowns, and the Heroes page wiring that shows it.
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const S = require('../js/hero-spend.mjs'), Ledger = require('../js/player-ledger.mjs'), rules = require('../js/event-rules.mjs');
+const ruleExports = require('../packages/kingshot/package.json').exports;
+const { allocateSharedSteps } = require('../packages/kingshot/' + ruleExports['./step-allocation']);
+const { bestItemRate, bestItemRateDays, topItemRate } = require('../packages/kingshot/' + ruleExports['./event-rates']);
 const storage = () => ({ getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; } });
 
 // Curves: 0★ to 5★ is 1,065 shards in 30 steps; widget 0 to 10 is 275.
@@ -29,12 +32,38 @@ function brute(pool, groups) {
 let seed = 7; const random = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
 for (let trial = 0; trial < 300; trial++) {
   const groups = Array.from({ length: 1 + random(3) }, () => ({ totals: totals(18 + random(13)), own: random(250), shared: random(5) > 0 }));
-  const pool = random(400), picks = S.allocate(pool, groups), want = brute(pool, groups);
+  const pool = random(400), picks = allocateSharedSteps(pool, groups), want = brute(pool, groups);
   const consumed = picks.reduce((sum, p, i) => sum + groups[i].totals[p.steps], 0), general = picks.reduce((sum, p) => sum + p.general, 0);
   assert.ok(general <= pool);
   picks.forEach((p, i) => { assert.equal(p.general, Math.max(0, groups[i].totals[p.steps] - groups[i].own)); if (!groups[i].shared) assert.equal(p.general, 0); });
   assert.deepEqual({ consumed, general }, want, JSON.stringify({ pool, groups: groups.map(g => [g.totals.length, g.own, g.shared]) }));
 }
+
+const pair = [
+  { totals: [0, 5], own: 4, shared: true },
+  { totals: [0, 5], own: 4, shared: true },
+  { totals: [0, 3, 10], own: 9, shared: false }
+];
+assert.deepEqual(allocateSharedSteps(0, pair), [{ steps: 0, general: 0 }, { steps: 0, general: 0 }, { steps: 1, general: 0 }]);
+assert.deepEqual(allocateSharedSteps(1, pair), [{ steps: 1, general: 1 }, { steps: 0, general: 0 }, { steps: 1, general: 0 }]);
+assert.deepEqual(allocateSharedSteps(1e15, pair), [{ steps: 1, general: 1 }, { steps: 1, general: 1 }, { steps: 1, general: 0 }]);
+
+// The first maximum and every tied day use table order. Duplicate rows never add a day twice.
+const item = rate => ({ items: [{ id: 'test', rate }] });
+const speedup = rate => ({ scoring: { type: 'speedup', kinds: ['training'], rate } });
+const rateDays = [
+  { day: 2, rows: [item(10), speedup(80)] },
+  { day: 4, rows: [item(20), item(20), speedup(60)] },
+  { day: 5, rows: [item(20), speedup(null)] }
+];
+assert.deepEqual(bestItemRate(rateDays, 'test'), { day: 4, rate: 20 });
+assert.deepEqual(bestItemRateDays(rateDays, 'test'), { rate: 20, days: [4, 5] });
+assert.equal(bestItemRate(rateDays, 'speedup-training'), null, 'item rates do not infer timer rates');
+assert.deepEqual(bestItemRateDays(rateDays, 'missing'), { rate: 0, days: [] });
+const rateEvents = { first: rateDays, second: [{ day: 1, rows: [item(20), speedup(80)] }] };
+assert.deepEqual(topItemRate(rateEvents, 'test'), { event: 'first', day: 4, rate: 20 });
+assert.deepEqual(topItemRate(rateEvents, 'speedup-training'), { event: 'first', day: 2, rate: 80 });
+assert.equal(topItemRate(rateEvents, 'speedup-research'), null);
 
 // A plan from the ledger.
 const store = Ledger.create(storage());
@@ -90,7 +119,7 @@ assert.deepEqual([plan.heroes.zoe.widget.spend, plan.heroes.zoe.widget.to, plan.
 const budget = S.budget(store.snapshot(), plan);
 assert.equal(budget.inventory['hero-widget'].amount, 20);
 assert.equal(rules.calculate(budget, 'prep', 4, {}, null).items.find(i => i.id === 'hero-widget').points, 20 * 8000);
-assert.deepEqual(S.rate(rules, 'prep', 'mythic-hero-shard'), { day: 2, rate: 3040 });
+assert.deepEqual(bestItemRate(rules.days('prep'), 'mythic-hero-shard'), { day: 2, rate: 3040 });
 assert.equal(S.points(rules, 'prep', plan.heroes.zoe).total, 15 * 8000);
 assert.deepEqual(S.missing('hero-stars-zoe'), { kind: 'stars', hero: S.HEROES.find(h => h.key === 'zoe') });
 assert.deepEqual(S.missing('hero-widget-chest-gen4'), { kind: 'chest', hero: null, generation: 4 });

@@ -55,7 +55,7 @@
                   <p class="hero-widget"><span data-i18n="directory.widget">widget role</span>: {% if hero.widget %}<span data-i18n="directory.widget.{{ hero.widget.role }}">{{ hero.widget.role }}</span>{% else %}<span data-i18n="directory.none">no widget</span>{% endif %}</p>
                 </div>
                 <div class="hero-dossier-skills">
-                  <p class="hero-skills-title" data-i18n="directory.skills">skills &amp; field notes</p>
+                  <p class="roster-skills-title" data-i18n="directory.skills">skills &amp; field notes</p>
                   <ol class="hero-skills">
                     {% for skill in hero.skills %}{% assign skill_note = metadata.skillNotes[forloop.index0] %}<li><h4><span class="hero-skill-number">{{ forloop.index }}</span>{{ skill_note.name | escape }}</h4><p class="hero-skill-effect" lang="en">{{ skill_note.summary | escape }}</p>{% for scale in skill.scales %}<p class="hero-skill-levels" lang="en"><span>{{ scale.label | escape }}</span> {{ scale.levels | join: ' / ' | escape }}</p>{% endfor %}{% if skill_note.source %}<p class="hero-source-link" lang="en"><a href="{{ skill_note.source.url }}">{{ skill_note.source.label | escape }}</a></p>{% endif %}</li>{% endfor %}
                   </ol>

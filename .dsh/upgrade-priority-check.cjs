@@ -14,6 +14,7 @@ assert.equal(P.stageAt('15').id, 'gear');
 assert.equal(P.stageAt('22').id, 'governor');
 assert.equal(P.stageAt('30').id, 'truegold');
 assert.equal(P.stageAt('TG 5').id, 'tempered');
+assert.deepEqual(['0', '1', 'TG 1', 'TG1', 'TG 1-1', 'TG 11', 24, null].map(P.rank), [-1, 0, 34, null, null, null, null, null]);
 assert.equal(rules.unlocks.heroGear, '15');
 
 // Empty save: the Town Centre is asked for first, and nothing is guessed.

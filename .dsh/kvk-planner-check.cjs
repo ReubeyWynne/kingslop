@@ -67,6 +67,8 @@ assert.deepEqual(r.totals.inf, { lethality: 0, health: 2.01 }); assert.deepEqual
 assert.deepEqual(r.marks.map(m => [m.id, m.rate, m.days]), [['advanced-taming-mark', 15000, [3, 5]], ['common-taming-mark', 1150, [3, 5]]]);
 assert.equal(r.points, 12 * 15000 + 80 * 1150);
 assert.deepEqual(K.refinement(snap, 'sg').marks[0].days, [3, 7]);
+assert.deepEqual(R.itemRate('prep', 'bread'), { rate: 0, days: [] });
+assert.throws(() => R.itemRate('unknown', 'bread'), /Unsupported event/);
 
 // What you keep: the routes add up to the Town Centre's best total, each line counted once.
 for (const event of ['prep', 'sg']) {

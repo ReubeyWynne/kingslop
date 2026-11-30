@@ -365,7 +365,8 @@ test('palette selection is declared in CSS without JavaScript colour writes or f
 
 test('every cover has an ASCII HTML scene with a static fallback and reduced-motion styling', () => {
   const css = fs.readFileSync(path.join(root, 'css/ascii.css'), 'utf8');
-  const motion = fs.readdirSync(path.join(root, 'css')).filter(file => /^ascii-frames-motion-\d+\.css$/.test(file)).map(file => fs.readFileSync(path.join(root, 'css', file), 'utf8')).join('\n');
+  const motionFiles = require('../_data/ascii_motion.json').shared['.ascii-campfire'];
+  const motion = motionFiles.map(file => fs.readFileSync(path.join(root, file), 'utf8')).join('\n');
   const head = fs.readFileSync(path.join(root, '_includes/head.html'), 'utf8');
   const scene = fs.readFileSync(path.join(root, '_includes/ascii/deck-scene.html'), 'utf8');
   const template = fs.readFileSync(path.join(root, '_includes/page-deck.html'), 'utf8');
@@ -379,8 +380,9 @@ test('every cover has an ASCII HTML scene with a static fallback and reduced-mot
   assert.equal(/[^\x00-\x7F]/.test(scene), false);
   assert.match(css, /\.deck-ascii \{[\s\S]*?top: 50%;[\s\S]*?left: 50%;/);
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]*animation: none !important/);
-  const flame = motion.match(/@keyframes ascii-fire\{([\s\S]*?)\n\}/)[1];
-  assert.equal([...flame.matchAll(/content:/g)].length, 72);
+  const flame = motion.match(/@keyframes ascii-fire\{([\s\S]*?)\n\}/);
+  assert.ok(flame, 'the campfire motion sheets contain the flame keyframes');
+  assert.equal([...flame[1].matchAll(/content:/g)].length, 72);
   const campfire = fs.readFileSync(path.join(root, '_includes/ascii/campfire.html'), 'utf8');
   assert.equal([...campfire.matchAll(/class="patch patch-/g)].length, 6);
   assert.equal([...campfire.matchAll(/class="spark"/g)].length, 18);

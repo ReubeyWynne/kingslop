@@ -1,5 +1,6 @@
 /* Pure event arithmetic. Counts are inventory budgets, not inferred upgrade capacity. */
 import data from '../_data/event_rules.json' with { type: 'json' };
+import { scoringRate as rate } from '../packages/kingshot/event-rates.mjs';
 
 function days(event) { if (!Object.hasOwn(data.events, event)) throw new Error('Unsupported event'); return data.events[event]; }
 function rules(event, day) {
@@ -9,7 +10,6 @@ function rules(event, day) {
 }
 function speedupKinds(row) { return row.scoring && row.scoring.type === 'speedup' ? row.scoring.kinds.slice() : null; }
 function governorKind(row) { return row.scoring && row.scoring.type === 'governor' ? row.scoring.kind : null; }
-function rate(row) { return row.scoring && Number.isSafeInteger(row.scoring.rate) && row.scoring.rate > 0 ? row.scoring.rate : null; }
 function tasks(event, group) {
   var key = { sg: 'SG_TASKS', armament: 'ARM_TASKS', officer: 'OFF_TASKS' }[event];
   if (!key) throw new Error('Unsupported task event');
