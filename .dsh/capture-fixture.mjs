@@ -168,8 +168,8 @@ function accountPackets(options, index) {
     sent.push(frame({ 0: tag }, struct({ 0: list }), authenticated && encrypted));
   }
   // Item updates after the snapshot change its counts: 17 - 5 leaves 12, and an added item gets a row.
-  sent.push(frame({ 0: 1102 }, struct({ 0: encoder.encode('del'), 1: rows(struct({ 0: 500240, 1: 5 })) }), authenticated && encrypted));
-  sent.push(frame({ 0: 1102 }, struct({ 0: encoder.encode('add'), 1: rows(struct({ 0: 200103, 1: 4 })) }), authenticated && encrypted));
+  if (options.updates) sent.push(frame({ 0: 1102 }, struct({ 0: encoder.encode('del'), 1: rows(struct({ 0: 500240, 1: 5 })) }), authenticated && encrypted));
+  if (options.updates) sent.push(frame({ 0: 1102 }, struct({ 0: encoder.encode('add'), 1: rows(struct({ 0: 200103, 1: 4 })) }), authenticated && encrypted));
   const data = concat(sent);
   if (reorder && data.length > 7) {
     add(false, serverNext + 7, 24, data.subarray(7));

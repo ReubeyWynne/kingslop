@@ -5,7 +5,7 @@ import { makeCapture } from './capture-fixture.mjs';
 const at = 1700000000123;
 const expected = {
   accounts: [{ id: '1', name: 'Synthetic 1', kingdom: 9001, sections: {
-    backpack: { at, rows: [{ id: 500240, count: 12 }, { id: 200101, count: 2 }, { id: 200102, count: 3 }, { id: 200103, count: 4 }] },
+    backpack: { at, rows: [{ id: 500240, count: 17 }, { id: 200101, count: 2 }, { id: 200102, count: 3 }] },
     heroGear: { at, rows: [{ id: 1011501, heroId: 50011, slot: 1, enhancement: 12, mastery: 3 }] },
     heroes: { at, rows: [{ id: 50011, level: 75, stars: 26, widget: 3, training: 99, skills: [{ id: 500114, level: 4 }] }] },
     governor: { at, rows: [{ id: 1010, slot: 1, charms: [{ id: 204, slot: 1 }] }] },
@@ -48,6 +48,11 @@ for (const format of ['pcap', 'pcap-be', 'pcap-ns', 'pcap-be-ns', 'pcapng', 'pca
   } }), expected, format);
   assert.equal(progress, bytes.length);
 }
+
+const updated = await readCapture(makeCapture({ accounts: [{ updates: true }] }));
+assert.deepEqual(updated.accounts[0].sections.backpack.rows,
+  [{ id: 500240, count: 12 }, { id: 200101, count: 2 }, { id: 200102, count: 3 }, { id: 200103, count: 4 }]);
+assert.deepEqual(updated.warnings, []);
 
 const bytes = makeCapture();
 const stream = new ReadableStream({ start(controller) {
