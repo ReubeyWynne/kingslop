@@ -122,7 +122,8 @@ function stageOf(table, id) {
       atk: pick(0), def: pick(1), let: pick(2), hea: pick(3),
       heroes: (team[1] || []).map(function (h) {
         var hero = table.heroes[String(h)];
-        return hero && hero.key ? { key: hero.key, levels: hero.skills.slice(0, 3), widget: hero.widget || 0 } : null;
+        // A skill the table leaves out is not learned yet: level 0, never js/combat.mjs's default 5.
+        return hero && hero.key ? { key: hero.key, levels: [0, 1, 2].map(function (i) { return num((hero.skills || [])[i]); }), widget: hero.widget || 0 } : null;
       }).filter(Boolean)
     };
   }).filter(Boolean);

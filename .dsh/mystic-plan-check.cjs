@@ -33,6 +33,20 @@ assert.deepEqual(stage.squads[0].atk, [504, 11, 15]); assert.deepEqual(stage.squ
 assert.deepEqual(stage.squads[0].let, [329, 3, 7]); assert.deepEqual(stage.squads[0].hea, [329, 4, 8]);
 assert.deepEqual(stage.squads[0].heroes, [{ key: 'zoe', levels: [5, 4, 3], widget: 8 }]);
 assert.equal(P.stageOf(table, 60266), null);
+// A skill the table leaves out is not learned: level 0.
+assert.deepEqual(P.stageOf({ ...table, heroes: { h1: { key: 'saul', skills: [2] } } }, 60265).squads[0].heroes[0].levels, [2, 0, 0]);
+
+// The mined table matches the reports it was checked against (research notes, 2026-10-31):
+// Coliseum 27-1 +234% attack and defence, +119% lethality and health, 182,060 troops at 40/30/30;
+// Spire 28-6 +529% attack, 183,430 troops.
+{
+  const mined = require('../js/mystic-stages.json');
+  const c = P.stageOf(mined, 10261), s = P.stageOf(mined, 60276);
+  assert.equal(c.label, '27-1'); assert.equal(c.squads.length, 3);
+  assert.deepEqual(c.squads[0].n, [72820, 54620, 54620]); assert.deepEqual(c.squads[0].atk, [234, 234, 234]); assert.deepEqual(c.squads[0].hea, [119, 119, 119]);
+  assert.equal(s.label, '28-6'); assert.equal(s.squads[0].n.reduce((a, b) => a + b), 183430); assert.deepEqual(s.squads[0].atk, [529, 529, 529]);
+  assert.equal(Object.keys(mined.stages).length, 3000, 'every Coliseum and Spire stage');
+}
 
 // The relay: survivors carry over, and the stage is cleared only when every enemy squad is out.
 {
