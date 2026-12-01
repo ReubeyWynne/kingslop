@@ -206,6 +206,22 @@ function addResearch(rows, section, prefix) {
   }
 }
 
+// Mystic Trial rooms by the game's tower id, and each one's best cleared stage.
+const MYSTIC_ROOMS = { 1: ['coliseum', 'Coliseum'], 2: ['forest', 'Forest of Life'], 3: ['crystal', 'Crystal Cave'], 4: ['nexus', 'Knowledge Nexus'], 5: ['molten', 'Molten Fort'], 6: ['spire', 'Radiant Spire'] };
+function addMystic(rows, section) {
+  const stages = new Map();
+  for (const room of section.rows) {
+    const known = MYSTIC_ROOMS[room?.id];
+    if (!known) continue;
+    const stage = room.bestLevel ?? 0;
+    unique(stages, room.id, integer(stage, 0, 99999) && (stage === 0 || Math.floor(stage / 10000) === room.id) ? stage : null);
+  }
+  const at = time(section.at);
+  for (const [id, stage] of stages) {
+    if (stage !== null) propose(rows, 'mystic', MYSTIC_ROOMS[id][0], stage, at, MYSTIC_ROOMS[id][1], 'sim.mystic.r.' + MYSTIC_ROOMS[id][0]);
+  }
+}
+
 function addIslandBuffs(rows, section) {
   const sources = islandBuffSources(section);
   if (!sources) return;
@@ -292,6 +308,8 @@ export function projectCapture(account) {
   if (governor) addGovernor(rows, governor);
   if (academy) addResearch(rows, academy, 'a');
   if (warAcademy) addResearch(rows, warAcademy, 'w');
+  const climbtower = snapshot(account, 'climbtower');
+  if (climbtower) addMystic(rows, climbtower);
   addIslandBuffs(rows, account?.sections?.island);
   return { rows, gearSets: heroGear ? equippedSets(heroGear) : [] };
 }

@@ -25,9 +25,9 @@ function importMaps(next, kind, init) {
     if (next.pets && !next.pets.refine && init) { next.pets.refine = {}; next.pets.refineProvenance = {}; }
     return next.pets && next.pets.refine && { values: next.pets.refine, facts: next.pets.refineProvenance };
   }
-  if (kind === 'petDelta' || kind === 'heroesDelta' || kind === 'mastersDelta' || kind === 'researchDelta') {
+  if (kind === 'petDelta' || kind === 'heroesDelta' || kind === 'mastersDelta' || kind === 'researchDelta' || kind === 'mysticDelta') {
     const name = kind === 'petDelta' ? 'pets' : kind.slice(0, -5);
-    const field = name === 'research' ? 'levels' : 'roster';
+    const field = name === 'research' ? 'levels' : name === 'mystic' ? 'stages' : 'roster';
     if (!next[name] && init) next[name] = { [field]: {}, provenance: {} };
     section = next[name];
     return section && { values: section[field], facts: section.provenance };
@@ -219,6 +219,7 @@ export function undoRecord(snapshot, undo, { at }) {
     else if (kind === 'mastersDelta') delete next.masters;
     else if (kind === 'researchDelta' && next.research.speed === undefined) delete next.research;
     else if (kind === 'islandBuffsDelta') delete next.island;
+    else if (kind === 'mysticDelta') delete next.mystic;
   });
   if (!capture && undo.created.includes('combat') && next.combat && !next.combat.overview && !Object.keys(next.combat.stats).length) delete next.combat;
   return { snapshot: advance(next, at), restored, skipped: undo.changes.length - restored, balances, source: capture ? 'capture' : 'screenshot' };

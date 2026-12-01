@@ -86,6 +86,12 @@ assert.deepEqual(projectCapture({ sections: {
   academy: { rows: [{ id: 3092, level: 4 }, { id: 3092, level: 5 }] }
 } }), { rows: [], gearSets: [] });
 assert.deepEqual(projectCapture({}), { rows: [], gearSets: [] });
+// Mystic Trial: each room's best cleared stage; an id from another room is not a stage of this one.
+assert.deepEqual(projectCapture({ sections: { climbtower: { at, rows: [
+  { id: 1, bestLevel: 10284 }, { id: 6, bestLevel: 60297 }, { id: 2, bestLevel: 0 }, { id: 3, bestLevel: 40112 }, { id: 9, bestLevel: 90001 }
+] } } }).rows.map(({ kind, id, value, labelKey }) => [kind, id, value, labelKey]), [
+  ['mystic', 'coliseum', 10284, 'sim.mystic.r.coliseum'], ['mystic', 'spire', 60297, 'sim.mystic.r.spire'], ['mystic', 'forest', 0, 'sim.mystic.r.forest']
+]);
 assert.deepEqual(projectCapture({ sections: {
   currencies: { at, rows: [{ id: 101, count: 230575 }, { id: 107, count: 9 }] },
   backpack: { at, rows: [{ id: 600027, count: 3 }] }

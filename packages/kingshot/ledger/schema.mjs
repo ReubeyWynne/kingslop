@@ -38,6 +38,11 @@ const KVK_TIER = /^(?:hero|master|pet):[a-z][a-z0-9-]{0,39}$/;
    _data/research.json, 0 for not started; an absent key is unread. `speed` is the research speed
    (%) the game shows, absent until given. */
 const RESEARCH = { level: 100 };
+/* Mystic Trial: each room's best cleared stage, as the game's stage id (room × 10000 + n,
+   room 1 Coliseum … 6 Radiant Spire), 0 for none cleared; an absent room is unread. */
+const MYSTIC_ROOMS = ['coliseum', 'forest', 'crystal', 'nexus', 'molten', 'spire'];
+function mysticKey(value) { return MYSTIC_ROOMS.includes(value); }
+function mysticStage(value) { return Number.isSafeInteger(value) && value >= 0 && value <= 99999; }
 function researchKey(value) { return typeof value === 'string' && /^[aw][0-9]{4,6}$/.test(value); }
 function islandBuffKey(value) { return typeof value === 'string' && /^[0-9]{5}$/.test(value); }
 const GOVERNOR_PREFS = { goal: ['stats', 'score'], focus: ['all', 'inf', 'cav', 'arc'], profile: ['bear', 'growth', 'combat', 'gen4', 'garrison', 'equal', 'custom', 'score', 'even', 'defence'], weights: /^(?:10|\d(?:\.\d)?):(?:10|\d(?:\.\d)?):(?:10|\d(?:\.\d)?)$/, gearTarget: 58, charmTarget: 22, goals: /^[0-9a-zA-Z.]{24}$/, budget: ['1', '1.5', '2', '3', '5'] };
@@ -167,7 +172,7 @@ function createSnapshot({ at }) {
 }
 // An import records the before/after values of the facts that it supplied.
 const IMPORT_SOURCES = ['hero-gear', 'backpack', 'pets', 'governor', 'bonus-overview', 'capture'];
-const IMPORT_DELTAS = ['inventoryDelta', 'itemDelta', 'petDelta', 'petRefineDelta', 'governorGearDelta', 'governorCharmsDelta', 'overviewDelta', 'heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta'];
+const IMPORT_DELTAS = ['inventoryDelta', 'itemDelta', 'petDelta', 'petRefineDelta', 'governorGearDelta', 'governorCharmsDelta', 'overviewDelta', 'heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta', 'mysticDelta'];
 const GEAR_FIELDS = ['quality', 'level', 'mastery'];
 function governorLevel(spec, value) { return count(value) && value <= spec.max; }
 function researchLevel(value) { return count(value) && value <= RESEARCH.level; }
@@ -199,7 +204,8 @@ const CAPTURE_SPECS = {
   // Refinement in effect, slot by slot; a capture carries the percentages without the band caps.
   petRefine: { delta: 'petRefineDelta', key: id, value: refineRecord, fields: REFINE, blank: {} },
   research: { delta: 'researchDelta', key: researchKey, value: researchLevel },
-  islandBuffs: { delta: 'islandBuffsDelta', key: islandBuffKey, value: percent }
+  islandBuffs: { delta: 'islandBuffsDelta', key: islandBuffKey, value: percent },
+  mystic: { delta: 'mysticDelta', key: mysticKey, value: mysticStage }
 };
 const CAPTURE_BY_DELTA = Object.fromEntries(Object.values(CAPTURE_SPECS).map(function (spec) { return [spec.delta, spec]; }));
 const IMPORT_HEADER = ['id', 'sourceType', 'at', 'contentHash', 'confirmation'];
@@ -260,7 +266,7 @@ function importError(code, message) { return Object.assign(new Error(message), {
 function importRecord(record) {
   if (!(object(record) && id(record.id) && IMPORT_SOURCES.includes(record.sourceType) && timestamp(record.at) && /^[a-f0-9]{64}$/.test(record.contentHash) && record.confirmation === 'confirmed')) return false;
   if (record.sourceType === 'capture') return captureRecord(record);
-  if (['heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta', 'petRefineDelta'].some(function (kind) { return Object.hasOwn(record, kind); })) return false;
+  if (['heroesDelta', 'mastersDelta', 'researchDelta', 'islandBuffsDelta', 'petRefineDelta', 'mysticDelta'].some(function (kind) { return Object.hasOwn(record, kind); })) return false;
   const gear = record.itemDelta === undefined ? {} : record.itemDelta, stock = record.inventoryDelta === undefined ? {} : record.inventoryDelta, pets = record.petDelta === undefined ? {} : record.petDelta;
   if (!object(gear) || !object(stock) || !object(pets) || (record.sourceType === 'hero-gear' && !object(record.itemDelta))) return false;
   const petLevel = function (level) { return count(level) && level >= 1 && level <= PET.level; };
@@ -345,6 +351,12 @@ function validateSnapshot(snapshot) {
       object(research.levels) && object(research.provenance) && same(Object.keys(research.levels).sort(), Object.keys(research.provenance).sort()));
     Object.keys(research.levels).forEach(function (key) { valid(researchKey(key) && researchLevel(research.levels[key]) && provenance(research.provenance[key])); });
     if (research.speed !== undefined) valid(percent(research.speed));
+  }
+  if (value.mystic !== undefined) {
+    const mystic = value.mystic;
+    valid(object(mystic) && same(Object.keys(mystic).sort(), ['provenance', 'stages']) && object(mystic.stages) && object(mystic.provenance) &&
+      same(Object.keys(mystic.stages).sort(), Object.keys(mystic.provenance).sort()));
+    Object.keys(mystic.stages).forEach(function (key) { valid(mysticKey(key) && mysticStage(mystic.stages[key]) && provenance(mystic.provenance[key])); });
   }
   if (value.island !== undefined) {
     const island = value.island;

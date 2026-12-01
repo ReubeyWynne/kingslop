@@ -21,6 +21,7 @@ import { Alpine, words } from '../alpine.mjs';
 import E from '../battle-engine.mjs';
 import Combat from '../combat.mjs';
 import SimAccount from '../sim-account.mjs';
+import MysticPlan from '../mystic-plan.mjs';
 import { DRAFT_KEY, DRAFT_CHANGE, STARTER_COUNT, readDraft, writeDraft } from '../simulator-draft.mjs';
 import { isGuest, slotKey } from '../save-slots.mjs';
 
@@ -120,7 +121,7 @@ function blankSheet() {
     });
     for (let i = 1; i <= Combat.MAX_JOINERS; i++) { f[p + 'join-' + i] = ''; f[p + 'join-lv-' + i] = '5'; }
   });
-  return Object.assign(f, { 'sim-fight-role': 'solo', 'sim-sw-step': '0.05', 'sim-sw-battles': '50', 'sim-sw-mininf': '0', 'sim-sw-maxinf': '100', 'sim-sw-mincav': '0', 'sim-sw-maxcav': '100' });
+  return Object.assign(f, { 'sim-ms-stage': '', 'sim-ms-size-coliseum': '150000', 'sim-ms-size-spire': '150000', 'sim-fight-role': 'solo', 'sim-sw-step': '0.05', 'sim-sw-battles': '50', 'sim-sw-mininf': '0', 'sim-sw-maxinf': '100', 'sim-sw-mincav': '0', 'sim-sw-maxcav': '100' });
 }
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 const heroKeys = () => [''].concat(Object.keys((globalThis.CombatData && CombatData.heroSkills) || {}));
@@ -138,6 +139,7 @@ const CHOICES = [
 const SKILLS = /^[0-5],[0-5],[0-5]$/;
 function allowed(id, v) {
   if (/-sk-/.test(id)) return v === '' || SKILLS.test(v);
+  if (/^sim-ms-/.test(id)) return typeof v === 'string' && v.length <= 12;
   const rule = CHOICES.find(c => c[0].test(id));
   return !rule || rule[1]().includes(v);
 }
@@ -181,6 +183,8 @@ Alpine.data('simulator', options => {
   let fightMemo = { key: null, r: null }, roomMemo = { key: null, room: null };
   let lastSweep = null, worker = null, seq = 0, again = false, queueTimer = 0;
   let draft = {}, baseline, onDraft, onStorage;
+  // The mined stage table, fetched once, and the last stage plan.
+  let stageTable = null, lastPlan = null;
 
   return {
     f: blankSheet(),
@@ -188,7 +192,7 @@ Alpine.data('simulator', options => {
     dialog: null, troop: { you: 'inf', foe: 'inf' },
     jump: 0, reveal: 0, rev: 0,
     busy: false, run: null, note: null,
-    sealed: null, ledgerNote: null, accountNote: null,
+    sealed: null, ledgerNote: null, accountNote: null, planning: false, planRev: 0, planNote: null,
 
     init() {
       let saved, unavailable = false;
@@ -753,6 +757,53 @@ Alpine.data('simulator', options => {
         line += ' ' + t('sim.account.typical', 'No Bonus Overview is saved for {types}, so a typical one stands in.', { types: escape(types) });
       }
       return line;
+    },
+    // ── Your Mystic Trial stage (js/mystic-plan.mjs) ──
+    get stageRoom() { const k = this.mode === 'mystic' ? this.accountKind() : null; return k === 'coliseum' || k === 'spire' ? k : null; },
+    // The stage after your best cleared one, from a capture; the room's first stage without one.
+    get nextStage() {
+      const room = this.stageRoom;
+      if (!room) return '';
+      Alpine.store('ledger').v;
+      let best = 0;
+      try { best = ledger().mystic().stages[room] || 0; } catch (e) { best = 0; }
+      return MysticPlan.label((best || (room === 'spire' ? 60000 : 10000)) + 1);
+    },
+    planStage() {
+      const room = this.stageRoom, data = globalThis.LeadData;
+      if (!room || !data || this.planning) return;
+      const id = MysticPlan.idOf(room, this.f['sim-ms-stage'] || this.nextStage);
+      const size = parseInt(this.f['sim-ms-size-' + room], 10) || MysticPlan.BASE_SQUAD;
+      if (!id) { this.planNote = ['sim.stage.bad', 'Type the stage as it shows in the game, such as <b>29-5</b>.']; lastPlan = null; this.planRev++; return; }
+      this.planning = true;
+      this.planNote = null;
+      const table = stageTable ? Promise.resolve(stageTable)
+        : fetch(options.stages).then(r => { if (!r.ok) throw new Error('stages ' + r.status); return r.json(); }).then(t => (stageTable = t));
+      table.then(t => new Promise(resolve => setTimeout(() => {
+        const stage = MysticPlan.stageOf(t, id);
+        if (!stage) { resolve({ missing: id }); return; }
+        resolve({ plan: MysticPlan.plan(ledger(), data, { stage, size }) });
+      }, 30))).then(out => {
+        lastPlan = out.plan || null;
+        if (out.missing) this.planNote = ['sim.stage.none', 'Stage <b>{stage}</b> isn’t in the table.', { stage: escape(MysticPlan.label(out.missing)) }];
+        else if (!lastPlan) this.planNote = ['sim.account.noHeroes', 'Save your heroes on the Heroes page first.'];
+      }, err => {
+        if (globalThis.console && console.error) console.error('[sim-stage]', (err && err.message) || err);
+        lastPlan = null;
+        this.planNote = ['sim.stage.fail', 'The stage table didn’t load. Try again.'];
+      }).then(() => { this.planning = false; this.planRev++; });
+    },
+    get stageLine() {
+      this.planRev;
+      if (this.planNote) return t(this.planNote[0], this.planNote[1], this.planNote[2]);
+      if (!lastPlan) return '';
+      return t('sim.stage.win', 'Stage <b>{stage}</b>: your best three squads clear it <b>{win}</b> of the time.',
+        { stage: escape(lastPlan.stage.label), win: pct0(lastPlan.win * 100) });
+    },
+    get stageRows() {
+      this.planRev;
+      if (!lastPlan || this.planNote) return [];
+      return lastPlan.squads.map((sq, i) => ({ i, heroes: sq.lineup.filter(Boolean).map(c => names[c.key] || c.key).join(' · '), mix: mixText(sq.mix) }));
     },
     useAccount() {
       const data = globalThis.LeadData, kind = this.accountKind();

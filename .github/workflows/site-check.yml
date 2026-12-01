@@ -561,6 +561,9 @@ jobs:
       - name: Check the simulator's heroes and stats from the save
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/sim-account-check.cjs
+      - name: Check the Mystic Trial stage planner
+        if: needs.changes.outputs.logic == 'true'
+        run: node .dsh/mystic-plan-check.cjs
       - name: Check what the lead finder is worked out from
         if: needs.changes.outputs.logic == 'true'
         run: node .dsh/lead-inputs-check.cjs
