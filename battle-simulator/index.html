@@ -104,12 +104,14 @@ self: sim
             <details class="sim-ledger" id="sim-ledger" :hidden="!shows('fight')" hidden>
               <summary data-i18n="sim.ledger.title">your player save</summary>
               <div class="sim-ledger-actions">
+                <button type="button" :disabled="!accountOn" @click="useAccount" data-i18n="sim.ledger.account">Use my heroes and stats</button>
                 <button type="button" :disabled="nothingSaved" @click="loadMine" data-i18n="sim.ledger.load">Use my saved stats and troops</button>
                 <button type="button" @click="saveMine" data-i18n="sim.ledger.save">Save these as mine</button>
                 <output class="seal" role="status" :data-state="sealed" x-text="sealText"></output>
                 <button type="button" @click="edit('sim-roster-dialog')" data-i18n="sim.roster.title">Your troops</button>
               </div>
               <output class="sim-ocr-hint" aria-live="polite" x-text="saveStatus"></output>
+              <output class="sim-ocr-hint" id="sim-account" aria-live="polite" x-html="accountLine"></output>
             </details>
             {%- endif %}
           </article>
