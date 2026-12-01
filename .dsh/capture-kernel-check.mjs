@@ -49,6 +49,11 @@ for (const format of ['pcap', 'pcap-be', 'pcap-ns', 'pcap-be-ns', 'pcapng', 'pca
   assert.equal(progress, bytes.length);
 }
 
+const updated = await readCapture(makeCapture({ accounts: [{ updates: true }] }));
+assert.deepEqual(updated.accounts[0].sections.backpack.rows,
+  [{ id: 500240, count: 12 }, { id: 200101, count: 2 }, { id: 200102, count: 3 }, { id: 200103, count: 4 }]);
+assert.deepEqual(updated.warnings, []);
+
 const bytes = makeCapture();
 const stream = new ReadableStream({ start(controller) {
   controller.enqueue(bytes.subarray(0, 17));

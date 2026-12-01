@@ -14,7 +14,7 @@ Each `accounts` entry has a capture-local `id`, optional display `name` and `kin
 
 `sections.island` holds `at`, `buildings: [{ id, x, y, level?, facing? }]` and `warehouse: [{ id, count, level? }]`. It can also include `clearing: [{ id, value }]`, `cleared: boolean`, equipped `skins: [{ scene, id }]` and `ownedSkins: [{ id, level? }]`. The reader keeps the observed Island data without skin upgrade timers. The caller calculates buffs.
 
-The reader returns the latest complete snapshot that it can attribute for each section. It ignores incremental updates and other players' Island layouts. It does not infer values for absent fields.
+The reader returns the latest complete snapshot that it can attribute for each section. It then applies the item, currency and city resource updates that the same login receives, so `backpack`, `currencies` and `resources` show the counts at the end of the capture. It ignores other incremental updates and other players' Island layouts. It does not infer values for absent fields.
 
 The result never contains packets, addresses, raw account IDs, credentials or a generic message dump. Account names and game facts are still private. The caller controls how to display and retain them. The package opens no files or connections and makes no writes. Kingslop's worker adds the mined ID mappings; the site handles review, storage and undo.
 
