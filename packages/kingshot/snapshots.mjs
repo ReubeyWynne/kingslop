@@ -156,6 +156,31 @@ const snapshots = new Map([
   [12731, snapshot('warAcademy', researchList)],
   [20060, ['island', islandSchema]],
 ]);
+// After a snapshot the server sends updates. Item and currency updates carry the op "add" or "del" and
+// the changed amounts; city resource updates carry new totals. Without them a capture keeps login values.
+const changes = list({ 0: num('id'), 1: num('count') }, (row) => validId(row) && nonnegative(row.count));
+const op = (value) => value instanceof Uint8Array && value.length <= 8 ? String.fromCharCode(...value) : undefined;
+const updates = new Map([
+  [1102, ['backpack', { 0: ['op', op], 1: ['rows', changes] }]],
+  [1302, ['currencies', { 0: ['op', op], 1: ['rows', changes] }]],
+  [1902, ['resources', { 0: ['rows', changes] }]],
+]);
+
+// Returns the updated rows, or null when the update cannot apply. A delta never invents a negative count.
+function updateRows(kind, rows, update) {
+  if (!update.rows) return null;
+  const sign = kind === 'resources' ? 0 : update.op === 'add' ? 1 : update.op === 'del' ? -1 : null;
+  if (sign === null) return null;
+  const next = rows.map((row) => ({ ...row })), index = new Map(next.map((row, i) => [row.id, i]));
+  for (const { id, count } of update.rows) {
+    const i = index.get(id);
+    const value = sign ? (i === undefined ? 0 : next[i].count) + sign * count : count;
+    if (value < 0 || !Number.isSafeInteger(value)) return null;
+    if (i === undefined) { index.set(id, next.length); next.push({ id, count: value }); } else next[i].count = value;
+  }
+  return next;
+}
+
 const packetHeader = { 0: num('tag'), 1: num('session'), 2: nested('encryption', { 0: num('method'), 1: num('length') }) };
 const localIdentity = { 0: ['name', (value) => value instanceof Uint8Array && value.length <= 192 ? text.decode(value) : undefined], 3: num('uid'), 5: num('kingdom') };
 const handshake = { 0: num('code'), 1: num('kingdom'), 3: num('uid'), 17: ['key', (value) => value] };
@@ -200,17 +225,20 @@ function snapshotRows(kind, rows, snapshot) {
 // All connection state is private and discarded with the flow. Authentication fields never leave this closure.
 export function snapshotDecoder(accountFor, warn) {
   let pending = null, uid, account, key, ciphers = [];
+  // Updates apply only to a section that this connection's own login produced.
+  const own = new Map();
   return (client, frame, at) => {
     const bytes = unpack(frame), header = {};
     const offset = struct(bytes, packetHeader, header);
     const { tag, session, encryption } = header;
     const spec = !client && snapshots.get(tag);
+    const update = !client && updates.get(tag);
     const body = bytes.subarray(offset);
     const method = encryption?.method ?? 0;
     if (method && key) {
       if (method === 1) {
         // This mode has no state between frames, so unrelated bodies can stay encrypted.
-        if (spec || (!client && (tag === 1010 || tag === undefined && session === pending))) {
+        if (spec || update || (!client && (tag === 1010 || tag === undefined && session === pending))) {
           for (let i = 0; i < body.length; i++) body[i] ^= key[i % key.length];
         }
       } else {
@@ -223,12 +251,14 @@ export function snapshotDecoder(accountFor, warn) {
       if (tag === 1 && positive(session)) {
         pending = session;
         uid = account = undefined;
+        own.clear();
       } else if (session === pending) pending = null;
       return;
     }
     if (tag === undefined && pending !== null && pending === session) {
       pending = null;
       uid = account = undefined;
+      own.clear();
       if (method && !key) { warn('encrypted'); return; }
       const login = {};
       struct(body, handshake, login);
@@ -238,6 +268,18 @@ export function snapshotDecoder(accountFor, warn) {
       ciphers = [];
       account = accountFor(uid);
       if (account && positive(login.kingdom)) account.kingdom = login.kingdom;
+      return;
+    }
+    if (update) {
+      const [kind, schema] = update, section = account?.sections[kind];
+      if (!section || own.get(kind) !== section || (method && !key)) return;
+      const message = {};
+      struct(body, schema, message);
+      const rows = updateRows(kind, section.rows, message);
+      if (!rows) { warn('malformed'); return; }
+      const next = { at: at ?? section.at, rows };
+      account.sections[kind] = next;
+      own.set(kind, next);
       return;
     }
     if (!spec && tag !== 1010) return;
@@ -271,6 +313,7 @@ export function snapshotDecoder(accountFor, warn) {
     const prior = account.sections[kind];
     if (!prior || prior.at === null || (at !== null && at >= prior.at)) {
       account.sections[kind] = { at, rows: snapshotRows(kind, snapshot.rows, snapshot) };
+      own.set(kind, account.sections[kind]);
     }
   };
 }
