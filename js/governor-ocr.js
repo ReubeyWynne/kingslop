@@ -219,6 +219,54 @@
   }
   // The grade badge: gold "T1", "T2"… in the card's upper left; no badge is grade 0.
   function badged(image, card) { return golden(image, card, 0, 0, 0.36, 0.24) >= 40; }
+  /* The badge's digit tells T2 from T3: the card art is the same for every grade of a tier
+     from T2 up, and at 20×20 the digit is two or three cells, too few to separate them. The
+     digit is the gold to the right of the T, cut to the T's height and sampled DIGIT_W ×
+     DIGIT_H as the share of gold pixels per cell. DIGITS are averaged from players'
+     screenshots (`node .dsh/governor-ocr-check.cjs --digits`); DIGIT_ART, for grades no
+     screenshot shows yet, from the card art, whose shading leaves gaps in the gold. */
+  var DIGIT_W = 6, DIGIT_H = 8;
+  var DIGITS = {
+    1: '027adddffffe003ffd000dfd000dfd000dfd000dfd001cfd',
+    2: '4dffd26b99fb0000cd0001e9000ac101bd104df966cccdcb',
+    3: '0bffb40b88fb00008d008bf80088ff00008f0b88ff8bff94'
+  };
+  var DIGIT_ART = {
+    4: '0026c4015dc402dab40aa4a56d53b7c968b9987a97210153',
+    5: '3ffca59d6331ec3000dffb9234349a00239b212378344372',
+    6: '07c7815c5143ab2000deab83ed9688ba244a57235b133174'
+  };
+  function badgeDigit(image, card) {
+    var side = card.x1 - card.x0, x0 = Math.round(card.x0), x1 = Math.round(card.x0 + side * 0.44);
+    var top = Math.max(0, Math.round(card.y0 + side * 0.04)), bottom = Math.min(image.height, Math.round(card.y0 + side * 0.27));
+    function on(x, y) { var p = px(image, x, y); return p[3] > 128 && gold(p); }
+    // Runs of columns with gold in them: the T, then the digit.
+    var runs = [], start = null;
+    for (var x = x0; x <= x1; x++) {
+      var any = false;
+      if (x < x1) for (var y = top; y < bottom && !any; y++) any = on(x, y);
+      if (any && start === null) start = x;
+      if (!any && start !== null) { if (x - start >= side * 0.03) runs.push([start, x]); start = null; }
+    }
+    if (runs.length < 2) return null;
+    var dx0 = runs[1][0], dx1 = runs[runs.length - 1][1], dy0 = Infinity, dy1 = -1;
+    for (y = top; y < bottom; y++) for (x = runs[0][0]; x < runs[0][1]; x++) if (on(x, y)) { dy0 = Math.min(dy0, y); dy1 = Math.max(dy1, y + 1); }
+    if (dy1 - dy0 < side * 0.06) return null;
+    var grid = new Float32Array(DIGIT_W * DIGIT_H), w = dx1 - dx0, h = dy1 - dy0;
+    for (var j = 0; j < DIGIT_H; j++) for (var i = 0; i < DIGIT_W; i++) {
+      var n = 0, all = 0, ya = Math.floor(dy0 + j * h / DIGIT_H), xa = Math.floor(dx0 + i * w / DIGIT_W);
+      for (y = ya; y < Math.max(ya + 1, Math.floor(dy0 + (j + 1) * h / DIGIT_H)); y++)
+        for (x = xa; x < Math.max(xa + 1, Math.floor(dx0 + (i + 1) * w / DIGIT_W)); x++) { all++; if (on(x, y)) n++; }
+      grid[j * DIGIT_W + i] = n / all;
+    }
+    return grid;
+  }
+  function digitDistance(grid, grade) {
+    var hex = DIGITS[grade] || DIGIT_ART[grade], sum = 0;
+    if (!hex) return Infinity;
+    for (var i = 0; i < grid.length; i++) sum += Math.abs(grid[i] - parseInt(hex.charAt(i), 16) / 15);
+    return sum / grid.length;
+  }
   function gearLevel(tier, grade, starCount) {
     var levels = data.gear.levels;
     for (var i = 0; i < levels.length; i++) if (levels[i].tier === tier && levels[i].grade === grade && levels[i].stars === starCount) return i + 1;
@@ -407,9 +455,17 @@
       prepared.gear[id].forEach(function (t) { var d = distance(seen, t.sample20, 20, WHOLE); if (!tiers[t.tier] || d < tiers[t.tier]) tiers[t.tier] = d; });
       var byTier = Object.keys(tiers).sort(function (a, b) { return tiers[a] - tiers[b]; }), tier = byTier[0];
       var badge = badged(image, card), grades = prepared.gear[id].filter(function (t) { return t.tier === tier && (badge ? t.grade > 0 : t.grade === 0); }).map(function (t) { return { grade: t.grade, d: distance(seen, t.sample20, 20, BADGE) + distance(seen, t.sample20, 20, WHOLE) }; }).sort(function (a, b) { return a.d - b.d; });
+      var gradeSure = grades[1] ? Math.min(1, (grades[1].d - grades[0].d) / 0.04) : 1, digit = badge && grades.length > 1 ? badgeDigit(image, card) : null;
+      if (digit) {
+        // The digit decides between grades whose art is the same. A digit matched only
+        // against the card art, or matched loosely, is always checked.
+        var byDigit = grades.map(function (g) { return { grade: g.grade, d: digitDistance(digit, g.grade) }; }).sort(function (a, b) { return a.d - b.d; });
+        grades = byDigit;
+        gradeSure = Math.min(1, (byDigit[1].d - byDigit[0].d) / 0.08);
+        if (!DIGITS[byDigit[0].grade] || byDigit[0].d > 0.25) gradeSure = Math.min(gradeSure, 0.4);
+      }
       var starCount = stars(image, card), grade = grades[0] ? grades[0].grade : null, level = grade === null ? null : gearLevel(tier, grade, starCount);
       var tierSure = Math.min(1, (1 - tiers[tier] / 0.25) * Math.min(1, ((byTier[1] ? tiers[byTier[1]] : 1) - tiers[tier]) / 0.05));
-      var gradeSure = grades[1] ? Math.min(1, (grades[1].d - grades[0].d) / 0.04) : 1;
       var confidence = Math.max(0, Math.min(tierSure, gradeSure));
       if (level === null) confidence = 0;
       result.gear[id] = { level: level, tier: tier, grade: grade, stars: starCount, confidence: calibrate(confidence), box: card };
@@ -431,5 +487,5 @@
     });
     return result;
   }
-  return { read: read, find: find, geometry: geometry, prepare: prepare, decodeDescriptors: decodeDescriptors, content: content, outlines: function (o) { OUTLINES = o; }, LEFT: LEFT, RIGHT: RIGHT, WIDTH: WIDTH };
+  return { read: read, find: find, badgeDigit: badgeDigit, geometry: geometry, prepare: prepare, decodeDescriptors: decodeDescriptors, content: content, outlines: function (o) { OUTLINES = o; }, LEFT: LEFT, RIGHT: RIGHT, WIDTH: WIDTH };
 });

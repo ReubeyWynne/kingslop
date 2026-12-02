@@ -2,18 +2,19 @@
 // panels blanked), in the browser so the images decode as they do for a visitor.
 //   node .dsh/governor-ocr-check.cjs              check every reading against truth.json
 //   node .dsh/governor-ocr-check.cjs --signatures print the charm outlines for SEEN in js/governor-ocr.js
+//   node .dsh/governor-ocr-check.cjs --digits     print the grade badge digits for DIGITS in js/governor-ocr.js
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { withBrowser } = require('./lib/browser-harness.cjs');
 const root = path.resolve('_site'), fixtures = path.resolve('.dsh/governor-fixtures');
 const truth = JSON.parse(fs.readFileSync(path.join(fixtures, 'truth.json'), 'utf8'));
-const shots = Object.keys(truth).filter(name => !name.startsWith('_')), signatures = process.argv.includes('--signatures');
+const shots = Object.keys(truth).filter(name => !name.startsWith('_')), signatures = process.argv.includes('--signatures'), digits = process.argv.includes('--digits');
 
 withBrowser({ root, mounts: { '/fixtures/': fixtures } }, async ({ browser, origin }) => {
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(origin + '/governor-gear/?lang=en');
   await page.addScriptTag({ url: origin + '/js/governor-ocr.js' });
-  const readings = await page.evaluate(async ({ shots, order, signatures }) => {
+  const readings = await page.evaluate(async ({ shots, order, signatures, digits }) => {
     const O = window.GovernorOCR, data = window.GovernorData;
     const pixels = img => { const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
     const load = src => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(pixels(img)); img.onerror = () => reject(new Error(src)); img.src = src; });
@@ -30,11 +31,25 @@ withBrowser({ root, mounts: { '/fixtures/': fixtures } }, async ({ browser, orig
       const c = document.createElement('canvas'); c.width = shot.width; c.height = shot.height; c.getContext('2d').putImageData(shot, 0, 0);
       small.getContext('2d').drawImage(c, 0, 0, small.width, small.height);
       const probe = O.find(small.getContext('2d').getImageData(0, 0, small.width, small.height), prepared), r = O.read(shot, prepared);
-      out[name] = { probe, found: r.found, gear: order.map(id => r.gear[id]).map(g => ({ got: g.tier + '-' + g.grade + '-' + g.stars, sure: g.confidence })),
+      out[name] = { probe, found: r.found, gear: order.map(id => r.gear[id]).map(g => ({ got: g.tier + '-' + g.grade + '-' + g.stars, sure: g.confidence, digit: digits && g.box ? Array.from(O.badgeDigit(r.image, g.box) || []) : null })),
         charms: order.map(id => [1, 2, 3].map(c => { const x = r.charms[id + '-' + c]; return { got: x.level, sure: x.confidence, outline: signatures && x.outline ? Array.from(x.outline) : null }; })) };
     }
     return out;
-  }, { shots, order: truth._order, signatures });
+  }, { shots, order: truth._order, signatures, digits });
+
+  if (digits) {
+    const sum = {}, count = {};
+    shots.forEach(name => truth[name].gear.forEach((want, i) => {
+      const grade = Number(want.split('-')[1]), digit = readings[name].gear[i].digit;
+      if (!grade || !digit || !digit.length) return;
+      sum[grade] = sum[grade] || new Array(digit.length).fill(0); count[grade] = (count[grade] || 0) + 1;
+      digit.forEach((v, k) => { sum[grade][k] += v; });
+    }));
+    const hex = {};
+    Object.keys(sum).forEach(grade => { hex[grade] = sum[grade].map(v => Math.round(v / count[grade] * 15).toString(16)).join(''); });
+    console.log(JSON.stringify(hex, null, 1), count);
+    return;
+  }
 
   if (signatures) {
     const sum = {}, count = {};

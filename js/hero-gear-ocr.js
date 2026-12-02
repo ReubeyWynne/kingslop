@@ -155,6 +155,9 @@ function signature(image,tile,dx,dy){
       var text = matchText(band.join(' ')).replace(/[Il|](?=\d)/g, '1').replace(/[Oo](?=\d|$)/g, '0').replace(/[Ww](?=\d)/g, 'v').replace(/(\d)G\b/g, function (_, n) { return n + '0'; });
       var labels = '(?<![\\p{L}])(?:' + MASTERY_LABEL + '|' + LEVEL_LABEL + '|l[vw]?\\.?)(?![\\p{L}])';
       var matches = text.match(mastery ? new RegExp('(?:' + labels + '\\s*[:.]?\\s*(\\d{1,2})(?![\\d\\p{L}])|(?<![\\d\\p{L}])(\\d{1,2})(?![\\d\\p{L}])\\s*' + labels + ')', 'iu') : new RegExp('(?:\\+|' + LEVEL_LABEL + ')\\s*[:.]?\\s*(\\d{1,3})(?![\\d\\p{L}])', 'iu'));
+      // "+3s": the upgrade arrow covers part of a digit and it reads as a letter. A number
+      // further along is then the arrow too, so the band is read again as digits alone.
+      if (!matches && !mastery && /\+\s*\d+\p{L}/u.test(text)) return null;
       if (!matches && !mastery) matches = text.match(/(?:^|[^\d])(\d{1,3})\s*$/);
       if (!matches && /^\s*\d{1,3}\s*$/.test(text)) matches = [text, text.trim()];
       if (!matches && /^[\s+.:_-]*\d{1,3}[\s+.:_-]*$/.test(text)) matches = text.match(/(\d{1,3})/);
