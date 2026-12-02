@@ -1,6 +1,7 @@
 /* Pure event arithmetic. Counts are inventory budgets, not inferred upgrade capacity. */
 import data from '../_data/event_rules.json' with { type: 'json' };
-import { scoringRate as rate } from '../packages/kingshot/event-rates.mjs';
+import { daySpeedupRate, scoringItems, scoringRate as rate } from '../packages/kingshot/event-rates.mjs';
+import { confirmed } from '../packages/kingshot/ledger.mjs';
 
 function days(event) { if (!Object.hasOwn(data.events, event)) throw new Error('Unsupported event'); return data.events[event]; }
 function rules(event, day) {
@@ -27,17 +28,24 @@ function opens(event, day, now) {
   var since = Math.floor((now - EPOCH) / DAY_MS), today = (since % CYCLE + CYCLE) % CYCLE + 1;
   return EPOCH + (since + ((cycleDay(event, day) - today) % CYCLE + CYCLE) % CYCLE) * DAY_MS;
 }
-function count(value) { if (!Number.isSafeInteger(value) || value < 0 || value > 1e15) throw new Error('Invalid inventory count'); return value; }
-function calculate(snapshot, event, day, held, target) {
-  var selected = rules(event, day), rates = Object.create(null), total = 0, reservedPoints = 0, unknown = [];
-  selected.rows.forEach(function (row) { (row.items || []).forEach(function (item) {
-    if (Object.hasOwn(rates, item.id)) throw new Error('Duplicate scoring item');
-    rates[item.id] = item.rate;
-  }); });
-  if (target !== null && target !== undefined) count(target);
+function count(value, message = 'Invalid inventory count') {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 1e15) throw new Error(message);
+  return value;
+}
+function shortfall(target, total) { return target == null ? null : Math.max(0, target - total); }
+function itemRates(rows) {
+  var rates = Object.create(null);
+  for (const { id, rate } of scoringItems(rows)) {
+    if (Object.hasOwn(rates, id)) throw new Error('Duplicate scoring item');
+    rates[id] = rate;
+  }
+  return rates;
+}
+function calculate(snapshot, event, day, held, target, balance = id => confirmed(snapshot, id)) {
+  var selected = rules(event, day), rates = itemRates(selected.rows), total = 0, reservedPoints = 0, unknown = [];
+  if (target != null) count(target);
   var items = data.items.map(function (item) {
-    var entry = Object.hasOwn(snapshot.inventory || {}, item.id) ? snapshot.inventory[item.id] : null;
-    var amount = entry && entry.status === 'confirmed' ? count(entry.amount) : null;
+    var found = balance(item.id), amount = found === null ? null : count(found);
     var rate = rates[item.id] || 0, requested = held && Object.hasOwn(held, item.id) ? count(held[item.id]) : 0;
     var reserved = amount === null ? null : Math.min(requested, amount);
     var points = amount === null ? null : (amount - reserved) * rate;
@@ -46,13 +54,13 @@ function calculate(snapshot, event, day, held, target) {
     return { id: item.id, label: item.label, eligible: !!rate, rate: rate, amount: amount, reserved: reserved, points: points };
   });
   return { event: event, day: day, items: items, total: total, reservedPoints: reservedPoints, inventoryPoints: total + reservedPoints,
-    unknown: unknown, complete: !unknown.length, shortfall: target === null || target === undefined ? null : Math.max(0, target - total),
+    unknown: unknown, complete: !unknown.length, shortfall: shortfall(target, total),
     unquantified: selected.rows.filter(function (row) { return !row.items; }) };
 }
 
 // The exports as one object: the default export, what the page's classic scripts read as
 // window.EventRules and what require() returns to the CommonJS checks.
-const api = { data: data, days: days, rules: rules, calculate: calculate, speedupKinds: speedupKinds, governorKind: governorKind, rate: rate, tasks: tasks, CYCLE: CYCLE, EPOCH: EPOCH, DAY_MS: DAY_MS, cycleDay: cycleDay, opens: opens };
-export { data, days, rules, calculate, speedupKinds, governorKind, rate, tasks, CYCLE, EPOCH,
+const api = { data, days, rules, calculate, scoringItems, daySpeedupRate, speedupKinds, governorKind, rate, tasks, CYCLE, EPOCH, DAY_MS, cycleDay, opens };
+export { data, days, rules, calculate, count, itemRates, shortfall, speedupKinds, governorKind, rate, tasks, CYCLE, EPOCH,
   DAY_MS, cycleDay, opens };
 export { api as default, api as 'module.exports' };

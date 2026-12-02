@@ -10,6 +10,8 @@
    Tiles look themselves up (count, duration, building, training, piece) in the view, worked
    out once per save, language switch or event choice. */
 import { Alpine } from '../alpine.mjs';
+import HeroPoints from '../hero-points.mjs';
+import MasterPoints from '../master-points.mjs';
 
 const EN = {
   dayTitle: '{event}, day {day}', dayLabel: 'Day {n}', dayEmpty: 'No recorded inventory scores on this day.',
@@ -81,10 +83,10 @@ function words(api) {
     const train = globalThis.TroopSpend.missing(id);
     if (train) return train.tier === null ? t(train.kind) : fill(train.kind === 'rate' ? 'troopRate' : 'troopCost', { tier: train.tier });
     const need = globalThis.HeroSpend.missing(id);
-    if (need) return globalThis.HeroPoints.missing(api, need);
+    if (need) return HeroPoints.missing(api, need);
     if (id === globalThis.MasterSpend.GENERAL) return api.tr('masters.generalEmblem', 'General Master Emblems');
     const master = globalThis.MasterSpend.missing(id);
-    if (master) return globalThis.MasterPoints.missing(api, master);
+    if (master) return MasterPoints.missing(api, master);
     return id;
   }
   // Training time from seconds, rounded up to the minute so a batch is never started too late.

@@ -186,22 +186,42 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     });
     return { roster: copy(section.roster), provenance: copy(section.provenance), shards: shards, widgets: widgets };
   }
+  function rosterRecord(record, fields, defaults) {
+    valid(object(record) && Object.keys(record).every(field => fields.includes(field)));
+    for (const field of fields) if (record[field] !== undefined) defaults[field] = copy(record[field]);
+    return defaults;
+  }
+  function forgetRefinement(section, key) {
+    if (!section.refine || !Object.hasOwn(section.refine, key)) return;
+    delete section.refine[key];
+    delete section.refineProvenance[key];
+    if (!Object.keys(section.refine).length) {
+      delete section.refine;
+      delete section.refineProvenance;
+    }
+  }
+  function setRosterEntry(name, key, record, source, expected) {
+    return transaction(value => {
+      const section = value[name] ??= { roster: {}, provenance: {} };
+      if (record === null) {
+        delete section.roster[key];
+        delete section.provenance[key];
+        if (name === 'pets') forgetRefinement(section, key);
+      } else if (!same(section.roster[key], record)) {
+        section.roster[key] = record;
+        section.provenance[key] = { source: source || 'manual', at: new Date().toISOString() };
+      }
+    }, expected);
+  }
   // A record marks the hero as owned (missing fields stay unread); null forgets it, which is the same as not owned.
   function setHero(key, record, source, expected) {
     valid(snapshotInput.heroKey(key));
     var next = null;
     if (record !== null) {
-      valid(object(record) && Object.keys(record).every(function (field) { return HERO.fields.includes(field); }));
-      next = { level: null, stars: null, widget: null, skills: null };
-      HERO.fields.forEach(function (field) { if (record[field] !== undefined) next[field] = copy(record[field]); });
+      next = rosterRecord(record, HERO.fields, { level: null, stars: null, widget: null, skills: null });
       valid(snapshotInput.hero(next));
     }
-    return transaction(function (value) {
-      if (!value.heroes) value.heroes = { roster: {}, provenance: {} };
-      if (next === null) { delete value.heroes.roster[key]; delete value.heroes.provenance[key]; return; }
-      if (same(value.heroes.roster[key], next)) return;
-      value.heroes.roster[key] = next; value.heroes.provenance[key] = { source: source || 'manual', at: new Date().toISOString() };
-    }, expected);
+    return setRosterEntry('heroes', key, next, source, expected);
   }
   function masters() {
     var value = snapshot(), section = value.masters || { roster: {}, provenance: {} }, emblems = {};
@@ -216,20 +236,13 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     valid(snapshotInput.heroKey(key));
     var next = null;
     if (record !== null) {
-      valid(object(record) && Object.keys(record).every(function (field) { return MASTER.fields.includes(field); }));
-      next = { affinity: null, ready: false, skills: [null, null, null, null] };
-      MASTER.fields.forEach(function (field) { if (record[field] !== undefined) next[field] = copy(record[field]); });
+      next = rosterRecord(record, MASTER.fields, { affinity: null, ready: false, skills: [null, null, null, null] });
       // A class can only be pending at a gate (10, 20 … 100), so any other level clears it.
       valid(typeof next.ready === 'boolean');
       if (next.ready && !snapshotInput.masterGate(next.affinity)) next.ready = false;
       valid(snapshotInput.master(next));
     }
-    return transaction(function (value) {
-      if (!value.masters) value.masters = { roster: {}, provenance: {} };
-      if (next === null) { delete value.masters.roster[key]; delete value.masters.provenance[key]; return; }
-      if (same(value.masters.roster[key], next)) return;
-      value.masters.roster[key] = next; value.masters.provenance[key] = { source: source || 'manual', at: new Date().toISOString() };
-    }, expected);
+    return setRosterEntry('masters', key, next, source, expected);
   }
   function pets() {
     var section = snapshot().pets || { roster: {}, provenance: {} };
@@ -245,10 +258,10 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
       var section = value.pets, next = slots === null ? {} : Object.assign({}, section.refine && section.refine[key]);
       if (slots !== null) Object.keys(slots).forEach(function (slot) { if (slots[slot] === null) delete next[slot]; else next[slot] = Array.isArray(slots[slot]) ? slots[slot].slice() : slots[slot]; });
       if (same(section.refine && section.refine[key], Object.keys(next).length ? next : undefined)) return;
+      if (!Object.keys(next).length) return forgetRefinement(section, key);
       if (!section.refine) { section.refine = {}; section.refineProvenance = {}; }
-      if (Object.keys(next).length) { section.refine[key] = next; section.refineProvenance[key] = { source: source || 'manual', at: new Date().toISOString() }; }
-      else { delete section.refine[key]; delete section.refineProvenance[key]; }
-      if (!Object.keys(section.refine).length) { delete section.refine; delete section.refineProvenance; }
+      section.refine[key] = next;
+      section.refineProvenance[key] = { source: source || 'manual', at: new Date().toISOString() };
     }, expected);
   }
   // KvK priorities: { tiers: { 'hero:amadeus': 1 } }, every absent key Keep up.
@@ -284,24 +297,13 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     valid(id(key));
     var next = null;
     if (record !== null) {
-      valid(object(record) && Object.keys(record).every(function (field) { return PET.fields.includes(field); }));
-      next = { level: null, advanced: false };
-      PET.fields.forEach(function (field) { if (record[field] !== undefined) next[field] = copy(record[field]); });
+      next = rosterRecord(record, PET.fields, { level: null, advanced: false });
       // The Advance only exists at a level cap, so any other level clears it.
       valid(typeof next.advanced === 'boolean');
       if (next.advanced && (next.level === null || next.level % 10 !== 0)) next.advanced = false;
       valid(snapshotInput.pet(next));
     }
-    return transaction(function (value) {
-      if (!value.pets) value.pets = { roster: {}, provenance: {} };
-      if (next === null) {
-        delete value.pets.roster[key]; delete value.pets.provenance[key];
-        if (value.pets.refine && Object.hasOwn(value.pets.refine, key)) { delete value.pets.refine[key]; delete value.pets.refineProvenance[key]; if (!Object.keys(value.pets.refine).length) { delete value.pets.refine; delete value.pets.refineProvenance; } }
-        return;
-      }
-      if (same(value.pets.roster[key], next)) return;
-      value.pets.roster[key] = next; value.pets.provenance[key] = { source: source || 'manual', at: new Date().toISOString() };
-    }, expected);
+    return setRosterEntry('pets', key, next, source, expected);
   }
   // Mystic Trial: each room's best cleared stage id ({ coliseum: 10284 }), from a capture.
   function mystic() {
@@ -315,15 +317,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   // Research levels by key ({ a1001: 3 }); null forgets a level, so it reads as unread again.
   function setResearch(levels, source, expected) {
     valid(snapshotInput.researchLevels(levels));
-    return transaction(function (value) {
-      if (!value.research) value.research = { levels: {}, provenance: {} };
-      var at = new Date().toISOString();
-      Object.keys(levels).forEach(function (key) {
-        if (levels[key] === null) { delete value.research.levels[key]; delete value.research.provenance[key]; return; }
-        if (value.research.levels[key] === levels[key]) return;
-        value.research.levels[key] = levels[key]; value.research.provenance[key] = { source: source || 'manual', at: at };
-      });
-    }, expected);
+    return writeLevels('research', levels, source, expected);
   }
   // The research speed (%) as the game shows it; null forgets it.
   function setResearchSpeed(speed, expected) {
@@ -344,23 +338,27 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   // A level records the building; null forgets it, which is the same as not counted yet.
   function setBuilding(key, level, source, expected) {
     valid(snapshotInput.building(key, level));
-    return transaction(function (value) {
-      if (!value.buildings) value.buildings = { levels: {}, provenance: {} };
-      if (level === null) { delete value.buildings.levels[key]; delete value.buildings.provenance[key]; return; }
-      if (value.buildings.levels[key] === level) return;
-      value.buildings.levels[key] = level; value.buildings.provenance[key] = { source: source || 'manual', at: new Date().toISOString() };
-    }, expected);
+    return writeLevels('buildings', { [key]: level }, source, expected);
   }
   // Several levels in one write, as when every building is set to the same level.
   function setBuildings(levels, source, expected) {
-    valid(object(levels) && Object.keys(levels).every(function (key) { return snapshotInput.building(key, levels[key]); }));
-    return transaction(function (value) {
-      if (!value.buildings) value.buildings = { levels: {}, provenance: {} };
-      var facts = { source: source || 'manual', at: new Date().toISOString() };
-      Object.keys(levels).forEach(function (key) {
-        if (levels[key] === null) { delete value.buildings.levels[key]; delete value.buildings.provenance[key]; }
-        else if (value.buildings.levels[key] !== levels[key]) { value.buildings.levels[key] = levels[key]; value.buildings.provenance[key] = copy(facts); }
-      });
+    valid(object(levels) && Object.keys(levels).every(key => snapshotInput.building(key, levels[key])));
+    return writeLevels('buildings', levels, source, expected);
+  }
+  function writeLevels(name, levels, source, expected) {
+    return transaction(value => {
+      const section = value[name] ??= { levels: {}, provenance: {} };
+      const at = new Date().toISOString();
+      for (const key of Object.keys(levels)) {
+        const level = levels[key];
+        if (level === null) {
+          delete section.levels[key];
+          delete section.provenance[key];
+        } else if (section.levels[key] !== level) {
+          section.levels[key] = level;
+          section.provenance[key] = { source: source || 'manual', at };
+        }
+      }
     }, expected);
   }
   // Upgrade priorities: tiers {building: 1 lead, 2 keep up, 3 spare, 0 skip} and a tie-break order.
@@ -561,7 +559,17 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   if (events && events.addEventListener) events.addEventListener('storage', function (event) {
     if (event.key === ledgerKey && (!event.storageArea || event.storageArea === storage)) { try { current = read(); notify(); } catch (error) { if (events.dispatchEvent && typeof CustomEvent === 'function') events.dispatchEvent(new CustomEvent('player-ledger:error', { detail: error.message })); } }
   });
-  return { seasonal: seasonal, setSeasonal: setSeasonal, kingdom: kingdom, setKingdom: setKingdom, snapshot: snapshot, balance: balance, setBalance: setBalance, setHeroGearPart: setHeroGearPart, combat: combat, setCombat: setCombat, heroes: heroes, setHero: setHero, masters: masters, setMaster: setMaster, pets: pets, setPet: setPet, setPetRefine: setPetRefine, kvk: kvk, setKvkTier: setKvkTier, setKvkPlan: setKvkPlan, mystic: mystic, research: research, setResearch: setResearch, setResearchSpeed: setResearchSpeed, islandBuffs: islandBuffs, buildings: buildings, setBuilding: setBuilding, setBuildings: setBuildings, setBuildingPriorities: setBuildingPriorities, priority: priority, setPriorityRole: setPriorityRole, setPriorityGoals: setPriorityGoals, training: training, setTraining: setTraining, setTrainingPlan: setTrainingPlan, setTrainingBuff: setTrainingBuff, governor: governor, setGovernor: setGovernor, applyGovernor: applyGovernor, setGovernorPreference: setGovernorPreference, resetGovernor: resetGovernor, subscribe: function (listener) { listeners.push(listener); return function () { listeners = listeners.filter(function (item) { return item !== listener; }); }; }, migrate: migrate, heroGear: function (engine) { return project(snapshot(), engine); }, writeHeroGear: writeHeroGear, applyImport: applyImport, undoImport: undoImport, importJSON: importJSON, history: history, backup: backup, exportJSON: function () { return JSON.stringify(backup(), null, 2); } };
+  return {
+    seasonal, setSeasonal, kingdom, setKingdom, snapshot, balance, setBalance, setHeroGearPart,
+    combat, setCombat, heroes, setHero, masters, setMaster, pets, setPet, setPetRefine,
+    kvk, setKvkTier, setKvkPlan, mystic, research, setResearch, setResearchSpeed, islandBuffs,
+    buildings, setBuilding, setBuildings, setBuildingPriorities, priority, setPriorityRole, setPriorityGoals,
+    training, setTraining, setTrainingPlan, setTrainingBuff, governor, setGovernor, applyGovernor,
+    setGovernorPreference, resetGovernor, migrate, writeHeroGear, applyImport, undoImport, importJSON, history, backup,
+    subscribe(listener) { listeners.push(listener); return () => { listeners = listeners.filter(item => item !== listener); }; },
+    heroGear(engine) { return project(snapshot(), engine); },
+    exportJSON() { return JSON.stringify(backup(), null, 2); }
+  };
 }
 
 // The exports as one object: the default export, what the page's classic scripts read as
