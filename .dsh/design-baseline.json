@@ -1,0 +1,155 @@
+{
+  "bear-hunt.css": {
+    "largeRadius": 5,
+    "primitiveOverride": 6
+  },
+  "buildings.css": {
+    "rawFontSize": 12,
+    "boxShadow": 1,
+    "primitiveOverride": 13,
+    "important": 1
+  },
+  "castle-battle.css": {
+    "rawFontSize": 2,
+    "primitiveOverride": 5
+  },
+  "empty-state.css": {
+    "rawFontSize": 1
+  },
+  "event-points.css": {
+    "rawFontSize": 4
+  },
+  "events.css": {
+    "rawColor": 9,
+    "rawFontSize": 12
+  },
+  "governor-profile.css": {
+    "rawColor": 3,
+    "rawFontSize": 19,
+    "primitiveOverride": 18
+  },
+  "governor.css": {
+    "rawFontSize": 23,
+    "primitiveOverride": 21
+  },
+  "hero-gear.css": {
+    "rawColor": 10,
+    "rawFontSize": 134,
+    "largeRadius": 2,
+    "primitiveOverride": 38,
+    "important": 2
+  },
+  "heroes.css": {
+    "rawColor": 2,
+    "rawFontSize": 53,
+    "primitiveOverride": 16
+  },
+  "hub.css": {
+    "rawColor": 1,
+    "largeRadius": 2,
+    "primitiveOverride": 3
+  },
+  "island.css": {
+    "rawColor": 6,
+    "rawFontSize": 35,
+    "largeRadius": 1,
+    "boxShadow": 4,
+    "primitiveOverride": 12
+  },
+  "kingdom.css": {
+    "rawFontSize": 1,
+    "primitiveOverride": 1
+  },
+  "kvk-planner.css": {
+    "rawFontSize": 12,
+    "primitiveOverride": 13,
+    "important": 2
+  },
+  "kvk.css": {
+    "rawColor": 6,
+    "rawFontSize": 14,
+    "primitiveOverride": 13,
+    "important": 1
+  },
+  "masters.css": {
+    "rawFontSize": 19,
+    "primitiveOverride": 2,
+    "important": 1
+  },
+  "motifs.css": {
+    "rawColor": 1,
+    "rawFontSize": 12,
+    "largeRadius": 3
+  },
+  "page-notes.css": {
+    "rawColor": 1,
+    "rawFontSize": 7
+  },
+  "page-sheet.css": {
+    "rawFontSize": 6
+  },
+  "pets.css": {
+    "rawColor": 1,
+    "rawFontSize": 22,
+    "primitiveOverride": 18
+  },
+  "priority.css": {
+    "rawFontSize": 2,
+    "primitiveOverride": 14,
+    "important": 1
+  },
+  "research.css": {
+    "rawColor": 1,
+    "rawFontSize": 29,
+    "boxShadow": 1,
+    "primitiveOverride": 18
+  },
+  "roster.css": {
+    "rawFontSize": 14,
+    "primitiveOverride": 3
+  },
+  "screen-import.css": {
+    "rawFontSize": 4,
+    "largeRadius": 1
+  },
+  "seasonal.css": {
+    "rawColor": 1,
+    "rawFontSize": 42,
+    "primitiveOverride": 11,
+    "important": 1
+  },
+  "sheet.css": {
+    "rawFontSize": 12
+  },
+  "sim.css": {
+    "rawColor": 10,
+    "rawFontSize": 7,
+    "primitiveOverride": 38
+  },
+  "styles.css": {
+    "rawColor": 2,
+    "rawFontSize": 3,
+    "largeRadius": 1
+  },
+  "swordland.css": {
+    "rawColor": 9,
+    "primitiveOverride": 1
+  },
+  "town.css": {
+    "rawColor": 7,
+    "rawFontSize": 53,
+    "largeRadius": 1,
+    "primitiveOverride": 40
+  },
+  "vikings.css": {
+    "rawColor": 1,
+    "rawFontSize": 14,
+    "boxShadow": 1,
+    "primitiveOverride": 40,
+    "important": 1
+  },
+  "vip.css": {
+    "rawColor": 7,
+    "primitiveOverride": 6
+  }
+}

@@ -48,22 +48,6 @@ output[data-open]::after { content: " +?"; font-style: italic; color: var(--ink-
 .shared-by { margin-inline-start: .4rem; vertical-align: middle; }
 .shared-by > summary { gap: .3rem; padding: .3rem .1rem; }
 .shared-by i { width: .5rem; height: .5rem; border-radius: 50%; background: var(--hue, var(--ink-muted)); }
-.shared-by i[data-page="home"] { --hue: #F5C851; }
-.shared-by i[data-page="kvksg"] { --hue: #5FC8A6; }
-.shared-by i[data-page="bearhunt"] { --hue: #AEC878; }
-.shared-by i[data-page="vikings"] { --hue: #E08A3C; }
-.shared-by i[data-page="swordland"] { --hue: #E05555; }
-.shared-by i[data-page="vip"] { --hue: #C5A3EE; }
-.shared-by i[data-page="sim"] { --hue: #88A8F0; }
-.shared-by i[data-page="gear"] { --hue: #72CBDD; }
-.shared-by i[data-page="heroes"] { --hue: #E68AB4; }
-.shared-by i[data-page="masters"] { --hue: #A29BF4; }
-.shared-by i[data-page="governor"] { --hue: #86D48A; }
-.shared-by i[data-page="pets"] { --hue: #F0907A; }
-.shared-by i[data-page="buildings"] { --hue: #D8B08C; }
-.shared-by i[data-page="town"] { --hue: #DC8FDB; }
-.shared-by i[data-page="castle"] { --hue: #DFAA77; }
-.shared-by i[data-page="seasonal"] { --hue: #CAA0F1; }
 
 /* Blank, zero and unknown ink. Not counted yet is an empty dotted slot, none
    is a solid 0, and unknown is a dim ?. Put data-tally on the field or the

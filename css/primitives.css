@@ -1,0 +1,434 @@
+/* Canonical UI primitives for Kingshot, Demystified (DESIGN.md, "Components").
+   Loaded on every page. Page stylesheets arrange layout; they never restyle
+   these primitives or invent parallel button, tab, chip, input, table, or
+   dialog chrome. Every colour comes from the active page's tokens. */
+
+/* ─── Micro-labels ─────────────────────────────────────── */
+.kicker {
+  font-family: var(--body);
+  font-size: var(--ui-xs);
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  line-height: 1.25;
+}
+
+/* ─── Buttons (.btn) ─────────────────────────────────────
+   Default is the flat 1px signal hairline (matches topbar Import).
+   .btn-solid is reserved for primary modal/form commits.
+   .btn-prompt is the margin-prompt voice for secondary actions.
+   .btn-danger marks destructive resets. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  background: transparent;
+  color: var(--amber);
+  border: 1px solid var(--signal-line);
+  border-radius: var(--radius-md);
+  font-family: var(--body);
+  font-size: var(--ui-sm);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.15;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.btn:hover {
+  border-color: var(--amber);
+  background: var(--signal-tint);
+  color: var(--ink);
+}
+.btn-solid {
+  background: var(--amber);
+  color: var(--void);
+  border-color: var(--amber);
+}
+.btn-solid:hover {
+  background: color-mix(in srgb, var(--amber) 86%, var(--ink));
+  border-color: color-mix(in srgb, var(--amber) 86%, var(--ink));
+  color: var(--void);
+}
+.btn-prompt {
+  padding-inline: 0.15rem;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: var(--radius-none);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.btn-prompt:hover {
+  background: transparent;
+  color: var(--ink);
+  border-bottom-color: var(--amber);
+}
+.btn-danger {
+  color: var(--oxblood);
+  border-color: color-mix(in srgb, var(--oxblood) 65%, var(--ink-muted));
+}
+.btn-danger:hover {
+  background: color-mix(in srgb, var(--oxblood) 18%, transparent);
+  border-color: var(--oxblood);
+  color: var(--ink);
+}
+.btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: default;
+}
+
+/* ─── Segmented Tabs (.seg-tabs, 2–4 choices) ──────────── */
+.seg-tabs {
+  display: flex;
+  width: 100%;
+  border: 1px solid var(--signal-line);
+  border-radius: var(--radius-md);
+  background: transparent;
+}
+.seg-tabs > :is(button, a) {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.45rem 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-dim);
+  font-family: var(--body);
+  font-size: var(--ui-sm);
+  font-weight: 700;
+  line-height: 1.15;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.seg-tabs > :is(button, a) + :is(button, a) {
+  border-inline-start: 1px solid var(--signal-line);
+}
+.seg-tabs > :is(button, a):hover {
+  color: var(--ink);
+}
+.seg-tabs > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"]) {
+  color: var(--amber);
+  background: var(--signal-tint);
+  border-bottom-color: var(--amber);
+}
+
+/* ─── Scrollable Underline Rail (.tab-rail-wrap > .tab-rail, 5+ choices) ─── */
+.tab-rail-wrap {
+  position: relative;
+  border-bottom: 1px solid var(--signal-line);
+}
+.tab-rail-wrap::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 1.75rem;
+  background: linear-gradient(90deg, transparent, var(--void));
+}
+html[dir="rtl"] .tab-rail-wrap::after {
+  background: linear-gradient(270deg, transparent, var(--void));
+}
+.tab-rail {
+  display: flex;
+  gap: 0.25rem;
+  padding-inline-end: 1.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab-rail::-webkit-scrollbar { display: none; }
+.tab-rail > :is(button, a) {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0.45rem 0.65rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-dim);
+  font-family: var(--body);
+  font-size: var(--ui-sm);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.tab-rail > :is(button, a):hover { color: var(--ink); }
+.tab-rail > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"]) {
+  color: var(--amber);
+  border-bottom-color: var(--amber);
+}
+
+/* ─── Filter & Choice Chips (.chip-group > .chip) ──────── */
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.35rem 0.75rem;
+  background: transparent;
+  color: var(--ink-dim);
+  border: 1px solid var(--rule-muted);
+  border-radius: var(--radius-md);
+  font-family: var(--body);
+  font-size: var(--ui-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.chip small {
+  font-size: var(--ui-xs);
+  color: var(--ink-muted);
+}
+.chip:hover:not(:disabled) {
+  border-color: var(--amber);
+  color: var(--ink);
+}
+.chip:is([aria-pressed="true"], [aria-selected="true"]) {
+  border-color: var(--amber);
+  background: var(--signal-tint);
+  color: var(--amber);
+}
+.chip:is([aria-pressed="true"], [aria-selected="true"]) small {
+  color: var(--ink);
+}
+.chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ─── Fields: Ink-Line Inputs & Hairline Selects (.field) ─ */
+.field {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.field > :is(label, span, .field-label) {
+  font-family: var(--body);
+  font-size: var(--ui-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea) {
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0.1rem;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  border-bottom: 1px solid var(--rule-muted);
+  border-radius: var(--radius-none);
+  font-family: var(--display-2);
+  font-size: var(--ui-md);
+  font-variant-numeric: tabular-nums;
+}
+.field textarea {
+  font-family: var(--body);
+  border: 1px solid var(--signal-line);
+  background: var(--void-2);
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-md);
+}
+.field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea):focus {
+  outline: none;
+  border-color: var(--amber);
+}
+.field input::placeholder, .field textarea::placeholder {
+  color: var(--ink-muted);
+  font-family: var(--body);
+  font-style: italic;
+}
+.field select {
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  background: var(--void-2);
+  color: var(--ink);
+  border: 1px solid var(--signal-line);
+  border-radius: var(--radius-md);
+  font-family: var(--body);
+  font-size: var(--ui-md);
+}
+.field select:focus {
+  outline: none;
+  border-color: var(--amber);
+}
+.field option {
+  background: var(--void);
+  color: var(--ink);
+}
+
+/* ─── KPI Readout Strip (.kpi-strip) ───────────────────── */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  border-block: 1px solid var(--signal-line);
+  margin: 0;
+}
+.kpi-strip > div {
+  padding: 0.55rem 0.7rem;
+  min-width: 0;
+}
+.kpi-strip > div + div {
+  border-inline-start: 1px solid var(--rule-subtle);
+}
+.kpi-strip dt {
+  font-family: var(--body);
+  font-size: var(--ui-xs);
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.kpi-strip dd {
+  margin-top: 0.15rem;
+  font-family: var(--display-2);
+  font-size: var(--ui-kpi);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.kpi-strip > [data-primary] {
+  background: var(--signal-tint);
+  border-bottom: 2px solid var(--amber);
+}
+.kpi-strip > [data-primary] dd {
+  color: var(--amber);
+}
+
+/* ─── Ruled Tables (.ruled-table-wrap > .ruled-table) ──── */
+.ruled-table-wrap {
+  overflow-x: auto;
+}
+.ruled-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-sm);
+  font-variant-numeric: tabular-nums;
+}
+.ruled-table caption {
+  text-align: start;
+  font-weight: 700;
+  padding-block-end: 0.35rem;
+  color: var(--ink);
+}
+.ruled-table thead th {
+  font-family: var(--body);
+  font-size: var(--ui-xs);
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  text-align: start;
+  padding: 0.45rem 0.6rem 0.45rem 0;
+  border-bottom: 1px solid var(--signal-line);
+  white-space: nowrap;
+}
+.ruled-table :is(tbody, tfoot) :is(th, td) {
+  padding: 0.45rem 0.6rem 0.45rem 0;
+  border-bottom: 1px solid var(--rule-subtle);
+  text-align: start;
+  font-weight: 400;
+  color: var(--ink);
+  vertical-align: top;
+}
+.ruled-table tfoot :is(th, td) {
+  border-top: 1px solid var(--signal-line);
+  border-bottom: 0;
+  font-weight: 700;
+}
+.ruled-table tbody tr:hover {
+  background: var(--signal-tint);
+}
+.ruled-table .num {
+  text-align: end;
+  white-space: nowrap;
+  padding-inline-end: 0;
+}
+.ruled-table .sig {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+/* ─── Flat Surface Panel (Tier 1: --void-2 + hairline, no shadow) ─── */
+.surface-panel {
+  background: var(--void-2);
+  border-top: 1px solid var(--signal-line);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+}
+
+/* ─── Floating Modal Dialog (Tier 2: Thin-Line + Lift) ─── */
+dialog.modal-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(26rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  height: fit-content;
+  overflow-y: auto;
+  padding: 1.15rem;
+  background: var(--void-2);
+  color: var(--ink);
+  border: 1px solid var(--signal-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+}
+dialog.modal-dialog::backdrop {
+  background: rgba(7, 9, 15, 0.74);
+}
+.modal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.modal-head :is(h2, h3) {
+  margin: 0;
+  font-family: var(--display-2);
+  font-size: var(--ui-lg);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.modal-head :is(h2, h3)::before {
+  display: none;
+}
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule-subtle);
+}

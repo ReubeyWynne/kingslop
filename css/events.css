@@ -140,86 +140,7 @@ html, body { overscroll-behavior-x: none; }
 .ledger a.active { color: var(--amber); }
 .ledger a.active::before { content: "\2767 "; }
 
-/* ─── Page themes — one signal hue per event ──────────── */
-/* The same manuscript night, parchment ink and oxblood rubrication on
-   every page; only the hue of the night, the signal, and the drifting
-   motes change, so each guide reads as its own world. Derived tints
-   (hairlines, glows, hover washes) are explicit rgba siblings of the
-   page's signal — same alphas as the base amber theme — and every
-   hardcoded amber in styles.css was tokenised, so a page theme is
-   just these token overrides. Home is the canonical theme — the
-   tokens in styles.css, no overrides. */
-
-@property --void { syntax: '<color>'; inherits: true; initial-value: #0B0E16; }
-@property --void-2 { syntax: '<color>'; inherits: true; initial-value: #121726; }
-@property --amber { syntax: '<color>'; inherits: true; initial-value: #F5C851; }
-@property --amber-dim { syntax: '<color>'; inherits: true; initial-value: #D3A33E; }
-@property --ember { syntax: '<color>'; inherits: true; initial-value: rgba(216, 166, 64, 0.18); }
-@property --ember-2 { syntax: '<color>'; inherits: true; initial-value: rgba(245, 200, 81, 0.11); }
-@property --ember-3 { syntax: '<color>'; inherits: true; initial-value: rgba(241, 227, 194, 0.09); }
-@property --chrome { syntax: '<color>'; inherits: true; initial-value: rgba(11, 14, 22, 0.9); }
-@property --signal-line { syntax: '<color>'; inherits: true; initial-value: rgba(245, 200, 81, 0.35); }
-@property --signal-tint { syntax: '<color>'; inherits: true; initial-value: rgba(245, 200, 81, 0.07); }
-@property --signal-glow { syntax: '<color>'; inherits: true; initial-value: rgba(245, 200, 81, 0.22); }
-@property --signal-halo { syntax: '<color>'; inherits: true; initial-value: rgba(245, 200, 81, 0.28); }
-@property --enemy { syntax: '<color>'; inherits: true; initial-value: #4E74CB; }
-@property --enemy-dim { syntax: '<color>'; inherits: true; initial-value: #3C5CA6; }
-
-:root { --theme-shift: 0.7s; }
-
-/* The transition lives on <html> because the theme blocks redeclare
-   the tokens there; every descendant inherits the animated value, so
-   the whole page moves as one. Keep the list in step with the tokens
-   a theme block may override. */
-html {
-  transition:
-    --void var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --void-2 var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --amber var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --amber-dim var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --ember var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --ember-2 var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --ember-3 var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --chrome var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --signal-line var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --signal-tint var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --signal-glow var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --signal-halo var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --enemy var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1),
-    --enemy-dim var(--theme-shift) cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-html[data-page="bearhunt"],
-html[data-page="home"]:has(.event-card[data-hover-page="bearhunt"]:is(:hover, :focus-within)) {
-  --void: #0B110C;        /* pine night — black-green        */
-  --void-2: #121B13;      /* one step up (fields)            */
-  --amber: #AEC878;       /* moss-verdigris — the hunt signal */
-  --amber-dim: #879E52;   /* deep moss — secondary            */
-  --ember: rgba(220, 208, 120, 0.18); /* golden fireflies    */
-  --ember-2: rgba(214, 200, 110, 0.11);
-  --ember-3: rgba(235, 228, 190, 0.09);
-  --chrome: rgba(11, 17, 12, 0.9);
-  --signal-line: rgba(174, 200, 120, 0.35);
-  --signal-tint: rgba(174, 200, 120, 0.07);
-  --signal-glow: rgba(174, 200, 120, 0.22);
-  --signal-halo: rgba(174, 200, 120, 0.28);
-}
-
-html[data-page="vikings"],
-html[data-page="home"]:has(.event-card[data-hover-page="vikings"]:is(:hover, :focus-within)) {
-  --void: #150D08;        /* forge night — ember brown         */
-  --void-2: #1E140D;      /* one step up (fields)             */
-  --amber: #E08A3C;       /* ember orange — the forge signal  */
-  --amber-dim: #B96A2E;   /* burnt ember — secondary           */
-  --ember: rgba(224, 138, 60, 0.16); /* ember sparks           */
-  --ember-2: rgba(214, 120, 44, 0.09);
-  --ember-3: rgba(241, 227, 194, 0.06); /* pale ash            */
-  --chrome: rgba(21, 13, 8, 0.9);
-  --signal-line: rgba(224, 138, 60, 0.35);
-  --signal-tint: rgba(224, 138, 60, 0.07);
-  --signal-glow: rgba(224, 138, 60, 0.22);
-  --signal-halo: rgba(224, 138, 60, 0.28);
-}
+/* ─── Page motes & section overrides (page themes live in css/themes.css) ─── */
 
 /* Motes move their own way: embers drift (home, default), fireflies
    rise and sway (bearhunt), ember-ash falls (vikings). Three soft dot
@@ -252,36 +173,8 @@ html[data-page="vikings"] .dust i:nth-child(3) {
   to   { background-position: 3.6vw 14.4vh; }
 }
 
-/* ─── Swordland — red vs blue, one duel ────────────────── */
-/* The event is literally red vs blue, so the duel night keeps
-   both sides in the dust: crimson motes drift one way, steel-blue
-   motes the other, a far rose layer settles the middle. This is
-   the one page that breaks the one-signal rule on purpose: the
-   sections alternate accents down the page — odd sections carry
-   duel crimson (your side), even sections (.section.blue) carry
-   the enemy steel-blue, and the .tag-them accent stays blue. */
-html[data-page="swordland"],
-html[data-page="home"]:has(.event-card[data-hover-page="swordland"]:is(:hover, :focus-within)) {
-  --void: #120A0D;        /* duel night — black-red            */
-  --void-2: #1B1115;      /* one step up (fields)              */
-  --amber: #E05555;       /* duel crimson — your side          */
-  --amber-dim: #A8443F;   /* deep red — secondary               */
-  --ember: rgba(224, 85, 85, 0.16);    /* crimson motes         */
-  --ember-2: rgba(78, 116, 203, 0.22); /* enemy steel-blue      */
-  --ember-3: rgba(224, 85, 85, 0.08);  /* far red motes         */
-  --chrome: rgba(18, 10, 13, 0.9);
-  --signal-line: rgba(224, 85, 85, 0.35);
-  --signal-tint: rgba(224, 85, 85, 0.07);
-  --signal-glow: rgba(224, 85, 85, 0.22);
-  --signal-halo: rgba(224, 85, 85, 0.28);
-  --enemy: #4E74CB;       /* the other side — sparingly        */
-  --enemy-dim: #3C5CA6;   /* deep steel — secondary blue        */
-}
-
-/* Alternate section accents: every other section runs on the
-   enemy blue instead of the duel crimson. Scoping the signal
-   tokens flips every amber accent inside the section at once —
-   carets, rubric labels, table accents, checklist numbers. */
+/* Alternate section accents in Swordland: every other section runs on the
+   enemy blue instead of the duel crimson. */
 html[data-page="swordland"] .section.blue {
   --amber: var(--enemy);
   --amber-dim: var(--enemy-dim);
@@ -289,8 +182,6 @@ html[data-page="swordland"] .section.blue {
 html[data-page="swordland"] .section.blue h2 { color: var(--enemy-dim); }
 html[data-page="swordland"] .section.blue.front h2 { color: var(--enemy); }
 
-/* Two tides drifting toward each other: crimson one way, blue
-   the other. Layer three just settles (base dust-drift). */
 html[data-page="swordland"] .dust i:nth-child(1) { animation: duel-tide 150s steps(240) infinite; }
 html[data-page="swordland"] .dust i:nth-child(2) { background-size: 150px 150px; animation: duel-tide 190s steps(240) infinite reverse; }
 html[data-page="swordland"] .dust i:nth-child(3) { animation: dust-drift 80s steps(240) infinite; }
@@ -299,28 +190,6 @@ html[data-page="swordland"] .dust i:nth-child(3) { animation: dust-drift 80s ste
   to   { background-position: 5.4vw -7.2vh; }
 }
 
-/* ─── VIP — the court's violet night ───────────────────── */
-/* The calculator page is a tool, not an event, so its world is the
-   court rather than a battlefield: a violet night, slow candlelight
-   motes, and a pale amethyst signal — the one cool signal on the
-   site, for the page that keeps the ledger. */
-html[data-page="vip"],
-html[data-page="home"]:has(.event-card[data-hover-page="vip"]:is(:hover, :focus-within)) {
-  --void: #120A1E;        /* court night — violet-black        */
-  --void-2: #1C1330;      /* one step up (fields)              */
-  --amber: #C5A3EE;       /* amethyst — the court signal       */
-  --amber-dim: #9A75C9;   /* deep violet — secondary            */
-  --ember: rgba(197, 163, 238, 0.16); /* candlelight motes      */
-  --ember-2: rgba(166, 124, 219, 0.10);
-  --ember-3: rgba(236, 226, 250, 0.08); /* pale parchment motes */
-  --chrome: rgba(18, 10, 30, 0.9);
-  --signal-line: rgba(197, 163, 238, 0.35);
-  --signal-tint: rgba(197, 163, 238, 0.07);
-  --signal-glow: rgba(197, 163, 238, 0.22);
-  --signal-halo: rgba(197, 163, 238, 0.28);
-}
-
-/* Candlelight rises slow and straight — the court's quiet dust. */
 html[data-page="vip"] .dust i:nth-child(1) { animation: candle-rise 90s steps(240) infinite; }
 html[data-page="vip"] .dust i:nth-child(2) { background-size: 200px 200px; animation: candle-rise 140s steps(240) infinite reverse; }
 html[data-page="vip"] .dust i:nth-child(3) { background-size: 300px 300px; animation: candle-rise 200s steps(240) infinite; }
@@ -329,58 +198,11 @@ html[data-page="vip"] .dust i:nth-child(3) { background-size: 300px 300px; anima
   to   { background-position: -3.6vw -10.8vh; }
 }
 
-/* ─── Battle Simulator — the war room's night ─────────── */
-/* Another tool, not an event: the page where the maths of a fight gets
-   worked out on a map table. A blue-black war-room night with a war-map
-   blue signal, cold and exact, for the page that does the arithmetic. */
-html[data-page="sim"],
-html[data-page="home"]:has(.event-card[data-hover-page="sim"]:is(:hover, :focus-within)) {
-  --void: #090C18;        /* war-room night — blue-black        */
-  --void-2: #10172A;      /* one step up (fields)              */
-  --amber: #88A8F0;       /* war-map blue — the simulator signal */
-  --amber-dim: #5D7CC2;   /* deep map blue — secondary          */
-  --rubric: #E05555;      /* rubrication red — draft marks only (oxblood is too dark on this night) */
-  --ember: rgba(136, 168, 240, 0.16); /* lamp motes on the map  */
-  --ember-2: rgba(100, 132, 210, 0.10);
-  --ember-3: rgba(241, 227, 194, 0.07); /* pale parchment motes */
-  --chrome: rgba(9, 12, 24, 0.9);
-  --signal-line: rgba(136, 168, 240, 0.35);
-  --signal-tint: rgba(136, 168, 240, 0.07);
-  --signal-glow: rgba(136, 168, 240, 0.22);
-  --signal-halo: rgba(136, 168, 240, 0.28);
-}
-
-/* Embers drift slow and straight — the war room's quiet dust. */
 html[data-page="sim"] .dust i:nth-child(1) { animation: candle-rise 90s steps(240) infinite; }
 html[data-page="sim"] .dust i:nth-child(2) { background-size: 200px 200px; animation: candle-rise 140s steps(240) infinite reverse; }
 html[data-page="sim"] .dust i:nth-child(3) { background-size: 300px 300px; animation: candle-rise 200s steps(240) infinite; }
 
-/* ─── KvK & Strongest Governor — one wheel, two crowns ─── */
-/* The event cycle: one 28-day clock on a sea night, so its signal is
-   tide jade. The Strongest Governor sections step up to crown gold, the
-   way Swordland alternates to the enemy blue. The wheel's battle weekend
-   borrows the shared --enemy red. */
-html[data-page="kvksg"],
-html[data-page="home"]:has(.event-card[data-hover-page="kvksg"]:is(:hover, :focus-within)) {
-  --void: #081315;        /* sea night — black-teal            */
-  --void-2: #0F1F1E;      /* one step up (fields)              */
-  --amber: #5FC8A6;       /* tide jade — the cycle signal      */
-  --amber-dim: #3E9A7E;   /* deep jade — secondary             */
-  --ember: rgba(95, 200, 166, 0.16); /* sea-spray motes         */
-  --ember-2: rgba(70, 168, 140, 0.10);
-  --ember-3: rgba(240, 222, 178, 0.07); /* pale gold light      */
-  --chrome: rgba(8, 19, 21, 0.9);
-  --signal-line: rgba(95, 200, 166, 0.35);
-  --signal-tint: rgba(95, 200, 166, 0.07);
-  --signal-glow: rgba(95, 200, 166, 0.22);
-  --signal-halo: rgba(95, 200, 166, 0.28);
-  --enemy: #E05555;       /* the enemy kingdom — battle red    */
-  --enemy-dim: #B04040;
-}
-
-/* Strongest Governor sections wear crown gold against the page's tide
-   jade, so the SG blocks read as the peak of the campaign. Scoping the signal tokens flips every amber accent in
-   the section at once. */
+/* Strongest Governor sections wear crown gold against Event Cycle's tide jade. */
 html[data-page="kvksg"] .section.sg {
   --amber: #F0CE7A;
   --amber-dim: #C69A4E;
@@ -388,7 +210,6 @@ html[data-page="kvksg"] .section.sg {
 html[data-page="kvksg"] .section.sg h2 { color: var(--amber-dim); }
 html[data-page="kvksg"] .section.sg.front h2 { color: var(--amber); }
 
-/* The wheel's motes rise slowly — campaign banners going up. */
 html[data-page="kvksg"] .dust i:nth-child(1) { animation: mote-rise 110s steps(240) infinite; }
 html[data-page="kvksg"] .dust i:nth-child(2) { background-size: 180px 180px; animation: mote-rise 160s steps(240) infinite reverse; }
 html[data-page="kvksg"] .dust i:nth-child(3) { background-size: 260px 260px; animation: mote-rise 210s steps(240) infinite; }
@@ -515,148 +336,6 @@ html[data-page="bearhunt"] .section-fold:not([open]) > summary h2::before {
     min-height: 2.75rem;
     align-items: center;
   }
-}
-
-/* ─── Hero gear — mithril on a steel night ─────────────── */
-html[data-page="gear"], html[data-page="home"]:has(.event-card[data-hover-page="gear"]:is(:hover, :focus-within)) {
-  --void: #08111A;        /* steel night — blue-black          */
-  --void-2: #101C27;      /* one step up (fields)              */
-  --amber: #72CBDD;       /* mithril — the smith's signal      */
-  --amber-dim: #4C9DB0;   /* tempered mithril — secondary      */
-  --ember: rgba(114, 203, 221, 0.15); /* quench sparks          */
-  --ember-2: rgba(86, 170, 190, 0.10);
-  --ember-3: rgba(236, 240, 242, 0.07);
-  --chrome: rgba(8, 17, 26, .94);
-  --signal-line: rgba(114, 203, 221, .35);
-  --signal-tint: rgba(114, 203, 221, .07);
-  --signal-glow: rgba(114, 203, 221, .22);
-  --signal-halo: rgba(114, 203, 221, .28);
-}
-
-
-/* ─── Heroes — the hall of banners ─────────────────────── */
-html[data-page="heroes"], html[data-page="home"]:has(.event-card[data-hover-page="heroes"]:is(:hover, :focus-within)) {
-  --void: #150A11;        /* hall night — wine-black           */
-  --void-2: #20121B;      /* one step up (fields)              */
-  --amber: #E68AB4;       /* banner rose — the roster signal   */
-  --amber-dim: #B5628A;   /* deep rose — secondary             */
-  --ember: rgba(230, 138, 180, 0.15); /* banner motes           */
-  --ember-2: rgba(196, 110, 152, 0.10);
-  --ember-3: rgba(241, 227, 194, 0.07);
-  --chrome: rgba(21, 10, 17, .94);
-  --signal-line: rgba(230, 138, 180, .35);
-  --signal-tint: rgba(230, 138, 180, .07);
-  --signal-glow: rgba(230, 138, 180, .22);
-  --signal-halo: rgba(230, 138, 180, .30);
-}
-
-
-/* ─── Masters — the lapis academy ──────────────────────── */
-html[data-page="masters"], html[data-page="home"]:has(.event-card[data-hover-page="masters"]:is(:hover, :focus-within)) {
-  --void: #0E0D1A;        /* academy night — ink-black indigo  */
-  --void-2: #171627;      /* one step up (fields)              */
-  --amber: #A29BF4;       /* lapis — the scholar's signal      */
-  --amber-dim: #7670C4;   /* pressed lapis — secondary         */
-  --ember: rgba(162, 155, 244, 0.15); /* lamp-lit motes        */
-  --ember-2: rgba(130, 124, 210, 0.10);
-  --ember-3: rgba(241, 227, 194, 0.07);
-  --chrome: rgba(14, 13, 26, .94);
-  --signal-line: rgba(162, 155, 244, .35);
-  --signal-tint: rgba(162, 155, 244, .07);
-  --signal-glow: rgba(162, 155, 244, .22);
-  --signal-halo: rgba(162, 155, 244, .28);
-}
-
-/* ─── Governor gear — the laurel wardrobe ──────────────── */
-html[data-page="castle"], html[data-page="home"]:has(.event-card[data-hover-page="castle"]:is(:hover, :focus-within)) {
-  --void: #0B0E16;
-  --void-2: #121726;
-  --amber: #DFAA77;
-  --amber-dim: #B9895D;
-  --chrome: rgba(11, 14, 22, .94);
-  --signal-line: rgba(223, 170, 119, .35);
-  --signal-tint: rgba(223, 170, 119, .07);
-  --signal-glow: rgba(223, 170, 119, .22);
-  --signal-halo: rgba(223, 170, 119, .28);
-}
-
-html[data-page="governor"], html[data-page="home"]:has(.event-card[data-hover-page="governor"]:is(:hover, :focus-within)) {
-  --void: #0A130C;        /* garden night — laurel-black       */
-  --void-2: #121D14;      /* one step up (fields)              */
-  --amber: #86D48A;       /* laurel green — the governor signal */
-  --amber-dim: #5FA466;   /* pressed laurel — secondary        */
-  --ember: rgba(134, 212, 138, 0.15); /* laurel motes           */
-  --ember-2: rgba(108, 180, 114, 0.10);
-  --ember-3: rgba(241, 227, 194, 0.07);
-  --chrome: rgba(10, 19, 12, .94);
-  --signal-line: rgba(134, 212, 138, .35);
-  --signal-tint: rgba(134, 212, 138, .07);
-  --signal-glow: rgba(134, 212, 138, .22);
-  --signal-halo: rgba(134, 212, 138, .28);
-}
-
-/* ─── Building requirements — the mason's sandstone ──── */
-html[data-page="buildings"], html[data-page="home"]:has(.event-card[data-hover-page="buildings"]:is(:hover, :focus-within)) {
-  --void: #15120F;        /* quarry night — dusty umber-black   */
-  --void-2: #201B16;      /* one step up (fields)              */
-  --amber: #D8B08C;       /* mason's sandstone — the build signal */
-  --amber-dim: #A9825F;   /* weathered stone — secondary        */
-  --ember: rgba(216, 176, 140, 0.15); /* stone-dust motes      */
-  --ember-2: rgba(180, 146, 112, 0.10);
-  --ember-3: rgba(241, 227, 194, 0.07);
-  --chrome: rgba(21, 18, 15, .94);
-  --signal-line: rgba(216, 176, 140, .35);
-  --signal-tint: rgba(216, 176, 140, .07);
-  --signal-glow: rgba(216, 176, 140, .22);
-  --signal-halo: rgba(216, 176, 140, .28);
-}
-
-/* ─── Research — the alchemist's orchid ─────────────── */
-html[data-page="research"], html[data-page="home"]:has(.event-card[data-hover-page="research"]:is(:hover, :focus-within)) {
-  --void: #120E16;        /* study night — ink-violet black     */
-  --void-2: #1C1622;      /* one step up (fields)              */
-  --amber: #D98FE0;       /* alchemist's orchid — the research signal */
-  --amber-dim: #A866B0;   /* faded tincture — secondary        */
-  --ember: rgba(217, 143, 224, 0.15); /* lamp-lit motes          */
-  --ember-2: rgba(168, 102, 176, 0.10);
-  --ember-3: rgba(241, 227, 194, 0.07);
-  --chrome: rgba(18, 14, 22, .94);
-  --signal-line: rgba(217, 143, 224, .35);
-  --signal-tint: rgba(217, 143, 224, .07);
-  --signal-glow: rgba(217, 143, 224, .22);
-  --signal-halo: rgba(217, 143, 224, .28);
-}
-
-/* ─── Pets — the coral Beast Cage ─────────────────────── */
-html[data-page="pets"], html[data-page="home"]:has(.event-card[data-hover-page="pets"]:is(:hover, :focus-within)) {
-  --void: #140F10;        /* den night — warm earth-black       */
-  --void-2: #1E1718;      /* one step up (fields)              */
-  --amber: #F0907A;       /* fox coral — the beast signal       */
-  --amber-dim: #BC6A58;   /* pressed coral — secondary          */
-  --ember: rgba(240, 144, 122, 0.15); /* hearth-warm motes      */
-  --ember-2: rgba(200, 120, 100, 0.10);
-  --ember-3: rgba(241, 227, 194, 0.07);
-  --chrome: rgba(20, 15, 16, .94);
-  --signal-line: rgba(240, 144, 122, .35);
-  --signal-tint: rgba(240, 144, 122, .07);
-  --signal-glow: rgba(240, 144, 122, .22);
-  --signal-halo: rgba(240, 144, 122, .28);
-}
-
-/* ─── Town Centre — the orchid storehouse ──────────────── */
-html[data-page="town"], html[data-page="home"]:has(.event-card[data-hover-page="town"]:is(:hover, :focus-within)) {
-  --void: #130C14;        /* storehouse night — orchid-black   */
-  --void-2: #1C141E;      /* one step up (fields)              */
-  --amber: #DC8FDB;       /* town-crier orchid — the signal    */
-  --amber-dim: #AC66AB;   /* pressed orchid — secondary        */
-  --ember: rgba(220, 143, 219, 0.15); /* orchid motes          */
-  --ember-2: rgba(180, 112, 180, 0.10);
-  --ember-3: rgba(241, 227, 194, 0.07);
-  --chrome: rgba(19, 12, 20, .94);
-  --signal-line: rgba(220, 143, 219, .35);
-  --signal-tint: rgba(220, 143, 219, .07);
-  --signal-glow: rgba(220, 143, 219, .22);
-  --signal-halo: rgba(220, 143, 219, .28);
 }
 
 /* ─── The guide: two notes that teach the page nav (js/site-guide.js) ───
@@ -870,22 +549,6 @@ html.contents-open { overflow: hidden; }
 .pill-rail { display: flex; align-items: center; gap: 3px; height: 7px; }
 .pill-rail i { width: 4px; height: 4px; background: var(--c); opacity: 0.45; }
 .pill-rail i.is-here { width: 6px; height: 6px; margin-inline: 1px; opacity: 1; transform: rotate(45deg); }
-.pill-rail i[data-page="home"] { --c: #F5C851; }
-.pill-rail i[data-page="kvksg"] { --c: #5FC8A6; }
-.pill-rail i[data-page="seasonal"] { --c: #CAA0F1; }
-.pill-rail i[data-page="bearhunt"] { --c: #AEC878; }
-.pill-rail i[data-page="vikings"] { --c: #E08A3C; }
-.pill-rail i[data-page="swordland"] { --c: #E05555; }
-.pill-rail i[data-page="castle"] { --c: #DFAA77; }
-.pill-rail i[data-page="vip"] { --c: #C5A3EE; }
-.pill-rail i[data-page="sim"] { --c: #88A8F0; }
-.pill-rail i[data-page="heroes"] { --c: #E68AB4; }
-.pill-rail i[data-page="masters"] { --c: #A29BF4; }
-.pill-rail i[data-page="gear"] { --c: #72CBDD; }
-.pill-rail i[data-page="governor"] { --c: #86D48A; }
-.pill-rail i[data-page="pets"] { --c: #F0907A; }
-.pill-rail i[data-page="buildings"] { --c: #D8B08C; }
-.pill-rail i[data-page="research"] { --c: #D98FE0; }
 
 @media (prefers-reduced-motion: reduce) {
   .page-contents, .page-contents :is(.contents-cover, .contents-home, .contents-group), .page-pill { transition-duration: 0s !important; transition-delay: 0s !important; }
@@ -908,5 +571,3 @@ html.contents-open { overflow: hidden; }
 .site-door-ways a:hover, .site-door-ways a:focus-visible { color: var(--ink); }
 .site-door-saved { min-height: 1.2em; font-size: var(--step--1); color: var(--ink-dim); font-style: italic; }
 .site-door .site-guide-done { justify-self: center; }
-
-html[data-page="seasonal"] { --void: #170D25; --void-2: #251535; --amber: #F5A04A; --amber-dim: #CE7534; }

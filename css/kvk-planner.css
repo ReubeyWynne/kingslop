@@ -1,13 +1,5 @@
-/* KvK planner: Herald's Brass. The event switch, the account cells and build pips, the stat
+/* KvK planner: Herald's Brass (css/themes.css). The event switch, the account cells and build pips, the stat
    values grid, the hold and stop ledgers, the plan and the stacked day bars. */
-html[data-page="kvkplan"] {
-  --void: #13130c;
-  --void-2: #1c1b13;
-  --amber: #e2d46e;
-  --amber-dim: #b0a44e;
-  --signal-line: rgba(226, 212, 110, 0.35);
-  --signal-tint: rgba(226, 212, 110, 0.07);
-}
 
 /* The event switch: two margin prompts with a hairline above, the chosen one in signal. */
 .kp-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0 var(--space-m); border: 0; padding: 0; margin: var(--space-m) 0 0; }

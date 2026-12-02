@@ -51,6 +51,8 @@ jobs:
               # Alpine and its stores, for pages whose view is declared in markup.
               - js/alpine.mjs
               - css/styles.css
+              - css/themes.css
+              - css/primitives.css
               - css/ascii.css
               - css/ascii-frames.css
               - css/ascii-frames-motion-*.css
@@ -413,6 +415,7 @@ jobs:
               - .dsh/site-guide-ui-check.cjs
               - .dsh/simulator-ui-check.cjs
               - .dsh/sim-tiers-ui-check.cjs
+              - .dsh/site-consistency-ui-check.cjs
               - '**/index.html'
               - css/**
               - js/**
@@ -532,6 +535,11 @@ jobs:
       - name: Check page navigation
         if: needs.changes.outputs.logic == 'true'
         run: node --test .dsh/page-deck-check.cjs
+      - name: Check page theme palette and design system rules
+        if: needs.changes.outputs.logic == 'true'
+        run: |
+          node .dsh/build-themes.cjs --check
+          node .dsh/design-system-check.cjs
       - name: Check ASCII animation style
         if: needs.changes.outputs.ascii == 'true'
         run: |
@@ -848,6 +856,9 @@ jobs:
       - name: Check calculator folds, icons and contents rails
         if: matrix.group == 'deck'
         run: node .dsh/calculator-consistency-ui-check.cjs
+      - name: Check site-wide chrome, themes, headings and primitives
+        if: matrix.group == 'deck'
+        run: node .dsh/site-consistency-ui-check.cjs
       - name: Check ASCII scenes frame by frame
         if: matrix.group == 'ascii-capture'
         run: |

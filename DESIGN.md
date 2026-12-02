@@ -102,25 +102,30 @@ It is deliberately **printed, not digitized**: sharp letterpress edges (1–3px 
 One warm signal hue per event, receding ink-on-night neutrals, and a rubrication red for failure. The signal's rarity is the point — it marks what's active, not decoration.
 
 ### Primary
-- **Antique Gold** (`#F5C851`, dim `#D3A33E`): the one signal on the home page — active nav, key numbers, highlights (`.hl`), rule-cell numerals, disclosure prompts, focus states, the progress fill. Dimmed for secondary signal use.
-- **The Per-Event Signals** (each page's `--amber` pair, one hue per world): **Moss-Verdigris** `#AEC878` (Bear Hunt — the hunt signal), **Ember Orange** `#E08A3C` (Vikings — the forge), **Duel Crimson** `#E05555` (Swordland — your side), **Amethyst** `#C5A3EE` (VIP — the court), **Tide Jade** `#5FC8A6` (dim `#3E9A7E`, Event Cycle — the 28-day clock on a sea night), with the **Strongest Governor** sections stepping up to **Crown Gold** `#F0CE7A` (dim `#C69A4E`), **War-Map Blue** `#88A8F0` (dim `#5D7CC2`, Simulator — the war room), **Banner Rose** `#E68AB4` (dim `#B5628A`, Heroes — the hall of banners), **Lapis** `#A29BF4` (dim `#7670C4`, Masters — the academy), **Mithril** `#72CBDD` (dim `#4C9DB0`, Hero Gear — the smith), **Laurel Green** `#86D48A` (dim `#5FA466`, Governor Gear — the governor's wardrobe), **Fox Coral** `#F0907A` (dim `#BC6A58`, Pets — the Beast Cage), **Mason's Sandstone** `#D8B08C` (dim `#A9825F`, Building requirements — the quarry), **Alchemist's Orchid** `#D98FE0` (dim `#A866B0`, Research — the study). Every page owns a hue of its own around the wheel, so no two pages look alike on the contents page or the pill; a new page takes an unused hue rather than another gold.
+- **Antique Gold** (`#F5C851`, dim `#D3A33E`): the signal on the home page and `/motifs/`.
+- **Per-Page Signals** (`_data/contents.json`, generated into `css/themes.css` by `node .dsh/build-themes.cjs`):
+  - Kingdom group: **Spring Mint** `#52DB8B` (Town Centre), **Signal Carmine** `#EE7690` (Upgrade Priority), **Glacier Teal** `#49CFCB` (Kingdom Timeline), **Island Sky** `#7DBDF0` (The Island).
+  - Events group: **Tide Jade** `#5FC8A6` (Event Cycle, with Strongest Governor sections stepping up to **Crown Gold** `#F0CE7A`), **Moss-Verdigris** `#AEC878` (Bear Hunt), **Ember Orange** `#E08A3C` (Vikings), **Duel Crimson** `#E05555` (Swordland), **Siege Citrine** `#CEE35E` (Castle Battle), **Herald's Brass** `#E2D46E` (KvK Planner), **Regal Mulberry** `#EC74CF` (Seasonal nav/pill).
+  - Heroes and battle: **Banner Rose** `#E68AB4` (Heroes), **Mithril** `#72CBDD` (Hero Gear), **Lapis** `#A29BF4` (Masters), **Fox Coral** `#F0907A` (Pets), **War-Map Blue** `#88A8F0` (Simulator).
+  - Growth: **Mason's Sandstone** `#D8B08C` (Buildings), **Alchemist's Orchid** `#D98FE0` (Research), **Laurel Green** `#86D48A` (Governor Gear), **Court Amethyst** `#C5A3EE` (VIP).
+- Every page derives `--void`, `--void-2`, `--amber-dim`, `--ember`, `--chrome`, and `--signal-*` from its single colour entry in `_data/contents.json`. Never write manual `html[data-page="..."]` theme blocks outside `css/themes.css` (except `css/seasonal.css`'s explicit Halloween and Fantasy Theater sub-themes).
 
 ### Secondary
 - **Enemy Steel-Blue** (`#4E74CB`, dim `#3C5CA6`): the other side in Swordland; **Battle Red** (`#E05555`) is the enemy kingdom in KVK. Used sparingly to name the opponent.
 
 ### Neutral
-- **Navy-Black Night** (`#0B0E16`): the ground — page background, `--void`.
-- **One Step Up** (`#121726`): `--void-2`, fields and raised surfaces behind content.
+- **Navy-Black Night** (`#0B0E16`): the ground (`--void`).
+- **One Step Up** (`#111521` base, tinted 6% per page): `--void-2`, fields and raised surfaces behind content.
 - **Kingshot Deep Navy** (`#1A2B47`): `--navy`, the deep accent.
 - **Parchment Ivory** (`#F1E3C2`): `--ink`, the prose color.
 - **Dim Ivory** (`#C7BC9D`): `--ink-dim`, secondary text.
 - **Muted Ivory** (`#9D957F`): `--ink-muted`, tertiary (≥5.4:1 on void).
-- **Rubrication Red** (`#8C3030`): `--oxblood`, failure marks and rubrication — never for the primary signal.
+- **Rubrication Red** (`#8C3030`): `--oxblood`, failure marks and rubrication, never the primary signal.
 
 ### Named Rules
-**The One Signal Rule.** Each event wears exactly one signal hue (its `--amber`). Everything active is that hue; everything else recedes to ink on night. The signal's rarity is the point — it lights the way without shouting.
+**The One Signal Rule.** Each page wears one signal hue (`--amber`). Everything active uses that hue; everything else recedes to ink on night.
 
-**The Ink-On-Night Rule.** Prose is parchment ivory on navy-black night. Never put gray text on a colored background; never use pure black or pure white.
+**The Ink-On-Night Rule.** Prose is parchment ivory on navy-black night. Never put gray text on a colored background, and never use pure black or pure white.
 
 ## Typography
 
@@ -129,88 +134,86 @@ One warm signal hue per event, receding ink-on-night neutrals, and a rubrication
 **Body Font:** Alegreya (400/700, true italic; with Georgia serif fallback) — `--body`
 **Arabic override:** Amiri body + Aref Ruqaa display (via `html[lang="ar"]`)
 
-**Character:** Roman inscriptional letterforms for display (Cinzel has **no italic**), a warm serif for prose — a manuscript read aloud in a tavern, set in stone and ink. Latin + Cyrillic covered by Alegreya/Cinzel; CJK and Thai fall back to system serif.
+**Character:** Roman inscriptional letterforms for display (Cinzel has **no italic**) and a warm serif for prose and controls. Latin and Cyrillic are covered by Alegreya and Cinzel; CJK and Thai fall back to system serif.
 
-### Hierarchy
-- **Display** (Cinzel Decorative, 700, `clamp(2.25rem, 1.05rem + 6vw, 4.8rem)` `--step-4`): page h1 heroes, `~0.03em` tracking, calibrated to fit "DEMYSTIFIED" on a 320px phone.
-- **Headline** (Cinzel, 600–700, `--step-2`/`--step-3`): h2/h3, numerals, rank titles, bar values.
-- **Title** (Cinzel, `--step-1`): rule numerals and key readouts.
-- **Body** (Alegreya, 400, `--step-0`/`--step-1`): prose, at ≤46rem measure.
-- **Label** (Alegreya 700, `--step--1`, `0.08–0.22em` tracking, uppercase): chips, tags, calc titles, gen headers, disclosure prompts — the marginalia voice.
+### Editorial Scale (`--step-*`)
+- **Display** (`--step-4`, `clamp(2.25rem, 1.05rem + 6vw, 4.8rem)`): page `h1` heroes, calibrated to fit on a 320px phone.
+- **Section Headline** (`--step-3`, `min(clamp(2.6rem, 2.4rem + 1vw, 3.5rem), 9.6vw)`): section `h2` headings.
+- **Subhead & Readouts** (`--step-2` / `--step-1`): prose `h3`, bracket ranks, rule numerals.
+- **Body** (`--step-0`, `clamp(1.2rem, 1.12rem + 0.4vw, 1.38rem)`): prose at ≤46rem measure.
+- **Gloss & Rail** (`--step--1`, `clamp(1.05rem, 0.98rem + 0.35vw, 1.2rem)`): marginal notes, TOC rail, prose tags.
+
+### Dense-UI Scale (`--ui-*`)
+Tool workspaces, tables, chips, and controls take fixed tokens from `css/styles.css` rather than ad-hoc `rem` values:
+- `--ui-kpi` (`1.55rem`): KPI strip figures and headline totals (`tabular-nums`).
+- `--ui-lg` (`1.3rem`): planner half headings (`.sheet-side > h2`, `.sheet-answer > h2`) and modal dialog titles.
+- `--ui-md` (`1rem`): inputs, selects, and primary list rows (16px floor prevents mobile browser zoom).
+- `--ui-fold` (`0.95rem`): calculator and `page-notes` disclosure summaries (`details.fold > summary`).
+- `--ui-sm` (`0.875rem`): buttons, segmented tabs, scrollable rails, chips, and table cells.
+- `--ui-xs` (`0.75rem`, minimum text floor): table column headers, field labels, and `.kicker` micro-captions.
 
 ### Named Rules
 **The Manuscript Voice Rule.** Emphasis is **bold**, never italic. Italic is reserved for the marginal-gloss voice (`.note`, `.gen-gloss`, `.egg-note`, `.forge-n`, `.paw-trophy`, `.rev`, `.d-formula`).
 
-**The Display Never Italics Rule.** Cinzel has no italic — never italicise display or headline text.
+**The Display Never Italics Rule.** Cinzel has no italic; never italicise display or headline text.
 
-**The Small-Caps Label Rule.** Labels, tags, and prompts are uppercase with wide letter-spacing; body copy stays lower-case and unhurried.
+**The Small-Caps Label Rule.** Labels, tags, and prompts are uppercase with wide letter-spacing; body copy stays lower-case.
 
 ## Layout
 
-A single centered measure column on a dark field. Everything runs inside a **46rem** (`--maxw`) prose column, so each event reads like a ruled ledger page. The page is **mobile-first**: fluid type (`--step--1`…`--step-4`), a 3rem sticky topbar with a scroll progress fill, and a TOC scrollspy rail that tracks the active section (amber + ❧).
+A single centered measure column on a dark field. Prose runs inside a **46rem** (`--maxw`) column; multi-column planners widen to their workspace frame while keeping text blocks within measure.
 
-- **Rhythm:** fluid spacing scale `--space-s/m/l/xl` (clamps that grow gently with the viewport). Sections breathe with `--space-xl` vertical padding.
-- **Topbar:** 3rem, `--chrome` translucent, brand "KINGSHOT · DEMYSTIFIED" + event switcher (`.ev-switch`) + language picker; a 3px amber progress fill along the bottom. Laid out as three CSS-grid tracks — `minmax(0, 1fr) auto minmax(0, 1fr)` — with the brand in track 1, the switcher in track 2 and the controls in track 3 (`justify-self: end`), so the switcher sits on the bar's true centre line rather than wherever `space-between` left it. Equal outer tracks mean the bar's centre is a real constraint: a track that runs out clips its own item, so nothing can spill over the controls.
-- **Sections:** each `<section>` carries an `h2::before` marker and alternates accent (`section.front`), so the ledger has visible chapters.
-- **Responsive:** ~700px breakpoint trims the brand note and tightens the rail; the event switcher holds the centre only from **1240px up**, and below that the bar drops to two tracks (masthead + controls) with the ❧ ledger drawer carrying the same links — the drawer is the compact bar's navigation, not just a phone affordance. Everything is fluid down to 320px.
+- **Rhythm:** fluid spacing scale `--space-s/m/l/xl`.
+- **Topbar:** 3rem sticky bar (`--chrome`), brand on the start track, `.ev-switch` centered from 1800px up, and compact controls on the end track (`Import`, `❧` contents trigger, language picker; `.kingdom-context` hides below 600px so the page brand fits without truncation).
+- **TOC rail:** sticky below the topbar with horizontal scroll and soft edge-fade masks when links overflow on phones.
+- **Section carets:** `.section h2::before` sits out of flow in the inline-start margin so multi-line headings stay flush left on every line.
 
 ### Named Rules
-**The Measure Rule.** Prose never exceeds 46rem. If a line would, the layout breaks, not the measure.
+**The Measure Rule.** Prose never exceeds 46rem.
 
-**The Strip Budget Rule.** The event switcher has a fixed width budget and the masthead gives way first: seven uppercase labels at the full label step are ~864px, which cannot hold a centre line on any laptop, so the strip's type is capped (`min(--step--1, 0.85rem)`) and the brand's size is capped by the room left beside it — full size above ~1740px, scaling to ~16px at 1280px. The cap is sized for the **widest strip any language produces** (550–664px: Turkish's is the longest, English's the shortest), so a long translation shrinks the masthead in every language rather than clipping it in one. Adding an eighth link, lengthening a label, or raising the strip's type re-breaks the centre line; size the strip first, then the brand.
+**The Strip Budget Rule.** The desktop event switcher caps its label type so all languages fit beside the masthead from 1800px up; below 1800px `❧` opens the full contents sheet.
 
 ## Elevation & Depth
 
-**Flat paper, lift only what floats.** The system is fundamentally flat ink-on-night: depth comes from **tonal layering** (void → void-2 fields → hairline borders), not shadows. Box-shadows and colored glows are reserved exclusively for things that physically lift off the page or carry the active signal.
+**Flat paper, lift only what floats.** Depth comes from tonal layering (`--void` → `--void-2` → `1px` hairlines), not drop shadows.
 
-- **Flat surfaces** — cards, sections, ruled data-viz: no drop shadow, depth by layering and hairlines.
-- **Floating layers** (the only things with drop shadows): hero portraits, the language menu, egg-note slips, the swipe preview, and the page pill.
-- **The signal glow** — amber `--signal-glow`/`--signal-halo`: a zero-offset inner glow + outer halo on active signal elements (hero portraits on hover). This is the "dark-glow" the detector flags; it is the system's intent, used only on the signal.
+- **Tier 0 (`--void`):** page night ground for prose, headings, and open ledgers.
+- **Tier 1 (`--void-2` + hairline, `.surface-panel`):** raised trays, dossier drawers, and secondary fields. Zero drop shadow.
+- **Tier 2 (`--shadow-float` + `1px` hairline):** reserved strictly for genuine floats (`dialog.modal-dialog`, `.lang-menu`, `.ledger`, `.page-pill`, `.import-sheet`, `.site-guide`, `.toast`, `.egg-note`, and `.hero-portrait`).
 
 ### Named Rules
-**The Flat-By-Default Rule.** Surfaces are flat at rest. A shadow or glow appears only as a response to state (hover, elevation, focus) or on a genuine float — never as ambient decoration.
+**The Flat-By-Default Rule.** Surfaces are flat at rest. Shadows appear only on genuine floats or active portrait hover halos.
 
-**The Thin-Line + Lift Rule.** Where a float exists, the hairline border (1px signal/dim) and the wide dark shadow come as a pair — a defined edge *and* a soft lift together, never one alone.
+**The Thin-Line + Lift Rule.** Every float pairs a `1px` hairline border with a dark shadow.
 
 ## Shapes
 
-Sharp and letterpress-engraved. Radius is a whisper — 1–3px — and never rounds into a card. Inputs are squared ink lines (radius 0).
-
-- **Radius scale:** `none` 0 (inputs, rule cells), `sm` 1px (flags), `md` 2px (hero portraits, tags, chips, tier badges), `lg` 3px (the language menu).
-- **Rule cells:** square (radius 0) amber numerals `3.8rem` that stamp each rule.
-- **Clipping:** `html`/`body` use overflow clipping for the dust field — the detector's clipping finding notes that positioned popovers must escape this clip deliberately.
+Sharp letterpress edges (`--radius-none` `0px` to `--radius-lg` `3px`). Inputs are squared ink lines (`0px`); buttons, chips, and segmented tabs take `2px`; menus and modal dialogs take `3px`. Circular `50%` radii are limited to small status/shared-by dots and `?` badges.
 
 ### Named Rules
-**The Sharp Edge Rule.** Radius stays 1–3px. Never round a card, a button, or a field — the world is printed, not pillowed.
+**The Sharp Edge Rule.** Radius stays 0–3px. Never pill-round a button, chip, tab, or card.
 
-## Components
+## Components (`css/primitives.css` & `/motifs/`)
 
-The system's "buttons" are **margin prompts, not button chrome** — controls read like marginalia that respond on hover, never like SaaS UI.
+Shared controls live in `css/primitives.css` and are demonstrated live on `/motifs/`. Page stylesheets compose these classes and position layout; CI (`.dsh/design-system-check.cjs`) blocks page CSS from restyling primitive chrome.
 
-### Buttons / Disclosure Prompts
-- **Style:** no button box. A disclosure is an uppercase letter-spaced prompt in amber, opened by a ❧ fleuron, with a hairline underline that appears on hover (`details summary`).
-- **Shape:** radius 0; underline-only, no fill, no border box.
-- **Hover / Focus:** color shifts amber → ink; the ❧ prompt is the affordance.
-- **One fold inside a calculator:** a disclosure that holds settings or method takes `details.fold`: the same prompt over a 1px signal hairline, at `.95rem`, the size of the How it works folds. A page class may place a fold (spacing, width of its contents) but never restyle its summary.
-- **Addressable:** every disclosure has a URL. Opening one puts its `#id` in the address bar and a link to it opens it (see "Deep links" in INTERACTIONS.md). The web already has the state model; use it rather than inventing one.
+### Buttons & Disclosures
+- **Buttons (`.btn`):** 44px minimum height, `--ui-sm`, `2px` radius, `1px` `--signal-line` outline by default. `.btn-solid` (filled `--amber` with `--void` ink) is reserved for primary modal or form commits. `.btn-prompt` renders a borderless margin prompt with a hover underline. `.btn-danger` marks destructive resets.
+- **Disclosures (`details.fold`):** uppercase `--ui-fold` prompt in `--amber` opened by `❧` over a `1px` signal hairline. Every static `<details>` has a stable `id` for deep linking.
 
-### Cards / Containers
-- **Corner Style:** cardless — the `.cards` grid has no box; cards are `h3` + prose with a `.tag` header.
-- **Background:** none (transparent on void); depth is the void-2 field behind, not a card.
-- **Shadow Strategy:** none at rest (see Elevation).
-- **Border:** hairlines only where a rule is being drawn (1px signal line), never a full card outline.
-- **Internal Padding:** `--space-l` gaps between cards, fluid.
+### Tabs & Chips
+- **Segmented tabs (`.seg-tabs`):** 2–4 equal-width choices in a `1px` hairline bar; active tab (`aria-selected="true"` or `aria-pressed="true"`) gets a `2px` `--amber` bottom rule and `--signal-tint` wash.
+- **Scrollable rail (`.tab-rail-wrap > .tab-rail`):** 5+ categories on a single underline rail with horizontal touch scroll and an inline-end fade mask.
+- **Chips (`.chip-group > .chip`):** 44px touch height, muted hairline at rest, `--amber` border + `--signal-tint` when pressed.
 
-### Inputs / Fields
-- **Style:** transparent background, `1px` bottom ink-muted rule, radius 0 — an ink line, not a field.
-- **Focus:** the bottom rule turns amber; no outline, no fill.
-- **Range:** amber accent-color, thin, wide.
+### Fields, KPI Strips, Tables & Modals
+- **Fields (`.field`):** uppercase `--ui-xs` label above either a transparent bottom-ruled `input` (`--ui-md`, `tabular-nums`) or a `--void-2` hairline `select`.
+- **KPI strip (`.kpi-strip`):** hairline-divided `<dl>` readout row in `--ui-kpi` `tabular-nums`; `[data-primary]` highlights the lead figure.
+- **Ruled tables (`.ruled-table-wrap > .ruled-table`):** uppercase `--ui-xs` headers, `--rule-subtle` row dividers, right-aligned `.num` figures that never shorten, `.sig` signal values, and `tr[data-unknown]` dashed rows.
+- **Modal dialogs (`dialog.modal-dialog`):** centered `--void-2` float with `.modal-head` and `.modal-actions`.
 
 ### Navigation
-- **Topbar:** Cinzel Decorative brand + event switcher (body serif, uppercase) + language picker; amber active + progress fill.
-- **TOC rail:** scrollspy links, uppercase `--step--1`; active = amber + "❧ " prefix.
-- **Every calculator has one:** the rail lists the page's own sections and always ends How it works · Sources & confidence.
-- **Language menu:** void-2 surface, `1px` ink-muted border, `3px` radius, `0 10px 28px` float shadow; hover/selected = amber.
+- **Topbar & TOC:** every calculator's TOC rail lists its sections and ends with `How it works · Sources & confidence`.
 
 ### Calculator frame
 - **Calculator first:** every calculator opens with the planner frame Hero gear set: the title and lede, the guest row, then yours beside the answer (`.sheet-workspace`), which become two tabs on a phone. Heroes, Masters and Pets use it for their KvK points, Masters and Pets with a chip for each master or pet you own. On Heroes, Your heroes is the whole roster (by generation and rarity, marking what you own, where you edit each copy) under Your bag, in the wider column, so a hero is shown once on the page; their directories follow below in the frame they had.

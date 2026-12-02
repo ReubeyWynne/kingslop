@@ -3,17 +3,188 @@ layout: page
 self: motifs
 ---
 
-<main class="glossary-main">
+<nav class="toc" id="toc" aria-label="Sections">
+  <a href="#primitives">Primitives</a>
+  <a href="#glossary">Motifs</a>
+</nav>
+
+<main class="glossary-main" x-data="glossaryPrimitives">
   <section class="section hero" id="top">
-    <h1>Motifs</h1>
-    <p class="lede">The marks this site uses where it would otherwise need a sentence. Each one is a class or an
-      attribute in <code>css/motifs.css</code>, and a page opts in on its own markup.</p>
+    <h1>Primitives &amp; Motifs</h1>
+    <p class="lede">The shared controls in <code>css/primitives.css</code> and the state marks in <code>css/motifs.css</code>. Pages compose these instead of styling their own buttons, tabs, fields, tables or status copy.</p>
+    <div class="glossary-theme-bar">
+      <div class="field">
+        <label for="glossary-theme">Preview page theme</label>
+        <select id="glossary-theme" x-model="page" @change="setTheme()">
+          <option value="motifs">Home (Antique Gold)</option>
+          {% for g in site.data.contents.groups %}{% for e in g.pages %}{% assign tok = site.data.pages[e.self].token %}<option value="{{ tok }}">{{ e.label }} ({{ e.colour }})</option>
+          {% endfor %}{% endfor %}
+        </select>
+      </div>
+    </div>
   </section>
 
-  <section class="section glossary" id="glossary" aria-label="Glossary">
+  <section class="section glossary" id="primitives" aria-label="Shared primitives">
+    <h2>Primitives</h2>
+
+    <article class="motif" id="primitive-buttons">
+      <h3>Buttons</h3>
+      <p>One button primitive across the site. Default actions take the 1px signal hairline; solid fill is reserved for primary modal or form commits, and secondary links use the margin-prompt underline.</p>
+      <div class="motif-demo">
+        <button type="button" class="btn">Import capture</button>
+        <button type="button" class="btn btn-solid">Save slot</button>
+        <button type="button" class="btn btn-prompt">Copy share link</button>
+        <button type="button" class="btn btn-danger">Reset</button>
+        <button type="button" class="btn" disabled>Disabled</button>
+      </div>
+      <pre><code>&lt;button type="button" class="btn"&gt;Import capture&lt;/button&gt;
+&lt;button type="button" class="btn btn-solid"&gt;Save slot&lt;/button&gt;
+&lt;button type="button" class="btn btn-prompt"&gt;Copy share link&lt;/button&gt;
+&lt;button type="button" class="btn btn-danger"&gt;Reset&lt;/button&gt;</code></pre>
+    </article>
+
+    <article class="motif" id="primitive-tabs">
+      <h3>Segmented tabs &amp; scrollable rail</h3>
+      <p>Two to four choices share a full-width segmented bar. Five or more categories sit on an underline rail that scrolls horizontally with an inline-end fade.</p>
+      <div class="motif-demo motif-demo-stack">
+        <div class="seg-tabs" role="tablist" aria-label="Event choice">
+          <button type="button" role="tab" :aria-selected="String(seg === 'kvk')" @click="seg = 'kvk'">KvK Prep</button>
+          <button type="button" role="tab" :aria-selected="String(seg === 'sg')" @click="seg = 'sg'">Strongest Gov</button>
+          <button type="button" role="tab" :aria-selected="String(seg === 'brawl')" @click="seg = 'brawl'">Brawl</button>
+        </div>
+        <div class="tab-rail-wrap">
+          <div class="tab-rail" role="tablist" aria-label="Inventory shelf">
+            <button type="button" role="tab" :aria-selected="String(rail === 'bag')" @click="rail = 'bag'">Bag</button>
+            <button type="button" role="tab" :aria-selected="String(rail === 'speed')" @click="rail = 'speed'">Speedups</button>
+            <button type="button" role="tab" :aria-selected="String(rail === 'res')" @click="rail = 'res'">Resources</button>
+            <button type="button" role="tab" :aria-selected="String(rail === 'bld')" @click="rail = 'bld'">Buildings</button>
+            <button type="button" role="tab" :aria-selected="String(rail === 'trp')" @click="rail = 'trp'">Troops</button>
+            <button type="button" role="tab" :aria-selected="String(rail === 'her')" @click="rail = 'her'">Heroes</button>
+            <button type="button" role="tab" :aria-selected="String(rail === 'mst')" @click="rail = 'mst'">Masters</button>
+          </div>
+        </div>
+      </div>
+      <pre><code>&lt;div class="seg-tabs" role="tablist"&gt;&lt;button role="tab" aria-selected="true"&gt;…&lt;/button&gt; …&lt;/div&gt;
+&lt;div class="tab-rail-wrap"&gt;&lt;div class="tab-rail" role="tablist"&gt;…&lt;/div&gt;&lt;/div&gt;</code></pre>
+    </article>
+
+    <article class="motif" id="primitive-chips">
+      <h3>Filter &amp; choice chips</h3>
+      <p>Toggleable filters keep a muted hairline at rest and light with the page’s signal tint when pressed.</p>
+      <div class="motif-demo">
+        <div class="chip-group">
+          <button type="button" class="chip" :aria-pressed="String(chips.inf)" @click="toggleChip('inf')">Infantry <small>T11</small></button>
+          <button type="button" class="chip" :aria-pressed="String(chips.cav)" @click="toggleChip('cav')">Cavalry <small>T11</small></button>
+          <button type="button" class="chip" :aria-pressed="String(chips.arc)" @click="toggleChip('arc')">Archer <small>T10</small></button>
+          <button type="button" class="chip" :aria-pressed="String(chips.lead)" @click="toggleChip('lead')">Rally lead</button>
+        </div>
+      </div>
+      <pre><code>&lt;div class="chip-group"&gt;&lt;button type="button" class="chip" aria-pressed="true"&gt;Infantry &lt;small&gt;T11&lt;/small&gt;&lt;/button&gt;&lt;/div&gt;</code></pre>
+    </article>
+
+    <article class="motif" id="primitive-fields">
+      <h3>Fields, KPI strip &amp; ruled table</h3>
+      <p>Inputs use an ink-line bottom rule in tabular numerals; selects sit on <code>--void-2</code> with a 1px signal hairline. Tables never shorten figures.</p>
+      <div class="motif-demo motif-demo-stack">
+        <div class="demo-fields">
+          <div class="field">
+            <label for="demo-field-tg">Truegold</label>
+            <input id="demo-field-tg" type="text" inputmode="numeric" value="1,420">
+          </div>
+          <div class="field">
+            <label for="demo-field-atk">Attack %</label>
+            <input id="demo-field-atk" class="ghost" type="text" placeholder="312.5%">
+          </div>
+          <div class="field">
+            <label for="demo-field-prio">Priority</label>
+            <select id="demo-field-prio">
+              <option>Bear first</option>
+              <option>KvK prep</option>
+            </select>
+          </div>
+        </div>
+        <dl class="kpi-strip">
+          <div data-primary>
+            <dt>KvK score</dt>
+            <dd>4,820,500</dd>
+          </div>
+          <div>
+            <dt>Shortfall</dt>
+            <dd>140</dd>
+          </div>
+          <div>
+            <dt>Unknown</dt>
+            <dd>?</dd>
+          </div>
+        </dl>
+        <div class="ruled-table-wrap">
+          <table class="ruled-table">
+            <thead>
+              <tr>
+                <th scope="col">Upgrade step</th>
+                <th scope="col">Material</th>
+                <th scope="col" class="num">Cost</th>
+                <th scope="col" class="num">KvK points</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Archer · Helm +0 → Red +20</th>
+                <td>Forgehammers</td>
+                <td class="num">660</td>
+                <td class="num sig">480,000</td>
+              </tr>
+              <tr data-unknown>
+                <th scope="row">Cavalry · Boots</th>
+                <td>Forgehammers</td>
+                <td class="num">—</td>
+                <td class="num">?</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <pre><code>&lt;div class="field"&gt;&lt;label&gt;…&lt;/label&gt;&lt;input …&gt;&lt;/div&gt;
+&lt;dl class="kpi-strip"&gt;&lt;div data-primary&gt;&lt;dt&gt;…&lt;/dt&gt;&lt;dd&gt;…&lt;/dd&gt;&lt;/div&gt;&lt;/dl&gt;
+&lt;div class="ruled-table-wrap"&gt;&lt;table class="ruled-table"&gt;…&lt;/table&gt;&lt;/div&gt;</code></pre>
+    </article>
+
+    <article class="motif" id="primitive-surfaces">
+      <h3>Fold, flat panel &amp; modal dialog</h3>
+      <p>Settings and method live in <code>details.fold</code>. Raised trays use <code>.surface-panel</code> with zero shadow; only genuine floats such as <code>dialog.modal-dialog</code> pair a 1px hairline with a dark lift shadow.</p>
+      <div class="motif-demo motif-demo-stack">
+        <div class="surface-panel">
+          <span class="kicker">Tier 1 · Flat surface</span>
+          <p>Sits one step above night on <code>--void-2</code> with a top hairline and no drop shadow.</p>
+        </div>
+        <details class="fold" id="primitive-fold-demo">
+          <summary>How points are calculated</summary>
+          <p>Every calculator fold shares this single summary size, tracking, fleuron marker and deep-link anchor.</p>
+        </details>
+        <div>
+          <button type="button" class="btn" @click="openModal()">Open modal dialog</button>
+        </div>
+      </div>
+      <dialog class="modal-dialog" x-ref="modal" aria-labelledby="demo-modal-title">
+        <div class="modal-head">
+          <h2 id="demo-modal-title">Overwrite active save slot?</h2>
+        </div>
+        <p>Replaces your current inventory in Slot 1 with values from this capture.</p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-prompt" @click="closeModal()">Cancel</button>
+          <button type="button" class="btn btn-solid" @click="closeModal()">Overwrite</button>
+        </div>
+      </dialog>
+      <pre><code>&lt;details class="fold" id="…"&gt;&lt;summary&gt;…&lt;/summary&gt;…&lt;/details&gt;
+&lt;dialog class="modal-dialog"&gt;&lt;div class="modal-head"&gt;&lt;h2&gt;…&lt;/h2&gt;&lt;/div&gt;…&lt;/dialog&gt;</code></pre>
+    </article>
+  </section>
+
+  <section class="section glossary" id="glossary" aria-label="Motifs">
+    <h2>Motifs</h2>
 
     <article class="motif" id="seal">
-      <h2>Saved seal</h2>
+      <h3>Saved seal</h3>
       <p>A ❧ beside anything that keeps. Solid once it’s saved, hollow while a change is waiting, struck when saving fails.</p>
       <div class="motif-demo">
         <span class="demo-pair">Saved <output class="seal" data-state="saved">Saved</output></span>
@@ -25,7 +196,7 @@ self: motifs
     </article>
 
     <article class="motif" id="shared-by">
-      <h2>Shared-by dots</h2>
+      <h3>Shared-by dots</h3>
       <p>A dot in each page’s colour, for every page that reads the same value. Tap the dots to name the pages.</p>
       <div class="motif-demo">
         <span>Town Centre level <b>25</b><details class="shared-by"><summary aria-label="Also used by 3 pages"><i data-page="buildings"></i><i data-page="gear"></i><i data-page="kvksg"></i></summary><span class="motif-names">Buildings · Hero gear · Event Cycle</span></details></span>
@@ -38,7 +209,7 @@ self: motifs
     </article>
 
     <article class="motif" id="ink">
-      <h2>Blank, zero and unknown</h2>
+      <h3>Blank, zero and unknown</h3>
       <p>An empty dotted slot hasn’t been counted. A solid 0 is none. A dim ? is unknown.</p>
       <div class="motif-demo">
         <table class="demo-table">
@@ -54,13 +225,13 @@ self: motifs
     </article>
 
     <article class="motif" id="unknown-row">
-      <h2>Unknown row</h2>
+      <h3>Unknown row</h3>
       <p>A row the result still needs keeps a dashed rule and a ? after its name.</p>
       <div class="motif-demo">
         <table class="demo-table">
           <tbody>
-            <tr><th scope="row">Infantry attack</th><td><input type="text" inputmode="decimal" value="312.4%" aria-label="Infantry attack"></td></tr>
-            <tr data-unknown><th scope="row">Squads’ attack</th><td><input type="text" inputmode="decimal" aria-label="Squads’ attack"></td></tr>
+            <tr><th scope="row">Infantry attack</th><td><input class="demo-inline-input" type="text" inputmode="decimal" value="312.4%" aria-label="Infantry attack"></td></tr>
+            <tr data-unknown><th scope="row">Squads’ attack</th><td><input class="demo-inline-input" type="text" inputmode="decimal" aria-label="Squads’ attack"></td></tr>
           </tbody>
         </table>
       </div>
@@ -69,17 +240,17 @@ self: motifs
     </article>
 
     <article class="motif" id="ghost">
-      <h2>Ghost ink</h2>
+      <h3>Ghost ink</h3>
       <p>An assumed value sits in the field in faint italic. Type your own and it turns solid.</p>
       <div class="motif-demo">
-        <label class="demo-pair">Cavalry attack <input class="ghost" type="text" inputmode="decimal" placeholder="250%"></label>
+        <label class="demo-pair">Cavalry attack <input class="ghost demo-inline-input" type="text" inputmode="decimal" placeholder="250%"></label>
       </div>
       <pre><code>&lt;input class="ghost" placeholder="250%"&gt;</code></pre>
       <p class="motif-replaces">Replaces “Using a typical generation 4 Bonus Overview until you enter yours”.</p>
     </article>
 
     <article class="motif" id="open-total">
-      <h2>Open-ended total</h2>
+      <h3>Open-ended total</h3>
       <p>A total that’s still missing something trails a +?, and what it’s waiting for follows.</p>
       <div class="motif-demo">
         <div><output class="demo-total" data-open>41,200</output>
@@ -91,7 +262,7 @@ self: motifs
     </article>
 
     <article class="motif" id="inputs">
-      <h2>Inputs</h2>
+      <h3>Inputs</h3>
       <p>What a result is worked out from, as a row of chips, each a link to where it’s filled in. A solid chip is in, a ◇ chip has a typical value standing in for it, and a dashed chip with a ? is missing.</p>
       <div class="motif-demo">
         <ul class="inputs"><li data-have="yes"><a href="#inputs">Heroes</a></li><li data-have="est"><a href="#inputs">Bonus Overview</a></li><li data-have="no"><a href="#inputs">Hero gear</a></li></ul>
@@ -103,7 +274,7 @@ self: motifs
     </article>
 
     <article class="motif" id="provisional">
-      <h2>Provisional result</h2>
+      <h3>Provisional result</h3>
       <p>A result worked out while something it needs is still missing keeps a dashed frame. What stands in is named under its ◇, and what’s missing follows as ? marks.</p>
       <div class="motif-demo">
         <div class="demo-provisional" data-provisional><output class="demo-total" data-open>29.6M</output><details class="src" data-src="est"><summary aria-label="Estimate"></summary><span class="motif-names">Bonus Overview</span></details>
@@ -117,13 +288,13 @@ self: motifs
     </article>
 
     <article class="motif" id="loose-leaf">
-      <h2>Loose leaf</h2>
+      <h3>Loose leaf</h3>
       <p>Someone else’s sheet, or one opened from a link, is a torn ruled leaf. It never looks like your own ledger.</p>
       <div class="motif-demo">
         <div class="loose-leaf">
           <b>Kael’s hero gear</b>
           <p>Helm 6 · Gloves 5 · Chest 6 · Boots 4</p>
-          <button type="button" class="demo-button">Keep a copy</button>
+          <button type="button" class="btn">Keep a copy</button>
         </div>
       </div>
       <pre><code>&lt;div class="loose-leaf"&gt;…&lt;/div&gt;</code></pre>
@@ -131,7 +302,7 @@ self: motifs
     </article>
 
     <article class="motif" id="inkwell">
-      <h2>Ink-well</h2>
+      <h3>Ink-well</h3>
       <p>A value you can change has a dashed underline, and with a mouse an ink-well pointer.</p>
       <div class="motif-demo">
         <span class="demo-pair">Helm <button type="button" class="inkwell" x-data="glossaryLevel(6)" @click="bump()">Lv <span x-text="level">6</span></button></span>
@@ -142,7 +313,7 @@ self: motifs
     </article>
 
     <article class="motif" id="best-day">
-      <h2>Best-day mark</h2>
+      <h3>Best-day mark</h3>
       <p>On a day strip, the day an item scores most carries the ❧.</p>
       <div class="motif-demo">
         <div><span class="demo-label">Speedups</span>
@@ -153,7 +324,7 @@ self: motifs
     </article>
 
     <article class="motif" id="sources">
-      <h2>Source marks</h2>
+      <h3>Source marks</h3>
       <p>A small mark on a number. ◆ is one source, ◆◆ is two that agree, and ◇ is a community estimate. Tap a mark to name its sources.</p>
       <div class="motif-demo">
         <span class="demo-pair">Attack <b>1,240</b><details class="src" data-src="1"><summary aria-label="One source"></summary><span class="motif-names">Kingshot Optimizer</span></details></span>
@@ -167,7 +338,7 @@ self: motifs
     </article>
 
     <article class="motif" id="example">
-      <h2>Example stamp</h2>
+      <h3>Example stamp</h3>
       <p>Sample data carries a faint stamp until your own replaces it.</p>
       <div class="motif-demo">
         <table class="demo-table" data-example="Example">
@@ -183,11 +354,11 @@ self: motifs
     </article>
 
     <article class="motif" id="undo">
-      <h2>Undo in the toast</h2>
+      <h3>Undo in the toast</h3>
       <p>A reset or an apply says what it did and offers its own undo.</p>
-      <div class="motif-demo motif-demo-stack" x-data="glossaryReset">
+      <div class="motif-demo motif-demo-start" x-data="glossaryReset">
         <p class="demo-gear">Hero gear: <output x-text="gear">12 pieces set</output></p>
-        <button type="button" class="demo-button" @click="reset()">Reset</button>
+        <button type="button" class="btn" @click="reset()">Reset</button>
         <div class="toast" role="status" :hidden="!toast" hidden><span>Reset 12 pieces.</span><button type="button" class="undo" @click="undo()">Undo</button></div>
       </div>
       <pre><code>&lt;div class="toast" role="status"&gt;
@@ -197,17 +368,17 @@ self: motifs
     </article>
 
     <article class="motif" id="share">
-      <h2>Share-link preview</h2>
+      <h3>Share-link preview</h3>
       <p>Beside a share button, a chip for each thing the link carries. A struck chip stays behind.</p>
       <div class="motif-demo">
-        <span><button type="button" class="demo-button">Copy link</button><ul class="carries"><li>goal</li><li>your levels</li><li data-off>notes</li></ul></span>
+        <span><button type="button" class="btn">Copy link</button><ul class="carries"><li>goal</li><li>your levels</li><li data-off>notes</li></ul></span>
       </div>
       <pre><code>&lt;ul class="carries"&gt;&lt;li&gt;goal&lt;/li&gt; … &lt;li data-off&gt;notes&lt;/li&gt;&lt;/ul&gt;</code></pre>
       <p class="motif-replaces">Replaces “A plain link opens the goal with each reader’s own levels” and “Copy share link sends exactly what you see”.</p>
     </article>
 
     <article class="motif" id="explainer">
-      <h2>Explainer</h2>
+      <h3>Explainer</h3>
       <p>When the game needs showing, a small ? link opens the steps, each a picture with one line. It’s a card on a wide screen and a sheet from the bottom on a phone.</p>
       <div class="motif-demo">
         <button type="button" class="explain" popovertarget="demo-explainer">Which screenshots?</button>

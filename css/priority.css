@@ -1,12 +1,4 @@
-/* Upgrade priority: the stage rail, the role choice, the ranked steps and the ladders. */
-html[data-page="priority"] {
-  --void: #120d17;
-  --void-2: #1b1421;
-  --amber: #dd8fd6;
-  --amber-dim: #ae6aa8;
-  --signal-line: rgba(221, 143, 214, 0.35);
-  --signal-tint: rgba(221, 143, 214, 0.07);
-}
+/* Upgrade priority: the stage rail, the role choice, the ranked steps and the ladders (theme in css/themes.css). */
 .priority-status { color: var(--ink); }
 .priority-stages { list-style: none; padding: 0; margin-block: var(--space-m); display: grid; gap: 0; }
 .priority-stage { position: relative; border-inline-start: 1px solid var(--ink-muted); padding: 0 0 var(--space-s) var(--space-m); }

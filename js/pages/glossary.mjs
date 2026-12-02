@@ -1,7 +1,5 @@
-/* The motif glossary (/motifs/): the few specimens that answer a click. motifs/index.html
-   binds an ink-well to x-data="glossaryLevel(n)", which counts 1 to 10 and round again, and
-   the undo specimen to x-data="glossaryReset": Reset clears the gear and opens the toast for
-   six seconds, Undo puts the gear back. The page is English only. */
+/* The motif and primitive glossary (/motifs/): interactive specimens for ink-wells,
+   undo toasts, segmented tabs, rails, chips, modal dialogs, and live page themes. */
 import { Alpine } from '../alpine.mjs';
 
 Alpine.data('glossaryLevel', start => ({
@@ -18,4 +16,23 @@ Alpine.data('glossaryReset', () => ({
     this.timer = setTimeout(() => { this.toast = false; }, 6000);
   },
   undo() { this.set = true; this.toast = false; clearTimeout(this.timer); }
+}));
+
+Alpine.data('glossaryPrimitives', () => ({
+  page: 'motifs',
+  seg: 'kvk',
+  rail: 'bag',
+  chips: { inf: true, cav: false, arc: false, lead: false },
+  setTheme() {
+    document.documentElement.setAttribute('data-page', this.page);
+  },
+  toggleChip(key) {
+    this.chips[key] = !this.chips[key];
+  },
+  openModal() {
+    this.$refs.modal?.showModal();
+  },
+  closeModal() {
+    this.$refs.modal?.close();
+  }
 }));
