@@ -1,25 +1,6 @@
-/* The Island: one isometric board with no toolbar. Controls appear where the player is
+/* The Island: one isometric board with no toolbar (theme in css/themes.css). Controls appear where the player is
    looking: a card on tapped ground, actions on a tapped piece, one strip at the foot that
    holds undo and recent pieces, or the loaded brush, or the drop-to-remove target. */
-
-/* ─── Shallows — the island's signal ─────────────────── */
-html[data-page="island"] {
-  --void: #0A1018;        /* sea night                          */
-  --void-2: #111A26;      /* one step up (fields)              */
-  --amber: #7DBDF0;       /* shallows blue — the island signal  */
-  --amber-dim: #5A93C4;   /* deeper water — secondary          */
-  --ember: rgba(125, 189, 240, 0.14);
-  --ember-2: rgba(95, 150, 200, 0.09);
-  --ember-3: rgba(241, 227, 194, 0.07);
-  --chrome: rgba(10, 16, 24, .94);
-  --signal-line: rgba(125, 189, 240, .35);
-  --signal-tint: rgba(125, 189, 240, .08);
-  --signal-glow: rgba(125, 189, 240, .22);
-  --signal-halo: rgba(125, 189, 240, .28);
-  --island-sea: #1772B0;
-  --island-warn: #E07A6A;
-  --island-tap: 2.75rem;
-}
 
 .island-page .note { color: var(--ink-dim); font-style: italic; font-size: var(--step--1); }
 

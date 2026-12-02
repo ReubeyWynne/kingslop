@@ -5,9 +5,9 @@
     {
       "key": "kingdom", "labelKey": "nav.group.kingdom", "label": "Your kingdom", "noteKey": "nav.note.kingdom", "note": "what you own and what to build next",
       "pages": [
-        { "self": "town", "tail": "town-centre/", "labelKey": "town.nav", "label": "Town Centre", "ledeKey": "nav.lede.town", "lede": "your inventory, your saves, and the event points they can score.", "colour": "#DC8FDB", "feature": true },
-        { "self": "priority", "tail": "upgrade-priority/", "labelKey": "priority.title", "label": "Upgrade priority", "ledeKey": "nav.lede.priority", "lede": "the next upgrade worth your resources.", "colour": "#DD8FD6" },
-        { "self": "kingdom", "tail": "kingdom-timeline/", "labelKey": "kingdom.title", "label": "Kingdom timeline", "ledeKey": "nav.lede.kingdom", "lede": "find your kingdom’s chapter and what it has unlocked.", "colour": "#A3C9DA" },
+        { "self": "town", "tail": "town-centre/", "labelKey": "town.nav", "label": "Town Centre", "ledeKey": "nav.lede.town", "lede": "your inventory, your saves, and the event points they can score.", "colour": "#52DB8B", "feature": true },
+        { "self": "priority", "tail": "upgrade-priority/", "labelKey": "priority.title", "label": "Upgrade priority", "ledeKey": "nav.lede.priority", "lede": "the next upgrade worth your resources.", "colour": "#EE7690" },
+        { "self": "kingdom", "tail": "kingdom-timeline/", "labelKey": "kingdom.title", "label": "Kingdom timeline", "ledeKey": "nav.lede.kingdom", "lede": "find your kingdom’s chapter and what it has unlocked.", "colour": "#49CFCB" },
         { "self": "island", "tail": "island/", "labelKey": "import.island.title", "label": "The Island", "ledeKey": "nav.lede.island", "lede": "lay out your island and track its decorations.", "colour": "#7DBDF0" }
       ]
     },
@@ -18,9 +18,9 @@
         { "self": "bear", "tail": "bear-hunt/", "labelKey": "ev.switch.bear", "label": "Bear Hunt", "ledeKey": "ev.deck.lede.bear", "lede": "build your marches, fill rallies, and run the hunt.", "colour": "#AEC878" },
         { "self": "vikings", "tail": "vikings-vengeance/", "labelKey": "ev.switch.vikings", "label": "Vikings", "ledeKey": "ev.deck.lede.vikings", "lede": "empty your city, reinforce others, and plan the HQ waves.", "colour": "#E08A3C" },
         { "self": "swordland", "tail": "swordland-showdown/", "labelKey": "ev.switch.swordland", "label": "Swordland", "ledeKey": "ev.deck.lede.swordland", "lede": "aim for 180,000 and plan your match.", "colour": "#E05555" },
-        { "self": "castle", "tail": "castle-battle/", "labelKey": "castle.nav", "label": "Castle", "ledeKey": "castle.deck.lede", "lede": "take the castle, keep it reinforced, and hold it.", "colour": "#DFAA77" },
+        { "self": "castle", "tail": "castle-battle/", "labelKey": "castle.nav", "label": "Castle", "ledeKey": "castle.deck.lede", "lede": "take the castle, keep it reinforced, and hold it.", "colour": "#CEE35E" },
         { "self": "kvkplan", "tail": "kvk-planner/", "labelKey": "kvkp.title", "label": "KvK planner", "ledeKey": "nav.lede.kvkplan", "lede": "the moves that build your account and score in KvK.", "colour": "#E2D46E" },
-        { "self": "seasonal", "tail": "seasonal/", "labelKey": "seasonal.nav", "label": "Seasonal", "ledeKey": "seasonal.lede", "lede": "what your Fantasy Theater amulets are worth.", "colour": "#CAA0F1" }
+        { "self": "seasonal", "tail": "seasonal/", "labelKey": "seasonal.nav", "label": "Seasonal", "ledeKey": "seasonal.lede", "lede": "what your Fantasy Theater amulets are worth.", "colour": "#EC74CF" }
       ]
     },
     {

@@ -39,6 +39,10 @@ node_modules/
 !.dsh/screen-import-corpus-check.cjs
 !.dsh/screen-import-global-check.cjs
 !.dsh/screen-import-guide-check.cjs
+!.dsh/build-themes.cjs
+!.dsh/design-system-check.cjs
+!.dsh/design-baseline.json
+!.dsh/site-consistency-ui-check.cjs
 !.dsh/import-fixtures/
 .dsh/import-fixtures/*
 !.dsh/import-fixtures/community/

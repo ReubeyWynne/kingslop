@@ -133,8 +133,6 @@ html[data-page="buildings"] .hero h1 { font-size: clamp(2rem, 7vw, 3.6rem); }
 /* Your levels: the saved seal, then a dot for each page that reads them. */
 .reqs-saved { display: flex; align-items: center; gap: .1rem; margin: 0 0 var(--space-s); }
 .reqs-saved[hidden] { display: none; }
-.reqs-saved i[data-page="town"] { --hue: #DC8FDB; }
-.reqs-saved i[data-page="priority"] { --hue: #DD8FD6; }
 /* A guest sheet is a loose leaf: its cards keep their own spacing. */
 .reqs-levels.loose-leaf { line-height: inherit; margin-block: var(--space-s); }
 .reqs-copy { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem 0; }

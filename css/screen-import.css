@@ -1,13 +1,13 @@
 /* The shared header trigger and its fixed workspace. Only the review body scrolls. */
 .import-launch {
   position: relative;
-  min-block-size: 2rem;
-  padding: 0.2rem 0.55rem;
+  min-block-size: 1.9rem;
+  padding: 0.2rem 0.5rem;
   border: 1px solid var(--amber-dim);
-  border-radius: 2px;
+  border-radius: var(--radius-md, 2px);
   background: transparent;
   color: var(--amber);
-  font: 700 var(--step--1) / 1.1 var(--body);
+  font: 700 var(--ui-sm, 0.875rem) / 1.1 var(--body);
   cursor: pointer;
   white-space: nowrap;
 }

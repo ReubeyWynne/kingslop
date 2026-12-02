@@ -14,7 +14,7 @@ const pages = JSON.parse(read('_data/pages.json'));
 const contents = JSON.parse(read('_data/contents.json'));
 const entries = [contents.home, ...contents.groups.flatMap(g => g.pages)];
 const source = read('js/page-deck.js');
-const css = read('css/events.css');
+const css = read('css/events.css') + '\n' + read('css/themes.css');
 
 function dictionary(lang) {
   const sandbox = { window: {} };
