@@ -28,6 +28,7 @@
   // Icon signatures (ScreenImport.signature): 10 × 8 cells of mean RGB, one hex digit per
   // channel, row by row. Extracted from the fixtures by
   // `node .dsh/import-signatures.cjs backpack-items …`; the comment names the tile they came from.
+  // A widget chest also has a `mark`: the signature of its season digit (mark() below), from the same tile.
   var REFS = [
     // other-a2, tile 14
     { id: 'masters-manuscript', label: "Master's Manuscript", sig: 'd82d82d82862a84a71b71d82d82d82d82d82d8245757a986da2b92a72c72e83e83a7346b47c57d68caa6db3cb5e93e9356746b997a9679b69fbb6ca3e9497546b789986cb3dd469e6ae983b7355646b78aba4cb579c59d7bda73752a8377657c57d68c58f58d58bc84651764971a82986779a969aa555ea5' },
@@ -48,11 +49,14 @@
     // resources-a, tile 0
     { id: 'truegold', label: 'Truegold', sig: 'd82d82d72a62852751751851961d82d82a62862a74b85ca6dc8963852c72b73b85b83b83b84c94c95ca5ca6a84a73864975b96edbfecfdafc8ca6a74a74975864974dc9fd9ec8eb7c96a74963b96864864cb8ec9ec8da6b95b73a73864b97753b96ec8eb7ca6b96b84b84653ca7b96a85da7da6b95a84b84' },
     // other-d1, tile 8
-    { id: 'hero-widget-chest-gen1', label: 'Gen 1 widget chest', sig: 'c71973b94568679ee789946cdc5c82852457ee78bc48fcb8dc937faa9b9455627dab8bc89bcba9fe8bcbccbcb646938f689ed6ec6ed6ca7a98a99a7446938d755657657548337555987b85766567754653975642853a85997877b74854c95a74874743862b96998a86d95976976a86766b88bbc8ce78b98a' },
+    { id: 'hero-widget-chest-gen1', label: 'Gen 1 widget chest', sig: 'c71973b94568679ee789946cdc5c82852457ee78bc48fcb8dc937faa9b9455627dab8bc89bcba9fe8bcbccbcb646938f689ed6ec6ed6ca7a98a99a7446938d755657657548337555987b85766567754653975642853a85997877b74854c95a74874743862b96998a86d95976976a86766b88bbc8ce78b98a',
+      mark: 'c71c71d71d71c71c71d71d71d71c71d71d71d71d71d71c71c71d71d71d71d71b61a61951851b93a93983851b62741642753a84cb6ca5da4ec5dd7997643654556446764ee8ff8ff8ff8ff865435925b25a369864ed7ff8ff8ff845826b26b36c38d479864ed7ff8ff825a25b27d38f38e3ae469975ed8dc7' },
     // other-d1, tile 7
-    { id: 'hero-widget-chest-gen2', label: 'Gen 2 widget chest', sig: 'a94763aa566756aee79aa36cdc5b83b92543a8368848fbb9dd847f9a9b94a71752c818859bcbb9fe8ccbddbcc735828e578ed6dc6ec6ba798798897456938d755a85658657779775bbbd84765567974973875776973cb8cb9c83b74754ba5973863877863a97999b96a95766556a96b85b88bcc8ce68b88a' },
+    { id: 'hero-widget-chest-gen2', label: 'Gen 2 widget chest', sig: 'a94763aa566756aee79aa36cdc5b83b92543a8368848fbb9dd847f9a9b94a71752c818859bcbb9fe8ccbddbcc735828e578ed6dc6ec6ba798798897456938d755a85658657779775bbbd84765567974973875776973cb8cb9c83b74754ba5973863877863a97999b96a95766556a96b85b88bcc8ce68b88a',
+      mark: 'd71d71d71d71d71d71d71d71d71d71b71c71d71d71d71c71c71b71c71c71aa4984752641652884a94aa5aa5873884cc6995221763ba5884774cc6ff7982541221335433a95cb6542a82ec4ea2ea2d92210258431740d92ea2972a60e90e91420641e91e90d81a60850b81761444135961c92c92c92c92c92' },
     // other-d1, tile 6
-    { id: 'hero-widget-chest-gen3', label: 'Gen 3 widget chest', sig: '994763aa556756aed79aa36ccb5c93b92433b8267848fba9dd837f999ba4a71752b719969bcba9fe8ccbdcbdc735828e579ed6dc6ed6b96a86988a7446838d755643853656961c91b91d83666557853961851862c91eb2a72b82754766874a72a84b84b72c82988b96963975976b94a74966bcc9ce68b88a' }
+    { id: 'hero-widget-chest-gen3', label: 'Gen 3 widget chest', sig: '994763aa556756aed79aa36ccb5c93b92433b8267848fba9dd837f999ba4a71752b719969bcba9fe8ccbdcbdc735828e579ed6dc6ed6b96a86988a7446838d755643853656961c91b91d83666557853961851862c91eb2a72b82754766874a72a84b84b72c82988b96963975976b94a74966bcc9ce68b88a',
+      mark: 'd71d71d71d71d71d71d71d71d71d71c71c71d71d71c71c71b71b71c71d71a94763641741863994aa5aa5994752a95cc6221221aa5994774994ee7dc6762220333347212862b93c92ec3a82ea2ea2741124135541862872d92ea2c70e90950111961961751851d91d91a71542146135862c92c92c92a71641' }
   ];
   var MATCH = 0.085, MARGIN = 0.02;
 
@@ -95,30 +99,37 @@
     }).length >= 2;
   }
 
-  // The chest art is similar across generations. Require the top left of
-  // the icon, where the season badge is drawn, to match independently.
-  function badge(sig) { return sig.slice(0, 15) + sig.slice(30, 45) + sig.slice(60, 75); }
+  // The chest art is similar across generations. The season mark (S2, S3)
+  // at the top left of the tile tells them apart: its digit area is compared
+  // on its own. In the original icon signature the mark's top is cut off and
+  // the S2 and S3 captures differ by only 0.006 there; the digit area alone
+  // separates them by 0.06.
+  var MARK = 0.05, MARK_GAP = 0.03;
+  function mark(px, tile) {
+    return S.signature(px, { x: tile.x + tile.w * 0.19, y: tile.y + tile.h * 0.1, w: tile.w * 0.18, h: tile.h * 0.24 });
+  }
   function matches(px, tools, tiles) {
     var refs = S.refsWith(REFS, tools.art && tools.art.refs && tools.art.refs.backpack);
-    var signs = new Map(), chests = refs.filter(function (ref) { return /^hero-widget-chest-gen\d+$/.test(ref.id); })
-      .map(function (ref) { return { id: ref.id, label: ref.label, sig: badge(ref.sig) }; });
-    var scanned = S.matchTiles(tiles, function (tile) {
-      var sig = signature(px, tile); signs.set(tile, sig); return sig;
-    }, refs, MATCH, MARGIN);
+    var chests = refs.filter(function (ref) { return /^hero-widget-chest-gen\d+$/.test(ref.id) && ref.mark; })
+      .map(function (ref) { return { id: ref.id, label: ref.label, sig: ref.mark }; });
+    var scanned = S.matchTiles(tiles, function (tile) { return signature(px, tile); }, refs, MATCH, MARGIN);
     var found = scanned.found.filter(function (f) {
       if (!/^hero-widget-chest-gen\d+$/.test(f.match.id)) return true;
-      // The labelled S2/S3 captures have only 0.018 separation in this small region.
-      var mark = S.identify(badge(signs.get(f.tile)), chests, 0.045, 0.012);
-      return mark && mark.id === f.match.id;
+      var seen = S.identify(mark(px, f.tile), chests, MARK, MARK_GAP);
+      return seen && seen.id === f.match.id;
     });
     return { found: found, ambiguous: scanned.ambiguous || found.length !== scanned.found.length };
   }
 
   function count(words) {
-    // Ignore an isolated mark from the icon only when it is clearly
-    // separated from all the numeric text to its right.
+    // Specks at the icon's edge can read as a small "1" beside the count. Count
+    // digits share one height, so a numeric word under 60% of the tallest is dropped.
+    var tallest = Math.max.apply(null, words.map(function (b) { return b.h; }).concat(0));
+    words = words.filter(function (b) { return b.h >= tallest * 0.6 || !/\d/.test(T.normalise(b.text)); });
     var first = words.find(function (b) { return /\d/.test(T.normalise(b.text)); });
     if (!first) return null;
+    // Ignore an isolated mark from the icon only when it is clearly
+    // separated from all the numeric text to its right.
     words = words.filter(function (b) { return first.x - b.x - b.w <= Math.max(b.h, first.h) * 0.75; });
     for (var i = 1; i < words.length; i++) {
       var a = words[i - 1], b = words[i], height = Math.max(a.h, b.h);
