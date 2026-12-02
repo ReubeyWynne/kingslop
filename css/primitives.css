@@ -25,6 +25,7 @@
   justify-content: center;
   gap: 0.35rem;
   min-height: 44px;
+  max-width: 100%;
   padding: 0.4rem 0.75rem;
   background: transparent;
   color: var(--amber);
@@ -35,8 +36,8 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   line-height: 1.15;
+  text-align: center;
   text-decoration: none;
-  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -87,15 +88,17 @@
 .seg-tabs {
   display: flex;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--signal-line);
   border-radius: var(--radius-md);
   background: transparent;
 }
 .seg-tabs > :is(button, a) {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 44px;
-  padding: 0.45rem 0.6rem;
+  padding: 0.45rem 0.5rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -108,10 +111,9 @@
   font-size: var(--ui-sm);
   font-weight: 700;
   line-height: 1.15;
+  text-align: center;
   text-decoration: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
   cursor: pointer;
   transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -130,26 +132,26 @@
 /* ─── Scrollable Underline Rail (.tab-rail-wrap > .tab-rail, 5+ choices) ─── */
 .tab-rail-wrap {
   position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   border-bottom: 1px solid var(--signal-line);
-}
-.tab-rail-wrap::after {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  width: 1.75rem;
-  background: linear-gradient(90deg, transparent, var(--void));
-}
-html[dir="rtl"] .tab-rail-wrap::after {
-  background: linear-gradient(270deg, transparent, var(--void));
 }
 .tab-rail {
   display: flex;
   gap: 0.25rem;
-  padding-inline-end: 1.5rem;
+  min-width: 0;
+  max-width: 100%;
+  padding-inline-end: 1.75rem;
   overflow-x: auto;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
+}
+html[dir="rtl"] .tab-rail {
+  -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 2rem), transparent);
+          mask-image: linear-gradient(270deg, #000 calc(100% - 2rem), transparent);
 }
 .tab-rail::-webkit-scrollbar { display: none; }
 .tab-rail > :is(button, a) {
@@ -179,6 +181,8 @@ html[dir="rtl"] .tab-rail-wrap::after {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
   border: 0;
   padding: 0;
   margin: 0;
@@ -188,7 +192,8 @@ html[dir="rtl"] .tab-rail-wrap::after {
   align-items: center;
   gap: 0.35rem;
   min-height: 44px;
-  padding: 0.35rem 0.75rem;
+  max-width: 100%;
+  padding: 0.35rem 0.7rem;
   background: transparent;
   color: var(--ink-dim);
   border: 1px solid var(--rule-muted);
@@ -196,7 +201,6 @@ html[dir="rtl"] .tab-rail-wrap::after {
   font-family: var(--body);
   font-size: var(--ui-sm);
   font-weight: 600;
-  white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
@@ -226,6 +230,7 @@ html[dir="rtl"] .tab-rail-wrap::after {
   display: grid;
   gap: 0.2rem;
   min-width: 0;
+  max-width: 100%;
 }
 .field > :is(label, span, .field-label) {
   font-family: var(--body);
@@ -289,7 +294,10 @@ html[dir="rtl"] .tab-rail-wrap::after {
 /* ─── KPI Readout Strip (.kpi-strip) ───────────────────── */
 .kpi-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   border-block: 1px solid var(--signal-line);
   margin: 0;
 }
@@ -316,6 +324,7 @@ html[dir="rtl"] .tab-rail-wrap::after {
   line-height: 1.15;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .kpi-strip > [data-primary] {
   background: var(--signal-tint);
@@ -324,10 +333,37 @@ html[dir="rtl"] .tab-rail-wrap::after {
 .kpi-strip > [data-primary] dd {
   color: var(--amber);
 }
+@media (max-width: 520px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kpi-strip > div + div {
+    border-inline-start: 0;
+  }
+  .kpi-strip:has(> [data-primary]) > [data-primary] {
+    grid-column: 1 / -1;
+  }
+  .kpi-strip:has(> [data-primary]) > div:not([data-primary]):nth-child(odd) {
+    border-inline-start: 1px solid var(--rule-subtle);
+  }
+  .kpi-strip:has(> [data-primary]) > div:not([data-primary]):nth-child(n + 4) {
+    border-top: 1px solid var(--rule-subtle);
+  }
+  .kpi-strip:not(:has(> [data-primary])) > div:nth-child(even) {
+    border-inline-start: 1px solid var(--rule-subtle);
+  }
+  .kpi-strip:not(:has(> [data-primary])) > div:nth-child(n + 3) {
+    border-top: 1px solid var(--rule-subtle);
+  }
+}
 
 /* ─── Ruled Tables (.ruled-table-wrap > .ruled-table) ──── */
 .ruled-table-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .ruled-table {
   width: 100%;
@@ -349,12 +385,12 @@ html[dir="rtl"] .tab-rail-wrap::after {
   text-transform: uppercase;
   color: var(--ink-muted);
   text-align: start;
-  padding: 0.45rem 0.6rem 0.45rem 0;
+  padding: 0.45rem 0.55rem 0.45rem 0;
   border-bottom: 1px solid var(--signal-line);
   white-space: nowrap;
 }
 .ruled-table :is(tbody, tfoot) :is(th, td) {
-  padding: 0.45rem 0.6rem 0.45rem 0;
+  padding: 0.45rem 0.55rem 0.45rem 0;
   border-bottom: 1px solid var(--rule-subtle);
   text-align: start;
   font-weight: 400;
@@ -372,7 +408,31 @@ html[dir="rtl"] .tab-rail-wrap::after {
 .ruled-table .num {
   text-align: end;
   white-space: nowrap;
+  padding-inline-start: 0.45rem;
+}
+.ruled-table :is(th, td):last-child {
   padding-inline-end: 0;
+}
+@media (max-width: 520px) {
+  .ruled-table thead th {
+    padding: 0.4rem 0.4rem 0.4rem 0;
+    white-space: normal;
+  }
+  .ruled-table thead th.num {
+    padding-inline: 0.45rem 0.4rem;
+  }
+  .ruled-table thead th:last-child {
+    padding-inline-end: 0;
+  }
+  .ruled-table :is(tbody, tfoot) :is(th, td) {
+    padding: 0.4rem 0.4rem 0.4rem 0;
+  }
+  .ruled-table :is(tbody, tfoot) .num {
+    padding-inline: 0.45rem 0.4rem;
+  }
+  .ruled-table :is(tbody, tfoot) :is(th, td):last-child {
+    padding-inline-end: 0;
+  }
 }
 .ruled-table .sig {
   color: var(--amber);
@@ -381,6 +441,8 @@ html[dir="rtl"] .tab-rail-wrap::after {
 
 /* ─── Flat Surface Panel (Tier 1: --void-2 + hairline, no shadow) ─── */
 .surface-panel {
+  min-width: 0;
+  max-width: 100%;
   background: var(--void-2);
   border-top: 1px solid var(--signal-line);
   border-radius: var(--radius-sm);
