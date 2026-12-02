@@ -262,7 +262,13 @@ export function createImportReader({ onProgress, onMetrics } = {}) {
         else claim = null;
       }
       if (!claim) {
-        const response = await readFull();
+        let response = await readFull();
+        // The same GPU failure on the whole screen leaves no words at all: read it again on WASM.
+        if (!response.items.length && auto?.backend !== 'wasm') {
+          response.preview?.close();
+          stripsOnWasm = true;
+          response = await recognise('wasm', original || blob);
+        }
         try {
           const frame = dimensions(response, original);
           page = S.page({ items: response.items, width: frame.width, height: frame.height, art });
