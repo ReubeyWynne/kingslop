@@ -305,6 +305,11 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
     }
     return setRosterEntry('pets', key, next, source, expected);
   }
+  // Mystic Trial: each room's best cleared stage id ({ coliseum: 10284 }), from a capture.
+  function mystic() {
+    var section = snapshot().mystic || { stages: {}, provenance: {} };
+    return { stages: copy(section.stages), provenance: copy(section.provenance) };
+  }
   function research() {
     var section = snapshot().research || { levels: {}, provenance: {} };
     return { levels: copy(section.levels), provenance: copy(section.provenance), speed: section.speed === undefined ? null : section.speed };
@@ -557,7 +562,7 @@ function create(storage, events, { ledgerKey = KEY, historyKey = HISTORY, migrat
   return {
     seasonal, setSeasonal, kingdom, setKingdom, snapshot, balance, setBalance, setHeroGearPart,
     combat, setCombat, heroes, setHero, masters, setMaster, pets, setPet, setPetRefine,
-    kvk, setKvkTier, setKvkPlan, research, setResearch, setResearchSpeed, islandBuffs,
+    kvk, setKvkTier, setKvkPlan, mystic, research, setResearch, setResearchSpeed, islandBuffs,
     buildings, setBuilding, setBuildings, setBuildingPriorities, priority, setPriorityRole, setPriorityGoals,
     training, setTraining, setTrainingPlan, setTrainingBuff, governor, setGovernor, applyGovernor,
     setGovernorPreference, resetGovernor, migrate, writeHeroGear, applyImport, undoImport, importJSON, history, backup,

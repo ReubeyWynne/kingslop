@@ -105,6 +105,7 @@ const fixtures = {
   masters: [30461, rows(struct({ 0: 7001, 2: 10, 3: 1, 7: 2, 8: rows(struct({ 0: 70011, 1: 2 })) }))],
   academy: [4151, rows(struct({ 0: 3092, 1: 1 }), struct({ 0: 3093, 1: 0 }))],
   warAcademy: [12731, rows(struct({ 0: 7001, 1: 1 }))],
+  climbtower: [20475, rows(struct({ 0: 1, 1: 2, 2: 10284, 3: 10284, 4: 10280, 5: 1 }), struct({ 0: 6, 1: 0, 2: 60297, 3: 0, 4: 60297, 5: 0 }))],
 };
 
 function tcp(client, port, seq, flags, payload = new Uint8Array()) {

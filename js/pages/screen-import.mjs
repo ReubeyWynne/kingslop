@@ -149,6 +149,8 @@ const CAPTURE_FIELDS = {
 function captureValue(row, value) {
   if (value == null) return '—';
   if (row.kind === 'islandBuffs') return number(value / 100, { style: 'percent', maximumFractionDigits: 2 });
+  // A Mystic Trial stage id (room × 10000 + n) reads as the game's chapter-stage label.
+  if (row.kind === 'mystic') { const n = value % 10000, chapter = Math.ceil(n / 10); return n ? chapter + '-' + (n - (chapter - 1) * 10) : '—'; }
   if (typeof value === 'number') return row.kind === 'inventory' && row.id.startsWith('speedup-') ? duration(value) : fmt(value);
   const parts = [];
   for (const key of Object.keys(row.value)) {

@@ -83,7 +83,7 @@ rooms:
   </section>
 
   {%- capture heroNames -%}{% for h in fighters %}{% if site.data.combat.heroSkills[h.key] %}{{ h.key }}:{{ h.name }}|{% endif %}{% endfor %}{%- endcapture -%}
-  <section class="section sim-console" id="console" x-data="simulator($el.dataset)" data-worker="../js/sim-worker.js?v={{ site.time | date: '%s' }}" data-heroes="{{ heroNames | escape }}" data-rooms="{{ rooms | jsonify | escape }}"
+  <section class="section sim-console" id="console" x-data="simulator($el.dataset)" data-worker="../js/sim-worker.js?v={{ site.time | date: '%s' }}" data-stages="../js/mystic-stages.json?v={{ site.time | date: '%s' }}" data-heroes="{{ heroNames | escape }}" data-rooms="{{ rooms | jsonify | escape }}"
     :data-view="view" :data-run="runState" @tabs:select="picked($event.detail)" @input="edited" @change="edited" @popstate.window="popped">
     <div class="sim-heading">
       <h2 data-i18n="sim.console.title">The console</h2>
@@ -153,12 +153,14 @@ rooms:
             <details class="sim-ledger" id="sim-ledger" :hidden="!shows('fight')" hidden>
               <summary data-i18n="sim.ledger.title">your player save</summary>
               <div class="sim-ledger-actions">
+                <button type="button" :disabled="!accountOn" @click="useAccount" data-i18n="sim.ledger.account">Use my heroes and stats</button>
                 <button type="button" :disabled="nothingSaved" @click="loadMine" data-i18n="sim.ledger.load">Use my saved stats and troops</button>
                 <button type="button" @click="saveMine" data-i18n="sim.ledger.save">Save these as mine</button>
                 <output class="seal" role="status" :data-state="sealed" x-text="sealText"></output>
                 <button type="button" @click="edit('sim-roster-dialog')" data-i18n="sim.roster.title">Your troops</button>
               </div>
               <output class="sim-ocr-hint" aria-live="polite" x-text="saveStatus"></output>
+              <output class="sim-ocr-hint" id="sim-account" aria-live="polite" x-html="accountLine"></output>
             </details>
             {%- endif %}
           </article>
@@ -232,6 +234,35 @@ rooms:
               <span class="room-alt" role="cell">{{ trial.alt | join: ' / ' }}</span>
             </div>
             {%- endfor %}
+          </div>
+          <!-- Your stage in the Coliseum or the Radiant Spire: the mined stage table, fought as a relay -->
+          <div class="stage-plan" id="sim-stage" :hidden="!stageRoom" hidden :aria-busy="planning ? 'true' : null">
+            <div class="sweep-set">
+              <span class="sim-field">
+                <label for="sim-ms-stage" data-i18n="sim.stage.label">stage</label>
+                <input id="sim-ms-stage" x-model="f['sim-ms-stage']" :placeholder="nextStage" inputmode="decimal" autocomplete="off">
+              </span>
+              <span class="sim-field">
+                <label for="sim-ms-size" data-i18n="sim.stage.size">squad size</label>
+                <input id="sim-ms-size" x-model="f['sim-ms-size-' + stageRoom]" type="number" min="1" step="1" inputmode="numeric">
+              </span>
+            </div>
+            <div class="sim-ocr sweep-go">
+              <button type="button" id="sim-stage-btn" @click="planStage" :disabled="planning || !ownsHeroes" data-i18n="sim.stage.plan">Plan my squads</button>
+            </div>
+            <p class="calc-out" id="sim-stage-line" aria-live="polite" x-html="stageLine"></p>
+            <div class="sim-out sweep-out stage-out" id="sim-stage-out" role="table" :hidden="!stageRows.length" hidden data-i18n-key="sim.stage.tableAria" data-i18n-attr="aria-label">
+              <div class="sim-head" role="row">
+                <span role="columnheader" data-i18n="sim.stage.thHeroes">heroes</span>
+                <span role="columnheader" data-i18n="sim.sweep.thMix">mix</span>
+              </div>
+              <template x-for="row in stageRows" :key="row.i">
+                <div class="sim-row" role="row">
+                  <span role="cell" x-text="row.heroes"></span>
+                  <span class="mix" role="cell" x-text="row.mix"></span>
+                </div>
+              </template>
+            </div>
           </div>
           <details id="reading-rooms" class="sim-why">
             <summary data-i18n="sim.why">how this reads</summary>

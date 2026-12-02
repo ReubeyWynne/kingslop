@@ -20,6 +20,8 @@
 import { Alpine, words } from '../alpine.mjs';
 import E from '../battle-engine.mjs';
 import Combat from '../combat.mjs';
+import SimAccount from '../sim-account.mjs';
+import MysticPlan from '../mystic-plan.mjs';
 import { DRAFT_KEY, DRAFT_CHANGE, STARTER_COUNT, readDraft, writeDraft } from '../simulator-draft.mjs';
 import { isGuest, slotKey } from '../save-slots.mjs';
 
@@ -120,11 +122,11 @@ function blankSheet() {
       for (const slot of SLOTS) writeRow(f, p, ty.key, slot, slot ? '' : STARTER_COUNT);
       f[p + 'rows-' + ty.key] = '1';
       STATS.forEach(s => { f[p + s.key + '-' + ty.key] = p === 'sim-foe-' ? '200' : s.key === 'atk' || s.key === 'def' ? '250' : '163'; });
-      f[p + 'hero-' + ty.key] = ''; f[p + 'hero-lv-' + ty.key] = '5'; f[p + 'hero-gear-' + ty.key] = '0';
+      f[p + 'hero-' + ty.key] = ''; f[p + 'hero-lv-' + ty.key] = '5'; f[p + 'hero-gear-' + ty.key] = '0'; f[p + 'hero-sk-' + ty.key] = '';
     });
     for (let i = 1; i <= Combat.MAX_JOINERS; i++) { f[p + 'join-' + i] = ''; f[p + 'join-lv-' + i] = '5'; }
   });
-  return Object.assign(f, { 'sim-fight-role': 'solo', 'sim-sw-step': '0.05', 'sim-sw-battles': '50', 'sim-sw-mininf': '0', 'sim-sw-maxinf': '100', 'sim-sw-mincav': '0', 'sim-sw-maxcav': '100' });
+  return Object.assign(f, { 'sim-ms-stage': '', 'sim-ms-size-coliseum': '150000', 'sim-ms-size-spire': '150000', 'sim-fight-role': 'solo', 'sim-sw-step': '0.05', 'sim-sw-battles': '50', 'sim-sw-mininf': '0', 'sim-sw-maxinf': '100', 'sim-sw-mincav': '0', 'sim-sw-maxcav': '100' });
 }
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
 const heroKeys = () => [''].concat(Object.keys((globalThis.CombatData && CombatData.heroSkills) || {}));
@@ -138,7 +140,11 @@ const CHOICES = [
   [/^sim-sw-step$/, () => ['0.1', '0.05', '0.025', '0.02']],
   [/^sim-sw-battles$/, () => BATTLE_CHOICES]
 ];
+// A lead's three skill levels as the save has them ("5,5,4"), set only by "Use my heroes".
+const SKILLS = /^[0-5],[0-5],[0-5]$/;
 function allowed(id, v) {
+  if (/-sk-/.test(id)) return v === '' || SKILLS.test(v);
+  if (/^sim-ms-/.test(id)) return typeof v === 'string' && v.length <= 12;
   const rule = CHOICES.find(c => c[0].test(id));
   return !rule || rule[1]().includes(v);
 }
@@ -189,6 +195,8 @@ Alpine.data('simulator', options => {
   let fightMemo = { key: null, r: null }, roomMemo = { key: null, room: null };
   let lastSweep = null, worker = null, seq = 0, again = false, queueTimer = 0;
   let draft = {}, baseline, onDraft, onStorage;
+  // The mined stage table, fetched once, and the last stage plan.
+  let stageTable = null, lastPlan = null;
 
   return {
     f: blankSheet(),
@@ -196,7 +204,7 @@ Alpine.data('simulator', options => {
     dialog: null, troop: { you: 'inf', foe: 'inf' },
     jump: 0, reveal: 0, rev: 0,
     busy: false, run: null, note: null,
-    sealed: null, ledgerNote: null,
+    sealed: null, ledgerNote: null, accountNote: null, planning: false, planRev: 0, planNote: null,
 
     init() {
       let saved, unavailable = false;
@@ -287,7 +295,8 @@ Alpine.data('simulator', options => {
     lineup(prefix) {
       const heroes = TYPES.filter(ty => this.f[prefix + 'hero-' + ty.key]).map(ty => ({
         key: this.f[prefix + 'hero-' + ty.key],
-        levels: Array(3).fill(this.pick(prefix + 'hero-lv-' + ty.key, 5)),
+        levels: SKILLS.test(this.f[prefix + 'hero-sk-' + ty.key]) ? this.f[prefix + 'hero-sk-' + ty.key].split(',').map(Number)
+          : [0, 1, 2].map(() => this.pick(prefix + 'hero-lv-' + ty.key, 5)),
         widget: this.pick(prefix + 'hero-gear-' + ty.key, 0)
       }));
       const joiners = [];
@@ -643,7 +652,12 @@ Alpine.data('simulator', options => {
     },
 
     // ── Saving the sheet ──
-    edited() { this.save(); this.queue(); },
+    // A lead or skill level picked by hand drops the per-skill levels "Use my heroes" set.
+    edited(event) {
+      const id = event && event.target && event.target.id;
+      if (id && /hero(-lv)?-(inf|cav|arc)$/.test(id)) this.f[id.replace(/hero(-lv)?-/, 'hero-sk-')] = '';
+      this.save(); this.queue();
+    },
     save() {
       const patch = {};
       for (const [id, value] of Object.entries(Alpine.raw(this.f))) {
@@ -736,6 +750,122 @@ Alpine.data('simulator', options => {
       try { ok = this.store(); } catch (e) { ok = false; }
       this.ledgerNote = ok ? null : 'failed';
       this.sealed = ok ? 'saved' : 'failed';
+    },
+
+    // ── Your heroes and stats, worked out from the save (js/sim-account.mjs) ──
+    // Which fight the save is read for: any battle, or the two rooms that take your heroes.
+    accountKind() {
+      if (this.mode === 'battle') return 'battle';
+      const room = this.mode === 'mystic' ? this.activeRoom() : null;
+      return room && (room.key === 'coliseum' || room.key === 'spire') ? room.key : null;
+    },
+    get ownsHeroes() {
+      Alpine.store('ledger').v;
+      try { return Object.keys(ledger().heroes().roster).length > 0; } catch (e) { return false; }
+    },
+    get accountOn() { return this.ownsHeroes && !!this.accountKind(); },
+    get accountLine() {
+      if (this.mode === 'mystic' && !this.accountKind()) return t('sim.account.noRoom', 'Pick the <b>Coliseum</b> or the <b>Radiant Spire</b>: only those rooms take your heroes.');
+      if (!this.ownsHeroes) return t('sim.account.noHeroes', 'Save your heroes on the Heroes page first.');
+      if (!this.accountNote) return '';
+      const [key, fallback, vars, missing] = this.accountNote;
+      let line = t(key, fallback, vars);
+      if (missing && missing.length) {
+        const types = missing.map(k => { const ty = TYPES.find(x => x.key === k); return t(ty.nameKey, ty.fallback); }).join(', ');
+        line += ' ' + t('sim.account.typical', 'No Bonus Overview is saved for {types}, so a typical one stands in.', { types: escape(types) });
+      }
+      return line;
+    },
+    // ── Your Mystic Trial stage (js/mystic-plan.mjs) ──
+    get stageRoom() { const k = this.mode === 'mystic' ? this.accountKind() : null; return k === 'coliseum' || k === 'spire' ? k : null; },
+    // The stage after your best cleared one, from a capture; the room's first stage without one.
+    get nextStage() {
+      const room = this.stageRoom;
+      if (!room) return '';
+      Alpine.store('ledger').v;
+      let best = 0;
+      try { best = ledger().mystic().stages[room] || 0; } catch (e) { best = 0; }
+      return MysticPlan.label((best || (room === 'spire' ? 60000 : 10000)) + 1);
+    },
+    planStage() {
+      const room = this.stageRoom, data = globalThis.LeadData;
+      if (!room || !data || this.planning) return;
+      const id = MysticPlan.idOf(room, this.f['sim-ms-stage'] || this.nextStage);
+      const size = parseInt(this.f['sim-ms-size-' + room], 10) || MysticPlan.BASE_SQUAD;
+      if (!id) { this.planNote = ['sim.stage.bad', 'Type the stage as it shows in the game, such as <b>29-5</b>.']; lastPlan = null; this.planRev++; return; }
+      this.planning = true;
+      this.planNote = null;
+      const table = stageTable ? Promise.resolve(stageTable)
+        : fetch(options.stages).then(r => { if (!r.ok) throw new Error('stages ' + r.status); return r.json(); }).then(t => (stageTable = t));
+      table.then(t => new Promise(resolve => setTimeout(() => {
+        const stage = MysticPlan.stageOf(t, id);
+        if (!stage) { resolve({ missing: id }); return; }
+        resolve({ plan: MysticPlan.plan(ledger(), data, { stage, size }) });
+      }, 30))).then(out => {
+        lastPlan = out.plan || null;
+        if (out.missing) this.planNote = ['sim.stage.none', 'Stage <b>{stage}</b> isn’t in the table.', { stage: escape(MysticPlan.label(out.missing)) }];
+        else if (!lastPlan) this.planNote = ['sim.account.noHeroes', 'Save your heroes on the Heroes page first.'];
+      }, err => {
+        if (globalThis.console && console.error) console.error('[sim-stage]', (err && err.message) || err);
+        lastPlan = null;
+        this.planNote = ['sim.stage.fail', 'The stage table didn’t load. Try again.'];
+      }).then(() => { this.planning = false; this.planRev++; });
+    },
+    get stageLine() {
+      this.planRev;
+      if (this.planNote) return t(this.planNote[0], this.planNote[1], this.planNote[2]);
+      if (!lastPlan) return '';
+      return t('sim.stage.win', 'Stage <b>{stage}</b>: your best three squads clear it <b>{win}</b> of the time.',
+        { stage: escape(lastPlan.stage.label), win: pct0(lastPlan.win * 100) });
+    },
+    get stageRows() {
+      this.planRev;
+      if (!lastPlan || this.planNote) return [];
+      return lastPlan.squads.map((sq, i) => ({ i, heroes: sq.lineup.filter(Boolean).map(c => names[c.key] || c.key).join(' · '), mix: mixText(sq.mix) }));
+    },
+    useAccount() {
+      const data = globalThis.LeadData, kind = this.accountKind();
+      if (!data || !kind) return;
+      if (kind !== 'battle') this.f['sim-fight-role'] = 'solo';
+      const role = this.role('sim-'), job = role === 'rally' ? 'rally' : role === 'defender' ? 'garrison' : null;
+      const room = rooms.find(r => r.key === kind);
+      const typed = TYPES.map(ty => this.typeCount('sim-', ty.key));
+      const shares = room ? room.start : total(typed) > 0 ? typed : [1, 1, 1];
+      let r = null;
+      try { r = SimAccount.pick(ledger(), data, { kind, role, job, total: total(typed), shares, foe: this.side('sim-foe-'),
+        fallback: Object.fromEntries(TYPES.map(ty => [ty.key, this.rows('sim-', ty.key)[0]])) }); }
+      catch (e) { if (globalThis.console && console.error) console.error('[sim-account]', (e && e.message) || e); }
+      if (!r) { this.accountNote = ['sim.account.noHeroes', 'Save your heroes on the Heroes page first.']; return; }
+      TYPES.forEach((ty, i) => {
+        const c = r.lineup[i];
+        this.f['sim-hero-' + ty.key] = c ? c.key : '';
+        this.f['sim-hero-lv-' + ty.key] = String(c ? Math.max(1, ...c.levels) : 5);
+        this.f['sim-hero-sk-' + ty.key] = c ? c.levels.join(',') : '';
+        this.f['sim-hero-gear-' + ty.key] = String(c ? c.widget : 0);
+        STATS.forEach(s => { this.f['sim-' + s.key + '-' + ty.key] = String(r.stats[s.key][i]); });
+        const rows = r.rows[ty.key];
+        SLOTS.forEach((k, at) => {
+          const row = rows[at];
+          this.f['sim-n' + k + '-' + ty.key] = row ? String(row.n) : at ? '' : '0';
+          this.f['sim-tier' + k + '-' + ty.key] = String(row ? row.tier : 10);
+          this.f['sim-tg' + k + '-' + ty.key] = String(row ? row.tg : 0);
+        });
+        this.f['sim-rows-' + ty.key] = String(rows.length);
+      });
+      if (role !== 'solo') {
+        for (let i = 1; i <= Combat.MAX_JOINERS; i++) {
+          const j = r.joiners[i - 1];
+          this.f['sim-join-' + i] = j ? j.key : '';
+          this.f['sim-join-lv-' + i] = String(j ? j.level : 5);
+        }
+      }
+      const heroes = '<span class="room-slot">' + escape(r.lineup.filter(Boolean).map(c => names[c.key] || c.key).join(' · ')) + '</span>';
+      this.accountNote = r.byFight
+        ? ['sim.account.best', 'Your best lineup here is <b>{heroes}</b>. It wins <b>{win}</b> of {n} battles at this split.', { heroes, win: pct0(r.win * 100), n: numFmt(r.battles, 0) }]
+        : ['sim.account.strongest', 'Your strongest heroes are seated: <b>{heroes}</b>. Give the opponent troops to pick by the fight.', { heroes }];
+      // The types with no Bonus Overview saved: a typical one stood in.
+      this.accountNote.push(r.missing);
+      this.edited();
     }
   };
 });

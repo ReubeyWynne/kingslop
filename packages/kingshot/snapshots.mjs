@@ -155,6 +155,10 @@ const snapshots = new Map([
   [4151, snapshot('academy', researchList)],
   [12731, snapshot('warAcademy', researchList)],
   [20060, ['island', islandSchema]],
+  // notify_climbtower_tower_brief_info, sent at every login: each Mystic Trial room's best cleared
+  // stage (all time, this week and up to last week), today's failed attempts and sweeps used.
+  [20475, snapshot('climbtower', list({ 0: num('id'), 1: num('dailyFail'), 2: num('bestLevel'), 3: num('weekLevel'), 4: num('lastWeekLevel'), 5: num('sweeps') },
+    (row) => row.id >= 1 && row.id <= 6, 16))],
 ]);
 // After a snapshot the server sends updates. Item and currency updates carry the op "add" or "del" and
 // the changed amounts; city resource updates carry new totals. Without them a capture keeps login values.

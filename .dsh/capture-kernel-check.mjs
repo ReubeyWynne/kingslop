@@ -11,6 +11,9 @@ const expected = {
     governor: { at, rows: [{ id: 1010, slot: 1, charms: [{ id: 204, slot: 1 }] }] },
     masters: { at, rows: [{ id: 7001, level: 10, classLevel: 1, research: 2, skills: [{ id: 70011, level: 2 }] }] },
     academy: { at, rows: [{ id: 3092, level: 1 }] }, warAcademy: { at, rows: [{ id: 7001, level: 1 }] },
+    climbtower: { at, rows: [
+      { id: 1, dailyFail: 2, bestLevel: 10284, weekLevel: 10284, lastWeekLevel: 10280, sweeps: 1 },
+      { id: 6, dailyFail: 0, bestLevel: 60297, weekLevel: 0, lastWeekLevel: 60297, sweeps: 0 }] },
   } }], warnings: [],
 };
 

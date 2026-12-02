@@ -10,7 +10,7 @@ const { accounts, warnings } = await readCapture(file.stream(), { signal });
 
 `readCapture(input, options)` accepts a `Uint8Array`, an async iterable of byte chunks, or a `ReadableStream<Uint8Array>`. A Node caller can pass a file stream. `options.onProgress` receives the cumulative byte count and `options.signal` can cancel the read. The parser limits packet and block sizes, concurrent flows and queued TCP data. The browser application sets its own file-size limit.
 
-Each `accounts` entry has a capture-local `id`, optional display `name` and `kingdom`, and a `sections` object. Sections `backpack`, `resources`, `heroGear`, `governor`, `heroes`, `masters`, `academy` and `warAcademy` hold `at` and `rows` keyed by numeric game catalogue IDs. The `resources` rows come from the city's `notify_produced_resource_init`. `at` is the packet time in epoch milliseconds or `null`.
+Each `accounts` entry has a capture-local `id`, optional display `name` and `kingdom`, and a `sections` object. Sections `backpack`, `resources`, `heroGear`, `governor`, `heroes`, `masters`, `academy`, `warAcademy` and `climbtower` (each Mystic Trial room's best cleared stage) hold `at` and `rows` keyed by numeric game catalogue IDs. The `resources` rows come from the city's `notify_produced_resource_init`. `at` is the packet time in epoch milliseconds or `null`.
 
 `sections.island` holds `at`, `buildings: [{ id, x, y, level?, facing? }]` and `warehouse: [{ id, count, level? }]`. It can also include `clearing: [{ id, value }]`, `cleared: boolean`, equipped `skins: [{ scene, id }]` and `ownedSkins: [{ id, level? }]`. The reader keeps the observed Island data without skin upgrade timers. The caller calculates buffs.
 

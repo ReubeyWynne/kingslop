@@ -494,6 +494,7 @@
       "../js/battle-engine.mjs",
       "../js/combat-data.js",
       "../js/combat.mjs",
+      "../js/lead-data.js",
       "../js/pages/simulator.mjs"
     ],
     "footMainKey": "sim.foot.main",

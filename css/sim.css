@@ -354,6 +354,13 @@
 /* Top mixes: mix | win chance | left standing. */
 .sim-out.sweep-out .sim-head, .sim-out.sweep-out .sim-row { grid-template-columns: minmax(0, 1fr) 6.4em 7em; }
 .sim-out.sweep-out .mix { color: var(--ink); font-family: var(--display-2); font-weight: 700; }
+/* Your stage's three squads: heroes, then the mix. */
+.stage-plan { margin-top: var(--space-m); }
+/* The stage is typed as the game shows it (29-5), so it is a text box drawn like the number boxes. */
+.stage-plan input#sim-ms-stage { width: 100%; min-width: 0; padding: 0.4rem 0.1rem; font-family: var(--body); font-size: var(--step-1); font-variant-numeric: tabular-nums; text-align: end; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; }
+.stage-plan input#sim-ms-stage:focus { border-bottom-color: var(--amber); outline: none; }
+.sim-out.stage-out .sim-head, .sim-out.stage-out .sim-row { grid-template-columns: minmax(0, 1fr) 8em; }
+.sim-out.stage-out .mix { text-align: right; white-space: nowrap; }
 
 /* The rooms are buttons now — tap one to test its starting ratio. They keep
    the room-name type; only the focus ring and the picked state are new. */
