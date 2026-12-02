@@ -46,7 +46,7 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser: initialBrowser, o
 
   let session = null;
 
-  for (const [vIdx, viewport] of [{ width: 390, height: 844 }, { width: 1280, height: 900 }].entries()) {
+  for (const [vIdx, viewport] of [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 1280, height: 900 }].entries()) {
     const pageErrors = [];
     session = vIdx === 0 ? await openSession(viewport, pageErrors) : await cycleSession(session, viewport, pageErrors);
     let navCount = 0;
@@ -72,18 +72,53 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser: initialBrowser, o
       assert.deepEqual(modErrs, [], `${label}: unexpected module:error`);
       assert.deepEqual(pageErrors, [], `${label}: unexpected pageerror`);
 
-      // 2. Zero horizontal document overflow.
-      const overflow = await page.evaluate(() => ({
-        scrollWidth: document.documentElement.scrollWidth,
-        innerWidth: window.innerWidth,
-      }));
+      // 2. Zero horizontal document overflow AND zero viewport-clipped visible elements
+      //    (html/body overflow-x: clip hides scrollWidth regressions, so check bounding rects directly).
+      const overflow = await page.evaluate(() => {
+        const vw = window.innerWidth;
+        const clipped = [];
+        function insideClipOrScroll(el) {
+          let p = el.parentElement;
+          while (p && p !== document.body && p !== document.documentElement) {
+            const ox = getComputedStyle(p).overflowX;
+            if (ox === 'auto' || ox === 'scroll' || ox === 'hidden' || ox === 'clip') return true;
+            p = p.parentElement;
+          }
+          return false;
+        }
+        for (const el of document.querySelectorAll('header, nav, main, main *, footer, footer *')) {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+          const det = el.closest('details');
+          if (det && !det.open && !el.closest('summary')) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width < 1 || r.height < 1) continue;
+          if (r.right > vw + 2 && !insideClipOrScroll(el)) {
+            const cls = typeof el.className === 'string' && el.className.trim()
+              ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.')
+              : '';
+            clipped.push(`${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${cls} (right ${Math.round(r.right)} > ${vw})`);
+            if (clipped.length >= 6) break;
+          }
+        }
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: vw,
+          clipped,
+        };
+      });
       assert.ok(
         overflow.scrollWidth <= overflow.innerWidth + 1,
         `${label}: horizontal overflow (${overflow.scrollWidth} > ${overflow.innerWidth})`
       );
+      assert.deepEqual(
+        overflow.clipped,
+        [],
+        `${label}: visible elements clipped past viewport edge`
+      );
 
       // 3. Mobile topbar brand never truncates.
-      if (viewport.width === 390) {
+      if (viewport.width <= 390) {
         const brandFit = await page.evaluate(() => {
           const brand = document.querySelector('.topbar .brand');
           if (!brand) return null;
@@ -97,7 +132,7 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser: initialBrowser, o
         }
       }
 
-      // 4. Visible .section h2 fleurons sit out of flow (position: absolute) so 2-line headings align flush left.
+      // 4. Visible .section h2 fleurons sit out of flow (position: absolute) and stay inside the viewport.
       const badFleurons = await page.evaluate(() => {
         const bad = [];
         for (const h2 of document.querySelectorAll('.section h2')) {
@@ -106,11 +141,17 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser: initialBrowser, o
           if (before.content === 'none' || before.content === '""' || before.display === 'none') continue;
           if (before.position !== 'absolute') {
             bad.push(`${h2.textContent.trim().slice(0, 40)} (${before.position})`);
+            continue;
+          }
+          const h2Left = h2.getBoundingClientRect().left;
+          const bLeft = parseFloat(before.left);
+          if (Number.isFinite(bLeft) && h2Left + bLeft < -0.5) {
+            bad.push(`${h2.textContent.trim().slice(0, 40)} (fleuron clipped at x=${(h2Left + bLeft).toFixed(1)})`);
           }
         }
         return bad;
       });
-      assert.deepEqual(badFleurons, [], `${label}: .section h2::before must be position: absolute`);
+      assert.deepEqual(badFleurons, [], `${label}: .section h2::before must be position: absolute and unclipped`);
 
       // 5. Computed theme signal & WCAG AA contrast (>= 4.5:1) against --void and --void-2.
       const themeAudit = await page.evaluate(() => {
@@ -175,7 +216,7 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser: initialBrowser, o
       );
       for (const f of folds) {
         foldSignatures.add(f.sig);
-        if (viewport.width === 390) {
+        if (viewport.width <= 390) {
           assert.ok(f.height >= 44, `${label}: fold summary height ${f.height}px < 44px`);
         }
       }
@@ -197,14 +238,40 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser: initialBrowser, o
       assert.ok(await page.locator('#primitives ' + sel).count() > 0, `/motifs/: missing primitive ${sel}`);
     }
 
-    if (viewport.width === 390) {
+    if (viewport.width <= 390) {
       const shortControls = await page.locator('#primitives :is(.btn:not(.btn-prompt), .seg-tabs [role="tab"], .tab-rail [role="tab"], .chip, .field input, .field select)').evaluateAll(els =>
         els.filter(el => el.getClientRects().length).map(el => ({
           tag: el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).trim().split(/\s+/).join('.') : ''),
           h: Math.round(el.getBoundingClientRect().height),
         })).filter(x => x.h < 44)
       );
-      assert.deepEqual(shortControls, [], `/motifs/ @ 390px: interactive primitives below 44px touch height`);
+      assert.deepEqual(shortControls, [], `/motifs/ @ ${viewport.width}px: interactive primitives below 44px touch height`);
+
+      // Segmented tabs, buttons and chips must not horizontally clip their own labels.
+      const clippedControls = await page.locator('#primitives :is(.btn, .seg-tabs [role="tab"], .chip)').evaluateAll(els =>
+        els.filter(el => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1).map(el => ({
+          text: el.textContent.trim(),
+          sw: el.scrollWidth,
+          cw: el.clientWidth,
+        }))
+      );
+      assert.deepEqual(clippedControls, [], `/motifs/ @ ${viewport.width}px: control labels clipped`);
+
+      // KPI strip cells stay compact (catches flex-column intrinsic height blowout).
+      const tallKpiCells = await page.locator('#primitives .kpi-strip > div').evaluateAll(els =>
+        els.map(el => Math.round(el.getBoundingClientRect().height)).filter(h => h > 110)
+      );
+      assert.deepEqual(tallKpiCells, [], `/motifs/ @ ${viewport.width}px: .kpi-strip cell stretched unexpectedly tall`);
+
+      // Specimen ruled table fits inside 360px/390px without clipping columns.
+      const tableOverflow = await page.locator('#primitives .ruled-table-wrap').evaluate(el => ({
+        sw: el.scrollWidth,
+        cw: el.clientWidth,
+      }));
+      assert.ok(
+        tableOverflow.sw <= tableOverflow.cw + 1,
+        `/motifs/ @ ${viewport.width}px: .ruled-table-wrap overflows (${tableOverflow.sw} > ${tableOverflow.cw})`
+      );
     }
 
     // Surface panel stays flat (box-shadow: none), while modal dialog carries float shadow when opened.
@@ -235,7 +302,7 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser: initialBrowser, o
   }
   if (session) await session.context.close();
 
-  console.log(`Site consistency UI check passed across ${routeEntries.length} routes at 390px and 1280px (themes, contrast, overflow, topbar fit, headings, folds, and /motifs/ primitives).`);
+  console.log(`Site consistency UI check passed across ${routeEntries.length} routes at 360px, 390px and 1280px (themes, contrast, overflow, clipping, topbar fit, headings, folds, and /motifs/ primitives).`);
 }).catch(err => {
   console.error(err);
   process.exitCode = 1;
