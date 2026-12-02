@@ -10,6 +10,8 @@ import { confirmed } from '../../packages/kingshot/ledger/schema.mjs';
 import A from '../kvk-account.mjs';
 import Town from '../town-centre-engine.mjs';
 import rules from '../event-rules.mjs';
+import HeroPoints from '../hero-points.mjs';
+import MasterPoints from '../master-points.mjs';
 
 const EN = {
   'event.prep': 'KvK prep', 'event.sg': 'Strongest Governor', opens: 'day 1 on {date}', today: 'on now',
@@ -260,9 +262,9 @@ Alpine.data('kvkPlanner', () => ({
     const troop = globalThis.TroopSpend && globalThis.TroopSpend.missing(id);
     if (troop) return troop.tier === null ? this.t('town.' + troop.kind, troop.kind) : this.t(troop.kind === 'rate' ? 'town.troopRate' : 'town.troopCost', troop.kind === 'rate' ? 'T{tier} troop points for this event' : 'T{tier} training costs (not verified yet)', { tier: troop.tier });
     const hero = globalThis.HeroSpend && globalThis.HeroSpend.missing(id);
-    if (hero && globalThis.HeroPoints) return globalThis.HeroPoints.missing(globalThis.BH, hero);
+    if (hero) return HeroPoints.missing(globalThis.BH, hero);
     const master = globalThis.MasterSpend && globalThis.MasterSpend.missing(id);
-    if (master && globalThis.MasterPoints) return globalThis.MasterPoints.missing(globalThis.BH, master);
+    if (master) return MasterPoints.missing(globalThis.BH, master);
     if (id === 'hero-gear-xp') return this.t('gear.xpTotal', 'XP total');
     if (id === 'spare-mythic-gear') return this.t('gear.mythic', 'Spare mythic gear');
     if (id === 'hero-gear-pieces') return this.t('town.heroGearPieces', 'your hero gear');

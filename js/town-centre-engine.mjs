@@ -8,8 +8,7 @@
    what your camps can train with the speedups and resources left (TroopSpend); master
    emblems and manuscripts only what your masters can take (MasterSpend). Inventory
    is spent once, so an event's best total puts each holding on the day it scores most. */
-import data from '../_data/event_rules.json' with { type: 'json' };
-import rules from './event-rules.mjs';
+import rules, { count, itemRates, shortfall } from './event-rules.mjs';
 import governor from './governor-engine.mjs';
 import heroes from './hero-spend.mjs';
 import gearEngine from './hero-gear-engine.mjs';
@@ -22,7 +21,7 @@ import { confirmed } from '../packages/kingshot/ledger.mjs';
 // Speedup balances are minutes. General speedups can pay for any timer, so they score wherever a speedup row does.
 var SPEEDUPS = ['general', 'construction', 'research', 'training', 'learning', 'healing'].map(function (kind) { return { id: 'speedup-' + kind, kind: kind }; });
 var RESOURCES = ['bread', 'wood', 'stone', 'iron'];
-var rate = rules.rate, speedupKinds = rules.speedupKinds, governorKind = rules.governorKind;
+var { data, rate, speedupKinds, governorKind } = rules;
 // Score the bag's governor materials could add, spending them for score. Unknown levels or materials make it unknown.
 function governorGain(snapshot, kind) {
   var section = kind === 'gear' ? snapshot.governorGear : snapshot.governorCharms, field = kind === 'gear' ? 'pieces' : 'slots';
@@ -60,38 +59,31 @@ function buildingPoints(plan, event) {
   });
   return total;
 }
-// The snapshot events score: hero pieces, gear materials, Truegold and master items replaced by what can be spent.
-function budget(snapshot, shared) {
-  var out = heroes.budget(snapshot, shared.heroes);
-  [shared.gear.items, shared.buildings.items, shared.masters.items].forEach(function (items) {
-    Object.keys(items).forEach(function (id) { var amount = items[id].amount; if (amount !== null) out.inventory[id] = { amount: amount, status: 'confirmed', provenance: null }; });
-  });
-  return out;
-}
-function usable(shared, id) { return [shared.heroes.items, shared.gear.items, shared.buildings.items, shared.masters.items].reduce(function (found, items) { return found || (Object.hasOwn(items, id) ? items[id] : null); }, null); }
+function usable(shared, id) { return shared.heroes.items[id] || shared.gear.items[id] || shared.buildings.items[id] || shared.masters.items[id]; }
 function day(snapshot, event, number, known) {
   var shared = known || context(snapshot), score = shared.score;
-  var base = rules.calculate(budget(snapshot, shared), event, number, null, null), selected = rules.rules(event, number);
-  var lines = [], unknown = base.unknown.slice(), unknownItems = Object.create(null), unquantified = [], counted = Object.create(null), troops = troopSpend.rates(selected.rows, event), trained = null;
+  var base = rules.calculate(snapshot, event, number, null, null, id => usable(shared, id)?.amount ?? confirmed(snapshot, id));
+  var lines = [], unknown = base.unknown, unknownItems = Object.create(null), unquantified = [], counted = Object.create(null), troops = troopSpend.rates(base.unquantified, event), trained = null;
   function note(id) { if (!unknown.includes(id)) unknown.push(id); }
+  function scoreLine(kind, id, amount, rate) {
+    if (amount === null) unknown.push(id);
+    else lines.push({ kind, id, amount, rate, points: amount * rate });
+  }
   base.items.forEach(function (item) {
     var spend = usable(shared, item.id);
     unknownItems[item.id] = item.eligible ? (item.amount === null ? [item.id] : []).concat(spend ? spend.unknown : []) : [];
-    if (item.eligible && spend) spend.unknown.forEach(function (id) { if (!unknown.includes(id)) unknown.push(id); });
+    if (item.eligible && spend) spend.unknown.forEach(note);
     if (item.eligible && item.points !== null && (!spend || item.amount > 0)) lines.push({ kind: spend ? 'usable' : 'item', id: item.id, amount: item.amount, rate: item.rate, points: item.points });
   });
-  selected.rows.forEach(function (row) {
-    if (row.items || troops && troops.rows.includes(row)) return;
+  base.unquantified.forEach(function (row) {
+    if (troops && troops.rows.includes(row)) return;
     var kinds = speedupKinds(row), gov = governorKind(row), each = rate(row);
     if (kinds && each) kinds.forEach(function (kind) {
       var id = 'speedup-' + kind; if (counted[id]) return; counted[id] = true;
-      var amount = confirmed(snapshot, id);
-      if (amount === null) unknown.push(id); else lines.push({ kind: 'speedup', id: id, amount: amount, rate: each, points: amount * each });
+      scoreLine('speedup', id, confirmed(snapshot, id), each);
     });
-    else if (gov && each) {
-      var gain = score[gov].score;
-      if (gain === null) unknown.push('governor-' + gov); else lines.push({ kind: 'governor', id: 'governor-' + gov, amount: gain, rate: each, points: gain * each });
-    } else unquantified.push(row);
+    else if (gov && each) scoreLine('governor', 'governor-' + gov, score[gov].score, each);
+    else unquantified.push(row);
   });
   /* Troops: a pre-trained batch, then what the training and general speedups can train with
      the resources the buildings leave. Troops trained with speedups share a group with those
@@ -174,8 +166,8 @@ function forLedger(store) {
       refresh();
       var key = JSON.stringify([event, number, Object.keys(held || {}).sort().map(function (id) { return [id, held[id]]; })]);
       if (!Object.hasOwn(availability, key)) availability[key] = available(saved, event, number, held, null, { original: selected(event, number) });
-      if (target !== null && target !== undefined && (!Number.isSafeInteger(target) || target < 0 || target > 1e15)) throw new Error('Invalid point target');
-      return Object.assign({}, availability[key], { shortfall: target === null || target === undefined ? null : Math.max(0, target - availability[key].total) });
+      if (target != null) count(target, 'Invalid point target');
+      return { ...availability[key], shortfall: shortfall(target, availability[key].total) };
     },
     all: function () {
       refresh();
@@ -187,22 +179,19 @@ function forLedger(store) {
   return calculator;
 }
 function available(snapshot, event, number, held, target, known) {
-  held = held || {};
-  var inventory = Object.assign({}, snapshot.inventory), reserved = Object.create(null);
-  Object.keys(held).forEach(function (id) {
-    var count = held[id];
-    if (!Number.isSafeInteger(count) || count < 0 || count > 1e15) throw new Error('Invalid reservation');
-    var amount = confirmed(snapshot, id);
-    reserved[id] = amount === null ? 0 : Math.min(count, amount);
-    if (amount !== null) inventory[id] = Object.assign({}, inventory[id], { amount: amount - reserved[id] });
-  });
-  if (target !== null && target !== undefined && (!Number.isSafeInteger(target) || target < 0 || target > 1e15)) throw new Error('Invalid point target');
-  var original = known && known.original || day(snapshot, event, number);
-  var remaining = Object.values(reserved).some(function (n) { return n > 0; }) ? day(Object.assign({}, snapshot, { inventory: inventory }), event, number) : original;
-  var rates = Object.create(null), lines = Object.create(null);
-  rules.rules(event, number).rows.forEach(function (row) {
-    (row.items || []).forEach(function (item) { rates[item.id] = item.rate; });
-  });
+  var inventory, reserved = Object.create(null);
+  for (const id of Object.keys(held || {})) {
+    const requested = count(held[id], 'Invalid reservation'), amount = confirmed(snapshot, id);
+    reserved[id] = Math.min(requested, amount ?? 0);
+    if (reserved[id] > 0) {
+      inventory ??= { ...snapshot.inventory };
+      inventory[id] = { ...inventory[id], amount: amount - reserved[id] };
+    }
+  }
+  if (target != null) count(target, 'Invalid point target');
+  var original = known?.original || day(snapshot, event, number);
+  var remaining = inventory ? day({ ...snapshot, inventory }, event, number) : original;
+  var rates = itemRates(rules.rules(event, number).rows), lines = Object.create(null);
   remaining.lines.forEach(function (line) { lines[line.id] = line; });
   var items = data.items.map(function (item) {
     var amount = confirmed(snapshot, item.id), line = lines[item.id];
@@ -214,7 +203,7 @@ function available(snapshot, event, number, held, target, known) {
   });
   return Object.assign({}, remaining, {
     items: items, inventoryPoints: original.total, reservedPoints: Math.max(0, original.total - remaining.total),
-    shortfall: target === null || target === undefined ? null : Math.max(0, target - remaining.total)
+    shortfall: shortfall(target, remaining.total)
   });
 }
 

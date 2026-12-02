@@ -3,19 +3,25 @@ export function scoringRate(row) {
   return scoring && Number.isSafeInteger(scoring.rate) && scoring.rate > 0 ? scoring.rate : null;
 }
 
+export function* scoringItems(rows) {
+  for (const row of rows) if (row.items) yield* row.items;
+}
+
 function dayRate(rows, id, speedupKind = null) {
   let best = null;
-  for (const row of rows) {
-    if (row.items) {
-      for (const item of row.items) {
-        if (item.id === id && (best === null || item.rate > best)) best = item.rate;
-      }
-    } else if (speedupKind !== null && row.scoring?.type === 'speedup' && row.scoring.kinds.includes(speedupKind)) {
-      const rate = scoringRate(row);
-      if (rate !== null && (best === null || rate > best)) best = rate;
-    }
+  if (id !== null) for (const item of scoringItems(rows)) {
+    if (item.id === id && (best === null || item.rate > best)) best = item.rate;
+  }
+  if (speedupKind !== null) for (const row of rows) {
+    if (row.items || row.scoring?.type !== 'speedup' || !row.scoring.kinds.includes(speedupKind)) continue;
+    const rate = scoringRate(row);
+    if (rate !== null && (best === null || rate > best)) best = rate;
   }
   return best;
+}
+
+export function daySpeedupRate(rows, kind) {
+  return dayRate(rows, null, kind);
 }
 
 function bestInEvent(days, id, ties) {
