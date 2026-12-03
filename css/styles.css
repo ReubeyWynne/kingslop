@@ -36,6 +36,7 @@
   --rarity-epic-frame: #A495CB;
   --rarity-epic-band: #56476F;
   --rarity-badge-ink: #FFF0D4;
+  --game-star: #FFD75E;
 
   /* Two icon sizes: a tile in a strip or bag, and inline in a line of text. */
   --icon-tile: 2.5rem;  /* 40px */

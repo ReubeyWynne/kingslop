@@ -3,12 +3,6 @@
     "largeRadius": 5,
     "primitiveOverride": 6
   },
-  "buildings.css": {
-    "rawFontSize": 12,
-    "boxShadow": 1,
-    "primitiveOverride": 13,
-    "important": 1
-  },
   "castle-battle.css": {
     "rawFontSize": 2,
     "primitiveOverride": 5
@@ -19,15 +13,6 @@
   "events.css": {
     "rawColor": 9,
     "rawFontSize": 12
-  },
-  "governor-profile.css": {
-    "rawColor": 3,
-    "rawFontSize": 19,
-    "primitiveOverride": 18
-  },
-  "governor.css": {
-    "rawFontSize": 23,
-    "primitiveOverride": 21
   },
   "island.css": {
     "rawColor": 6,
@@ -58,12 +43,6 @@
     "rawFontSize": 2,
     "primitiveOverride": 14,
     "important": 1
-  },
-  "research.css": {
-    "rawColor": 1,
-    "rawFontSize": 29,
-    "boxShadow": 1,
-    "primitiveOverride": 18
   },
   "screen-import.css": {
     "rawFontSize": 4,

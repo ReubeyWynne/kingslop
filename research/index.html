@@ -17,9 +17,9 @@ self: research
   </section>
 
   <section class="section sheet-console roster-console rs-console" id="planner" :data-view="view" data-view="mine" aria-label="Research" data-i18n-key="research.title" data-i18n-attr="aria-label">
-    <div class="sheet-views" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="view" role="tablist" aria-label="Research" data-i18n-key="research.title" data-i18n-attr="aria-label" hidden :hidden="false">
-      <button type="button" role="tab" id="rs-mine-tab" aria-controls="rs-mine" aria-selected="true" data-value="mine" @click="tabsSelect($el)" data-i18n="research.yours">Your research</button>
-      <button type="button" role="tab" id="rs-answer-tab" aria-controls="rs-answer" aria-selected="false" tabindex="-1" data-value="answer" @click="tabsSelect($el)" data-i18n="research.plan">Research plan</button>
+    <div class="seg-tabs sheet-views" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="view" role="tablist" aria-label="Research" data-i18n-key="research.title" data-i18n-attr="aria-label" hidden :hidden="false">
+      <button type="button" role="tab" id="rs-mine-tab" aria-controls="rs-mine" aria-selected="true" :aria-selected="String(view === 'mine')" :tabindex="view === 'mine' ? 0 : -1" data-value="mine" @click="tabsSelect($el)" data-i18n="research.yours">Your research</button>
+      <button type="button" role="tab" id="rs-answer-tab" aria-controls="rs-answer" aria-selected="false" tabindex="-1" :aria-selected="String(view === 'answer')" :tabindex="view === 'answer' ? 0 : -1" data-value="answer" @click="tabsSelect($el)" data-i18n="research.plan">Research plan</button>
     </div>
     <div class="sheet-workspace">
       <div class="sheet-side" id="rs-mine" data-half="mine">
@@ -28,8 +28,8 @@ self: research
         <div class="rs-trees" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="tree" role="tablist" aria-label="Research trees" data-i18n-key="research.trees" data-i18n-attr="aria-label">
           {% for building in buildings %}
           <p class="sheet-label rs-building" data-i18n="town.building.{{ building }}">{% if building == 'academy' %}Academy{% else %}War Academy{% endif %}</p>
-          <div class="rs-tree-row" data-building="{{ building }}">{% for view in views %}{% assign v = view | split: ":" %}{% if v[1] == building %}
-            <button type="button" role="tab" id="rs-tab-{{ v[0] }}" aria-controls="research-{{ v[0] }}" data-value="{{ v[0] }}" aria-selected="{% if v[0] == 'battle' %}true{% else %}false{% endif %}"{% unless v[0] == 'battle' %} tabindex="-1"{% endunless %} @click="tabsSelect($el)"><span class="rs-tree-name" data-i18n="research.tree.{{ v[0] }}">{{ v[0] | capitalize }}</span><small class="rs-tree-count" x-text="treeCount('{{ v[0] }}')"></small></button>{% endif %}{% endfor %}
+          <div class="seg-tabs rs-tree-row" data-building="{{ building }}">{% for view in views %}{% assign v = view | split: ":" %}{% if v[1] == building %}
+            <button type="button" class="rs-tree-btn" role="tab" id="rs-tab-{{ v[0] }}" aria-controls="research-{{ v[0] }}" data-value="{{ v[0] }}" aria-selected="{% if v[0] == 'battle' %}true{% else %}false{% endif %}"{% unless v[0] == 'battle' %} tabindex="-1"{% endunless %} @click="tabsSelect($el)"><span class="rs-tree-name" data-i18n="research.tree.{{ v[0] }}">{{ v[0] | capitalize }}</span><small class="rs-tree-count" x-text="treeCount('{{ v[0] }}')"></small></button>{% endif %}{% endfor %}
           </div>
           {% endfor %}
         </div>
@@ -38,7 +38,7 @@ self: research
           {% if v.id == 'branches' %}<p class="rs-columns" aria-hidden="true"><span data-i18n="research.tree.infantry">Infantry</span><span data-i18n="research.tree.cavalry">Cavalry</span><span data-i18n="research.tree.archer">Archers</span></p>{% endif %}
           <p class="note rs-hint" x-text="hint('{{ v.id }}')"></p>
           <ol class="rs-rows">{% for cells in v.rows %}{% assign r = forloop.index0 %}
-            <li class="rs-fold" style="display: none" x-show="foldAt('{{ v.id }}', {{ r }})"><button type="button" :aria-expanded="foldOpen('{{ v.id }}', {{ r }})" @click="fold('{{ v.id }}', {{ r }})"><span aria-hidden="true">✓</span> <span x-text="foldText('{{ v.id }}', {{ r }})"></span></button></li>
+            <li class="rs-fold" style="display: none" x-show="foldAt('{{ v.id }}', {{ r }})"><button type="button" class="rs-fold-btn" :aria-expanded="foldOpen('{{ v.id }}', {{ r }})" @click="fold('{{ v.id }}', {{ r }})"><span aria-hidden="true">✓</span> <span x-text="foldText('{{ v.id }}', {{ r }})"></span></button></li>
             <li class="rs-row" data-row="{{ r }}" x-show="!hidden('{{ v.id }}', {{ r }})">{% for cell in cells %}{% assign tech = data.techs | where: "key", cell.key | first %}
               <div class="rs-cell" id="research-{{ cell.key }}" data-key="{{ cell.key }}" style="grid-column: {{ cell.col }}" :data-state="state('{{ cell.key }}')">
                 <button type="button" class="rs-node" @click="open('{{ cell.key }}')" disabled :disabled="!ready" :aria-label="label('{{ cell.key }}')">
@@ -57,16 +57,16 @@ self: research
       <div class="sheet-answer" id="rs-answer" data-half="answer">
         <h2 data-i18n="research.plan">Research plan</h2>
         <div class="rs-plan-inputs">
-          <label class="rs-field"><span class="sheet-label" data-i18n="research.speed">Research speed (%)</span><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" placeholder="?" data-field="speed" :value="speedField" @change="setSpeed($event.target)" disabled :disabled="!writable"></label>
-          <label class="rs-field"><span class="sheet-label" data-i18n="research.spend.general">General speedups (days)</span><input type="number" min="0" step="0.5" inputmode="decimal" placeholder="0" data-field="general" :value="generalDays" :max="Math.floor(generalHeld / 144) / 10" @change="setGeneral($event.target)"><small x-text="generalHeld ? say('spend.held', 'of {days} held', { days: duration(generalHeld * 60) }) : ''"></small></label>
-          <label class="rs-field rs-field-wide"><span class="sheet-label" data-i18n="gov.priority">Priority</span><select data-field="profile" :value="priority" @change="profile = $event.target.value">{% include priority-options.html %}</select></label>
+          <label class="field rs-field"><span class="sheet-label" data-i18n="research.speed">Research speed (%)</span><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" placeholder="?" data-field="speed" :value="speedField" @change="setSpeed($event.target)" disabled :disabled="!writable"></label>
+          <label class="field rs-field"><span class="sheet-label" data-i18n="research.spend.general">General speedups (days)</span><input type="number" min="0" step="0.5" inputmode="decimal" placeholder="0" data-field="general" :value="generalDays" :max="Math.floor(generalHeld / 144) / 10" @change="setGeneral($event.target)"><small x-text="generalHeld ? say('spend.held', 'of {days} held', { days: duration(generalHeld * 60) }) : ''"></small></label>
+          <label class="field rs-field rs-field-wide"><span class="sheet-label" data-i18n="gov.priority">Priority</span><select data-field="profile" :value="priority" @change="profile = $event.target.value">{% include priority-options.html %}</select></label>
         </div>
-        <div class="sheet-modes rs-scope" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="scope" role="tablist" aria-label="Goal" data-i18n-key="research.goal" data-i18n-attr="aria-label">
-          <button type="button" role="tab" data-value="reach" :aria-selected="String(scope === 'reach')" :tabindex="scope === 'reach' ? 0 : -1" aria-selected="true" @click="tabsSelect($el)" data-i18n="research.reach">Your reach</button>
-          <button type="button" role="tab" data-value="tree" :aria-selected="String(scope === 'tree')" :tabindex="scope === 'tree' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" x-text="treeName(tree)">Battle</button>
-          <button type="button" role="tab" data-value="academy" :aria-selected="String(scope === 'academy')" :tabindex="scope === 'academy' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" data-i18n="town.building.academy">Academy</button>
-          <button type="button" role="tab" data-value="war-academy" :aria-selected="String(scope === 'war-academy')" :tabindex="scope === 'war-academy' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" data-i18n="town.building.war-academy">War Academy</button>
-          <button type="button" role="tab" data-value="goal" :aria-selected="String(scope === 'goal')" :tabindex="scope === 'goal' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" hidden :hidden="!target" lang="en" x-text="goalName"></button>
+        <div class="seg-tabs sheet-modes rs-scope" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="scope" role="tablist" aria-label="Goal" data-i18n-key="research.goal" data-i18n-attr="aria-label">
+          <button type="button" class="rs-scope-tab" role="tab" data-value="reach" :aria-selected="String(scope === 'reach')" :tabindex="scope === 'reach' ? 0 : -1" aria-selected="true" @click="tabsSelect($el)" data-i18n="research.reach">Your reach</button>
+          <button type="button" class="rs-scope-tab" role="tab" data-value="tree" :aria-selected="String(scope === 'tree')" :tabindex="scope === 'tree' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" x-text="treeName(tree)">Battle</button>
+          <button type="button" class="rs-scope-tab" role="tab" data-value="academy" :aria-selected="String(scope === 'academy')" :tabindex="scope === 'academy' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" data-i18n="town.building.academy">Academy</button>
+          <button type="button" class="rs-scope-tab" role="tab" data-value="war-academy" :aria-selected="String(scope === 'war-academy')" :tabindex="scope === 'war-academy' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" data-i18n="town.building.war-academy">War Academy</button>
+          <button type="button" class="rs-scope-tab" role="tab" data-value="goal" :aria-selected="String(scope === 'goal')" :tabindex="scope === 'goal' ? 0 : -1" aria-selected="false" tabindex="-1" @click="tabsSelect($el)" hidden :hidden="!target" lang="en" x-text="goalName"></button>
         </div>
         <div class="rs-reach" x-show="scope === 'reach'">
           <p class="rs-total"><output x-text="spend.total">—</output> <small x-text="spend.sub"></small></p>
@@ -97,7 +97,7 @@ self: research
           <div class="sheet-strip rs-bill rs-short" :hidden="!answer.short.length"><template x-for="cost in answer.short" :key="cost.r"><div :title="cost.title"><img :src="cost.art" alt="" width="40" height="40" loading="lazy"><strong x-text="cost.amount"></strong><small x-text="cost.name"></small></div></template></div>
           <p class="note rs-waits" x-text="answer.waits"></p>
           <p class="note rs-unread" x-text="answer.unread"></p>
-          <button type="button" class="rs-clear" x-show="scope === 'goal'" @click="clearGoal()" data-i18n="research.clearGoal">Clear this goal</button>
+          <button type="button" class="btn rs-clear" x-show="scope === 'goal'" @click="clearGoal()" data-i18n="research.clearGoal">Clear this goal</button>
         </div>
         <p class="rs-buildings"><span><span data-i18n="town.building.academy">Academy</span> <b data-research="academy" x-text="building('academy')">?</b></span> <span><span data-i18n="town.building.war-academy">War Academy</span> <b data-research="war-academy" x-text="building('war-academy')">?</b></span> <a href="../buildings/" data-i18n="research.setBuildings">set on Building requirements</a></p>
         <p class="rs-speedups" x-text="speedups"></p>
@@ -115,22 +115,22 @@ self: research
     <noscript><p data-i18n="research.noJS">Turn on JavaScript to record your research.</p></noscript>
   </section>
 
-  <dialog class="rs-sheet" id="rs-sheet" aria-labelledby="rs-sheet-title" x-effect="picking ? $el.open || $el.showModal() : $el.open && $el.close()" @close="picking = null" @click.self="picking = null">
+  <dialog class="modal-dialog rs-sheet" id="rs-sheet" aria-labelledby="rs-sheet-title" x-effect="picking ? $el.open || $el.showModal() : $el.open && $el.close()" @close="picking = null" @click.self="picking = null">
     <template x-if="sheet">
       <div class="rs-sheet-body">
-        <div class="rs-sheet-head"><img :src="sheet.icon" alt="" width="96" height="96"><div><h2 id="rs-sheet-title" lang="en" x-text="sheet.name"></h2><p lang="en" x-text="sheet.stat"></p></div><button type="button" class="rs-close" @click="picking = null" aria-label="Close" data-i18n-key="research.close" data-i18n-attr="aria-label">×</button></div>
+        <div class="modal-head rs-sheet-head"><img :src="sheet.icon" alt="" width="96" height="96"><div><h2 id="rs-sheet-title" lang="en" x-text="sheet.name"></h2><p lang="en" x-text="sheet.stat"></p></div><button type="button" class="modal-close rs-close" @click="picking = null" aria-label="Close" data-i18n-key="research.close" data-i18n-attr="aria-label">×</button></div>
         <p class="rs-sheet-now" x-text="sheet.now"></p>
         <p class="sheet-label" data-i18n="research.yourLevel">Your level</p>
-        <div class="rs-grid"><template x-for="option in sheet.grid" :key="option.value"><button type="button" :data-level="option.value" :aria-pressed="option.pressed" x-text="option.text" @click="choose(option.value)"></button></template></div>
+        <div class="rs-grid"><template x-for="option in sheet.grid" :key="option.value"><button type="button" class="rs-level-btn" :data-level="option.value" :aria-pressed="option.pressed" x-text="option.text" @click="choose(option.value)"></button></template></div>
         <p class="rs-filled" x-text="filledNote"></p>
-        <template x-if="sheet.many"><label class="rs-many"><span class="sheet-label" data-i18n="research.level">Level</span><input type="number" min="0" :max="sheet.max" step="1" inputmode="numeric" :value="sheet.level" @change="choose($event.target.value)"></label></template>
+        <template x-if="sheet.many"><label class="field rs-many"><span class="sheet-label" data-i18n="research.level">Level</span><input type="number" min="0" :max="sheet.max" step="1" inputmode="numeric" :value="sheet.level" @change="choose($event.target.value)"></label></template>
         <div class="rs-next" :hidden="!sheet.next">
           <p class="sheet-label" x-text="sheet.nextTitle"></p>
           <p class="rs-next-line" :data-blocked="sheet.blocked ? '' : null" x-text="sheet.nextLine"></p>
           <ul class="rs-chips"><template x-for="cost in sheet.costs" :key="cost.r"><li :title="cost.title"><img :src="cost.art" alt="" width="24" height="24"><b x-text="cost.amount"></b></li></template></ul>
         </div>
-        <div class="rs-sheet-actions"><button type="button" class="rs-above" @click="maxAbove()" :hidden="!sheet.above" data-i18n="research.aboveMax">Everything above this is maxed</button><button type="button" class="rs-unsure" @click="choose('')" data-i18n="research.unsure">Not sure</button></div>
-        <button type="button" class="rs-goal-set" @click="planTo(picking)" data-i18n="research.planTo">Plan to the top</button>
+        <div class="rs-sheet-actions"><button type="button" class="btn rs-above" @click="maxAbove()" :hidden="!sheet.above" data-i18n="research.aboveMax">Everything above this is maxed</button><button type="button" class="btn rs-unsure" @click="choose('')" data-i18n="research.unsure">Not sure</button></div>
+        <button type="button" class="btn rs-goal-set" @click="planTo(picking)" data-i18n="research.planTo">Plan to the top</button>
       </div>
     </template>
   </dialog>

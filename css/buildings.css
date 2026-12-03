@@ -1,12 +1,11 @@
-/* Building requirements: goal tiles, one card per building the goal needs, the answer pinned
-   to the foot of the screen, and one small level grid in place of long selects. Tiles and art
-   frames follow the Town Centre shelves. */
-html[data-page="buildings"] .hero h1 { font-size: clamp(2rem, 7vw, 3.6rem); }
-.reqs-art { position: relative; display: grid; place-items: center; flex: none; width: 3.2rem; aspect-ratio: 1; border: 1px solid var(--signal-line); background: radial-gradient(circle at 50% 35%, var(--signal-tint), transparent 70%), var(--void-2); }
+/* Building requirements: goal tiles, one card per building the goal needs, pinned answer,
+   and a level grid in place of long selects (controls compose css/primitives.css). */
+html[data-page="buildings"] .hero h1 { font-size: var(--step-3); }
+.reqs-art { position: relative; display: grid; place-items: center; flex: none; width: 3.2rem; aspect-ratio: 1; border: 1px solid var(--signal-line); border-radius: var(--radius-md); background: radial-gradient(circle at 50% 35%, var(--signal-tint), transparent 70%), var(--void-2); }
 .reqs-art img { width: 86%; height: 86%; object-fit: contain; }
 
 /* The goal: every building tile in view at once, as a grid that wraps (no sideways scroll). */
-.reqs-picks { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: .35rem .2rem; margin: var(--space-s) 0 0; padding: .2rem 0 .4rem; }
+.reqs-picks { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: .35rem .2rem; margin: var(--space-s) 0 0; padding: .2rem 0 .4rem; font-size: var(--ui-xs); }
 .reqs-picks li { min-width: 0; display: grid; }
 /* Each tile is an ink-well (css/motifs.css): a dashed foot until it is in the goal. */
 .reqs-pick { display: grid; justify-items: center; align-content: start; gap: .25rem; min-width: 0; padding: .25rem .05rem; border: 0; border-bottom: 1px dashed var(--amber-dim); background: none; color: var(--ink-dim); font: inherit; text-align: center; cursor: pointer; }
@@ -18,42 +17,40 @@ html[data-page="buildings"] .hero h1 { font-size: clamp(2rem, 7vw, 3.6rem); }
 .reqs-pick:hover img, .reqs-pick:focus-visible img { filter: none; opacity: 1; }
 .reqs-pick:focus-visible { outline: 1px solid var(--amber); outline-offset: 2px; }
 .reqs-pick:disabled { cursor: default; }
-.reqs-pick-name { font-size: .66rem; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
-.reqs-badge { position: absolute; inset-inline-end: -.35rem; inset-block-end: -.45rem; padding: .05rem .3rem; background: var(--void); border: 1px solid var(--amber); color: var(--amber); font: .8rem/1.2 var(--display-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reqs-pick-name { font-size: .88em; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
+.reqs-badge { position: absolute; inset-inline-end: -.35rem; inset-block-end: -.45rem; padding: .05rem .3rem; background: var(--void); border: 1px solid var(--amber); border-radius: var(--radius-sm); color: var(--amber); font: 700 var(--ui-xs)/1.2 var(--display-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .reqs-badge:empty { display: none; }
-/* Guest mode is a switch: a track with a knob that moves a whole cell, no sliding. */
-.reqs-guest { padding: var(--space-s); border-inline-start: 3px solid var(--amber); background: var(--signal-tint); }
 
-/* One card per building: art, name, your level → the level it must reach, and what that costs. */
+/* One card per building: art, name, your level -> the level it must reach, and what that costs. */
 .reqs-runs { list-style: none; padding: 0; margin-block: var(--space-s); display: grid; gap: .2rem; }
 .reqs-run { display: flex; gap: .75rem; align-items: flex-start; padding: .55rem 0; border-bottom: 1px solid var(--signal-line); }
 .reqs-run-body { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .6rem; }
 .reqs-run-body .reqs-cost { flex-basis: 100%; }
 .reqs-run-head, .reqs-run-levels { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; margin: 0; }
 .reqs-run-name { min-width: 0; }
-.reqs-tag { padding: 0 .35rem; border: 1px solid var(--amber-dim); color: var(--amber); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
+.reqs-tag { padding: 0 .35rem; border: 1px solid var(--amber-dim); border-radius: var(--radius-sm); color: var(--amber); font-size: var(--ui-xs); letter-spacing: .06em; text-transform: uppercase; }
 .reqs-run[data-goal] .reqs-art { border-color: var(--amber); }
 .reqs-run[data-state="done"] { opacity: .7; }
 /* A level is an ink-well; one the plan assumes is in ghost ink until you set it. */
-.reqs-lv { min-width: 3.4rem; min-height: 44px; padding: .2rem .55rem; border: 0; border-bottom: 1px dashed var(--amber-dim); background: none; color: var(--ink); font: 1rem/1.2 var(--display-2); font-variant-numeric: tabular-nums; }
+.reqs-lv { min-width: 3.4rem; min-height: 44px; padding: .2rem .55rem; border: 0; border-bottom: 1px dashed var(--amber-dim); background: none; color: var(--ink); font: 400 var(--ui-md)/1.2 var(--display-2); font-variant-numeric: tabular-nums; cursor: pointer; }
 .reqs-lv.ghost { font-style: italic; color: var(--ink-muted); }
 .reqs-lv-goal { border-bottom-style: solid; border-bottom-color: var(--amber); color: var(--amber); }
 .reqs-lv:hover, .reqs-lv:focus-visible { border-bottom-style: solid; border-bottom-color: var(--amber); outline: none; background: var(--signal-tint); }
 .reqs-arrow { flex: none; color: var(--amber); white-space: nowrap; }
 /* A card's tick: accept that upgrade as done. */
-.reqs-done { flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--amber-dim); border-radius: 2px; background: none; color: var(--ink-dim); font: 1.1rem/1 var(--body); cursor: pointer; }
-.reqs-done:hover, .reqs-done:focus-visible { border-color: var(--amber); color: var(--amber); outline: none; }
+.reqs-done { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-color: var(--amber-dim); color: var(--ink-dim); font: 700 var(--ui-md)/1 var(--body); }
+.reqs-done:hover, .reqs-done:focus-visible { color: var(--amber); }
 
 /* The answer stays pinned to the foot of the screen while the cards scroll under it. */
 /* It never takes more than a third of the screen: what does not fit scrolls inside it. */
-.reqs-answer { position: sticky; inset-block-end: 0; z-index: 2; max-height: 33.3vh; max-height: 33.3dvh; overflow-y: auto; overscroll-behavior: contain; margin-block: var(--space-s); padding: .6rem var(--space-s) .7rem; border-top: 1px solid var(--amber-dim); background: var(--void-2); box-shadow: 0 -.6rem 1rem -.4rem var(--void); }
-.reqs-headline { margin: 0 0 .35rem; font-size: var(--step-1, 1.25rem); line-height: 1.25; color: var(--amber); }
+.reqs-answer { position: sticky; inset-block-end: 0; z-index: 2; max-height: 33.3vh; max-height: 33.3dvh; overflow-y: auto; overscroll-behavior: contain; margin-block: var(--space-s); padding: .6rem var(--space-s) .7rem; border-top: 1px solid var(--amber-dim); background: var(--void-2); }
+.reqs-headline { margin: 0 0 .35rem; font-size: var(--step-1); line-height: 1.25; color: var(--amber); }
 .reqs-cost { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; }
 .reqs-cost li { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; }
 .reqs-cost img { flex: none; }
 .reqs-res { color: var(--ink-dim); font-size: var(--step--1); }
 .reqs-have { color: var(--ink-muted); font-size: .8em; font-variant-numeric: tabular-nums; }
-.reqs-cost li[data-short="true"] .reqs-have { color: var(--ember); }
+.reqs-cost li[data-short="true"] .reqs-have { color: var(--amber); }
 .reqs-cost-small { gap: 0.2rem 0.8rem; font-size: var(--step--1); }
 .reqs-cost-small .reqs-res { display: none; }
 .reqs-run-time { color: var(--ink-muted); }
@@ -64,38 +61,35 @@ html[data-page="buildings"] .hero h1 { font-size: clamp(2rem, 7vw, 3.6rem); }
 .reqs-points-box[hidden] { display: none; }
 .reqs-points-box summary { min-height: 40px; padding-block: 0; letter-spacing: .06em; white-space: nowrap; }
 .reqs-points-sum { color: var(--ink); font-weight: normal; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
-.reqs-more label { display: grid; gap: 0.4rem; max-width: 20rem; }
-.reqs-more input { width: 100%; min-height: 44px; color: var(--ink); background: var(--void-2); border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; font: inherit; }
-.reqs-more input:focus-visible { outline: none; border-bottom-color: var(--amber); }
+.reqs-more .field { max-width: 20rem; }
 .reqs-steps { padding-inline-start: 1.5rem; }
 .reqs-steps li { margin-block: 0.3rem; }
 .reqs-steps small { color: var(--ink-muted); }
 .reqs-blocked { color: var(--ink-muted); }
 .reqs-share { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; }
-.reqs-share button { min-height: 44px; padding: 0.4rem 0; border: 0; border-bottom: 1px solid var(--amber-dim); color: var(--amber); background: none; font: inherit; cursor: pointer; }
-.reqs-share button[hidden] { display: none; }
+.reqs-copy-link, .reqs-add-goal { border-bottom-color: var(--amber-dim); }
+.reqs-add-goal[hidden] { display: none; }
 .reqs-share output { flex-basis: 100%; overflow-wrap: anywhere; color: var(--ink-dim); }
 .reqs-share output:empty { display: none; }
 
-/* The level grid: a tab per tier past level 30, then every level in it as a button. */
-.reqs-picker { position: fixed; inset: 0; margin: auto; width: min(24rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain; padding: 1rem; border: 1px solid var(--signal-line); border-radius: 2px; color: var(--ink); background: var(--void-2); }
-.reqs-picker::backdrop { background: rgba(10, 8, 6, .8); }
-.reqs-picker-head { display: flex; align-items: center; gap: .7rem; margin-bottom: .6rem; }
+/* The level grid modal composes dialog.modal-dialog from css/primitives.css. */
+.reqs-picker { width: min(24rem, calc(100vw - 1.5rem)); padding: .95rem; }
+.reqs-picker-head { margin-bottom: .55rem; gap: .65rem; }
 .reqs-picker-head .reqs-art { width: 2.6rem; }
-.reqs-picker h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.1rem; }
-.reqs-picker h2::before { display: none; }
-.reqs-picker button { min-height: 44px; border: 1px solid var(--signal-line); border-radius: 2px; background: var(--void); color: var(--ink); font: .95rem/1.1 var(--display-2); font-variant-numeric: tabular-nums; cursor: pointer; }
-.reqs-picker button:hover, .reqs-picker button:focus-visible { border-color: var(--amber); outline: none; }
-.reqs-picker button[aria-pressed="true"] { border-color: var(--amber); background: var(--amber); color: var(--void); }
-.reqs-close { flex: none; width: 44px; font-size: 1.3rem !important; }
+.reqs-picker h2 { flex: 1 1 auto; min-width: 0; font-size: var(--ui-md); }
 .reqs-picker-extra { display: flex; gap: .4rem; margin-bottom: .5rem; }
 .reqs-picker-extra:empty { display: none; }
-.reqs-picker-extra button { flex: 1 1 0; padding-inline: .5rem; font-family: inherit; }
-.reqs-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: .3rem; padding-bottom: .5rem; margin-bottom: .5rem; border-bottom: 1px solid var(--signal-line); }
+.reqs-picker-extra .btn { flex: 1 1 0; padding-inline: .5rem; font-family: inherit; }
+.reqs-picker .reqs-drop { color: var(--ink-dim); }
+.reqs-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: .3rem; padding-bottom: .45rem; margin-bottom: .45rem; border-bottom: 1px solid var(--signal-line); }
 .reqs-tiers[hidden] { display: none; }
-.reqs-tiers button { min-height: 36px; color: var(--ink-dim); }
-.reqs-tiers button[aria-pressed="true"] { background: var(--signal-tint); color: var(--amber); }
+.reqs-tier-btn { min-height: 36px; border: 1px solid var(--signal-line); border-radius: var(--radius-md); background: var(--void); color: var(--ink-dim); font: 400 var(--ui-sm)/1.1 var(--display-2); font-variant-numeric: tabular-nums; cursor: pointer; }
+.reqs-tier-btn:hover, .reqs-tier-btn:focus-visible { border-color: var(--amber); outline: none; }
+.reqs-tier-btn[aria-pressed="true"] { border-color: var(--amber); background: var(--signal-tint); color: var(--amber); }
 .reqs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: .3rem; }
+.reqs-grid-btn { min-height: 44px; border: 1px solid var(--signal-line); border-radius: var(--radius-md); background: var(--void); color: var(--ink); font: 400 var(--ui-fold)/1.1 var(--display-2); font-variant-numeric: tabular-nums; cursor: pointer; }
+.reqs-grid-btn:hover, .reqs-grid-btn:focus-visible { border-color: var(--amber); outline: none; }
+.reqs-grid-btn[aria-pressed="true"] { border-color: var(--amber); background: var(--amber); color: var(--void); }
 
 /* The page is one tool, so its sections sit closer than the site's essay spacing. */
 .reqs-goal { padding-block: var(--space-m) var(--space-s); }
@@ -108,26 +102,23 @@ html[data-page="buildings"] .hero h1 { font-size: clamp(2rem, 7vw, 3.6rem); }
 /* On a phone the pinned answer stays short: amounts with their icons, names on hover only. */
 @media (max-width: 40rem) {
   .reqs-answer { padding-block: .45rem .5rem; }
-  .reqs-headline { margin-bottom: .2rem; font-size: .95rem; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .reqs-headline { margin-bottom: .2rem; font-size: var(--ui-fold); line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .reqs-answer .reqs-cost { gap: 0 .75rem; font-size: var(--step--1); }
   .reqs-answer .reqs-res { display: none; }
   .reqs-answer .reqs-cost img { width: 18px; height: 18px; }
   .reqs-answer .reqs-time, .reqs-answer .reqs-saul { margin-top: .15rem; }
   .reqs-points-box summary { min-height: 36px; }
 }
-.reqs-picker .reqs-drop { color: var(--ink-dim); }
 
 /* Construction speed: where the base figure comes from, then one row of chips per boost. */
 .reqs-speed-sum { color: var(--ink-dim); font-size: var(--step--1); letter-spacing: 0; text-transform: none; margin-inline-start: .4rem; }
-.reqs-chips { display: flex; flex-wrap: wrap; gap: .3rem; }
-.reqs-chips button { min-height: 40px; padding: .2rem .6rem; border: 1px solid var(--signal-line); border-radius: 2px; background: var(--void-2); color: var(--ink-dim); font: .9rem/1.15 var(--body); font-variant-numeric: tabular-nums; cursor: pointer; }
-.reqs-chips button:hover, .reqs-chips button:focus-visible { border-color: var(--amber); outline: none; }
-.reqs-chips button[aria-pressed="true"] { border-color: var(--amber); background: var(--signal-tint); color: var(--amber); }
+.reqs-chips { gap: .3rem; }
+.reqs-chips .chip { min-height: 40px; padding: .2rem .6rem; font-variant-numeric: tabular-nums; }
 .reqs-mode { margin-block: .2rem .6rem; }
 .reqs-boost { display: grid; gap: .35rem; margin-block: .6rem; }
 .reqs-boost-name { color: var(--ink); font-size: var(--step--1); }
 .reqs-boost .note { margin: 0; font-size: var(--step--1); }
-.reqs-boost-head { margin: 1rem 0 .2rem; font-size: 1rem; }
+.reqs-boost-head { margin: 1rem 0 .2rem; font-size: var(--ui-md); }
 .reqs-boost-head::before { display: none; }
 
 /* Your levels: the saved seal, then a dot for each page that reads them. */

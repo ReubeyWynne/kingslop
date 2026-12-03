@@ -6,7 +6,7 @@
 .sheet-page .sheet-hero .lede { max-width: 36rem; }
 
 /* The page's own way in for a screenshot; the shared import dock does the reading. */
-.sheet-page .sheet-drop { display: grid; gap: .15rem; width: 100%; margin: 0 0 .7rem; padding: .6rem .8rem; text-align: start; color: var(--ink-dim); border: 1px dashed var(--signal-line); background: transparent; border-radius: var(--radius-md); cursor: pointer; }
+.sheet-page .sheet-drop { display: grid; gap: .15rem; width: 100%; margin: 0 0 .7rem; padding: .6rem .8rem; font: inherit; text-align: start; color: var(--ink-dim); border: 1px dashed var(--signal-line); background: transparent; border-radius: var(--radius-md); cursor: pointer; }
 .sheet-drop strong { color: var(--amber); font-weight: 600; }
 .sheet-drop span { font-size: var(--ui-sm); }
 .sheet-page .sheet-drop:hover, .sheet-page .sheet-drop[data-dragging="true"] { color: var(--ink); border-color: var(--amber); border-bottom-color: var(--amber); background: var(--signal-tint); }
@@ -18,11 +18,8 @@
 .sheet-page .sheet-side > h2::before, .sheet-page .sheet-answer > h2::before { display: none; }
 .sheet-answer { border-inline-start: 1px solid var(--signal-line); padding-inline-start: 1.5rem; }
 
-/* The answer's questions, boxed as one row of tabs. */
-.sheet-modes { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; border: 1px solid var(--signal-line); border-radius: var(--radius-md); margin: 0 0 .5rem; }
-.sheet-page .sheet-modes button { min-width: 0; padding-inline: .3rem; color: var(--ink-muted); font-weight: 700; line-height: 1.15; border-bottom: 2px solid transparent; }
-.sheet-page .sheet-modes button + button { border-inline-start: 1px solid var(--signal-line); }
-.sheet-page .sheet-modes [aria-selected="true"] { color: var(--amber); background: var(--signal-tint); border-bottom-color: var(--amber); }
+/* The answer's questions compose .seg-tabs in equal-width grid columns. */
+.seg-tabs.sheet-modes { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; margin: 0 0 .5rem; }
 
 /* A small uppercase label at the head of a row of choices. */
 .sheet-label { font: 700 var(--ui-xs) var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
@@ -71,7 +68,6 @@
   .sheet-page .sheet-hero .ascii-motif-rail { display: none; }
   .sheet-workspace { display: block; margin-top: .25rem; }
   .sheet-answer { border-inline-start: 0; padding-inline-start: 0; margin-top: 1.5rem; padding-top: .75rem; border-top: 1px solid var(--signal-line); }
-  .sheet-page .sheet-modes button { font-size: var(--ui-sm); }
   .sheet-strip strong { font-size: var(--ui-fold); }
   .sheet-roster > .sheet-console { padding-top: .25rem; }
   .seg-tabs.sheet-views, .sheet-views { display: flex; margin: .4rem 0 .65rem; }
