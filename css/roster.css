@@ -4,7 +4,7 @@
 :is(.hero-band, .master-band) { display: grid; grid-template-columns: var(--band-label) minmax(0, 1fr); gap: var(--band-gap); align-items: start; }
 .band-label { display: grid; justify-items: center; gap: .3rem; margin: 0; padding-top: .2rem; border-top: 1px solid var(--signal-line); color: var(--ink-muted); text-align: center; }
 .band-gen { display: grid; justify-items: center; line-height: 1; }
-.band-gen-word { font-size: .6rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.band-gen-word { font-size: var(--ui-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .band-gen b { font: 600 var(--step-2)/1 var(--display-2); color: var(--amber); }
 :is(.hero-catalogue, .master-catalogue) { display: grid; grid-template-columns: repeat(var(--band-columns), minmax(0, 1fr)); gap: .8rem .5rem; }
 :is(.directory-hero, .master-card) { min-width: 0; scroll-margin-top: calc(var(--topbar-h) + 4rem); }
@@ -13,17 +13,17 @@
 :is(.hero-dossier, .master-dossier) > summary::before { content: none; }
 :is(.hero-dossier, .master-dossier) > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
 .directory-hero-heading .directory-portrait, .master-portrait { position: relative; display: block; width: 100%; max-width: 5.5rem; }
-.directory-hero-heading .directory-portrait > img, .hero-initial, .master-portrait > img:first-child { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--amber-dim); border-radius: 2px; box-shadow: inset 0 0 0 1px var(--signal-glow), 0 6px 18px rgba(0, 0, 0, .45); }
+.directory-hero-heading .directory-portrait > img, .hero-initial, .master-portrait > img:first-child { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--amber-dim); border-radius: var(--radius-md); }
 :is(.directory-hero-name, .master-name) { display: grid; gap: .05rem; min-width: 0; width: 100%; }
 :is(.hero-dossier, .master-dossier) > summary:hover h3 { color: var(--amber); }
-:is(.hero-mine-line, .master-mine-line) { font-size: .68rem; line-height: 1.25; color: var(--amber); font-variant-numeric: tabular-nums; }
+:is(.hero-mine-line, .master-mine-line) { font-size: var(--ui-xs); line-height: 1.25; color: var(--amber); font-variant-numeric: tabular-nums; }
 :is(.hero-mine-line, .master-mine-line):empty { display: none; }
 
 /* An open tile spans its band. The roster-specific margins include the gutter. */
 .directory-hero:has(> .hero-dossier[open]), .master-card:has(> .master-dossier[open]) { grid-column: 1 / -1; padding: 1rem var(--space-s) var(--space-s); background: var(--void-2); border-block: 1px solid var(--signal-line); }
 :is(.hero-dossier, .master-dossier)[open] > summary:is(.directory-hero-heading, .master-heading) { flex-direction: row; gap: .9rem; text-align: start; }
 :is(.hero-dossier, .master-dossier)[open] > summary h3 { font-size: var(--step-1); letter-spacing: .06em; }
-:is(.hero-dossier, .master-dossier)[open] > summary::after { content: "×"; align-self: start; margin-inline-start: auto; font: 400 1.6rem/1 var(--body); color: var(--amber); }
+:is(.hero-dossier, .master-dossier)[open] > summary::after { content: "×"; align-self: start; margin-inline-start: auto; font: 400 var(--ui-kpi)/1 var(--body); color: var(--amber); }
 :is(.hero-dossier, .master-dossier)[open] > summary:hover::after { color: var(--ink); }
 :is(.hero-dossier, .master-dossier):not([open]) > :is(.hero-dossier-body, .master-dossier-body) { display: none; }
 :is(.hero-dossier-body, .master-dossier-body) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 2rem; margin-top: 1rem; padding-top: .25rem; border-top: 1px solid var(--signal-line); color: var(--ink-dim); }
@@ -33,44 +33,35 @@
 .roster-skills-title { margin-top: .75rem; font-size: var(--step--1); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
 
 /* The bag has a different number of fields on each page. The labels and note use the same grid. */
-:is(.hero-bag, .master-bag) { display: grid; align-items: end; gap: .2rem .9rem; padding: .3rem 0 .4rem; }
-:is(.hero-bag-title, .master-bag-title) { margin: 0; align-self: center; font-size: .78rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
-:is(.hero-bag, .master-bag) label { display: grid; min-width: 0; }
-:is(.hero-bag, .master-bag) label > span { font-size: .72rem; line-height: 1.2; color: var(--ink-muted); overflow-wrap: anywhere; }
-:is(.hero-bag-caption, .master-bag-caption) { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: .7rem; margin: 0; color: var(--ink-muted); font-size: .72rem; font-style: italic; }
+:is(.hero-bag, .master-bag) { display: grid; align-items: end; gap: .35rem .9rem; padding: .4rem 0 .45rem; }
+:is(.hero-bag-title, .master-bag-title) { margin: 0; align-self: center; font-size: var(--ui-xs); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
+:is(.hero-bag, .master-bag) .field > span { overflow-wrap: anywhere; }
+:is(.hero-bag-caption, .master-bag-caption) { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: .7rem; margin: 0; color: var(--ink-muted); font-size: var(--ui-xs); font-style: italic; }
 @media (min-width: 651px) { :is(.hero-bag-caption, .master-bag-caption) { grid-column: 2 / -1; } }
 @media (max-width: 650px) { :is(.hero-bag-title, .master-bag-title) { grid-column: 1 / -1; } }
 
-/* Inventory fields and the copy form inside each dossier. */
-:is(.hero-filters, .hero-bag, .hero-mine, .master-bag, .master-mine) :is(input, select) { width: 100%; min-width: 0; min-height: 40px; padding: .2rem 0; font: inherit; font-size: max(1rem, 16px); color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--ink-muted); border-radius: 0; }
-:is(.hero-filters, .hero-bag, .hero-mine, .master-bag, .master-mine) :is(input, select):focus { border-bottom-color: var(--amber); }
-:is(.hero-filters, .hero-bag, .hero-mine, .master-bag, .master-mine) option { background: var(--void); color: var(--ink); }
-:is(.hero-filters, .hero-bag, .hero-mine, .master-bag, .master-mine) :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
-:is(.hero-mine, .master-mine) { grid-column: 1 / -1; display: grid; gap: .3rem 1rem; margin: .5rem 0 0; padding: 0 0 .6rem; border: 0; border-bottom: 1px solid var(--signal-line); }
-:is(.hero-mine, .master-mine) legend { padding: 0; margin-bottom: .2rem; font-size: var(--step--1); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
-:is(.hero-mine, .master-mine) label { display: grid; min-width: 0; }
-:is(.hero-mine, .master-mine) label > span { font-size: .75rem; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hero-mine .hero-own, .master-mine .master-own { grid-column: 1 / -1; display: flex; align-items: center; gap: .6rem; min-height: 40px; }
-.hero-mine .hero-own input, .master-mine .master-own input { width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; accent-color: var(--amber); }
-.hero-mine .hero-own span, .master-mine .master-own span { font-size: var(--step--1); color: var(--ink); white-space: normal; }
-:is(.hero-mine-note, .master-mine-note) { grid-column: 1 / -1; margin: .2rem 0 0; font-size: .75rem; font-style: italic; color: var(--ink-muted); }
+/* Copy forms inside dossiers compose .field and .check-option from primitives.css. */
+:is(.hero-mine, .master-mine) { grid-column: 1 / -1; display: grid; align-items: end; gap: .45rem 1rem; margin: .5rem 0 0; padding: 0 0 .65rem; border: 0; border-bottom: 1px solid var(--signal-line); }
+:is(.hero-mine, .master-mine) legend { padding: 0; margin-bottom: .25rem; font-size: var(--step--1); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
+.hero-mine .hero-own, .master-mine .master-own { grid-column: 1 / -1; color: var(--ink); }
+:is(.hero-mine-note, .master-mine-note) { grid-column: 1 / -1; margin: .2rem 0 0; font-size: var(--ui-xs); font-style: italic; color: var(--ink-muted); }
 
 /* Spending points are a scrollable table on the Heroes, Masters and Pets sheets. */
 .hero-points-total { margin: var(--space-s) 0 0; font-family: var(--display-2); font-size: var(--step-1); color: var(--amber); font-variant-numeric: tabular-nums; }
 .hero-points-scroll { overflow-x: auto; }
-.hero-points-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.hero-points-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--ui-sm); }
 .hero-points-table th, .hero-points-table td { padding: .35rem .4rem; border-bottom: 1px solid var(--signal-tint); text-align: end; vertical-align: top; white-space: nowrap; }
 .hero-points-table th:first-child { text-align: start; padding-inline-start: 0; white-space: normal; }
-.hero-points-table thead th { font-size: .72rem; font-weight: 700; color: var(--ink-muted); letter-spacing: .08em; text-transform: uppercase; border-bottom-color: var(--signal-line); }
+.hero-points-table thead th { font-size: var(--ui-xs); font-weight: 700; color: var(--ink-muted); letter-spacing: .08em; text-transform: uppercase; border-bottom-color: var(--signal-line); }
 .hero-points-table tbody th { font-weight: 400; color: var(--ink); }
-.hero-points-table :is(td, th) small { display: block; color: var(--ink-muted); font-size: .72rem; }
+.hero-points-table :is(td, th) small { display: block; color: var(--ink-muted); font-size: var(--ui-xs); }
 .hero-points-table td:nth-child(2) { color: var(--amber); }
-@media (max-width: 30rem) { .hero-points-table { font-size: .82rem; } .hero-points-table th, .hero-points-table td { padding-inline: .25rem; } }
+@media (max-width: 30rem) { .hero-points-table th, .hero-points-table td { padding-inline: .25rem; } }
 
 /* KvK points: each event's days under its figure, the ❧ on the day it scores.
    Borderless here, so a seven-day event fits a phone's column on one line. */
 .hero-event-points .days { justify-content: flex-end; flex-wrap: nowrap; gap: .2rem; margin-top: .1rem; }
-.hero-event-points .days li { min-width: 0; padding: 0; border: 0; font-size: .68rem; line-height: 1.4; }
+.hero-event-points .days li { min-width: 0; padding: 0; border: 0; font-size: var(--ui-xs); line-height: 1.4; }
 .hero-event-points .days li[data-best] { color: var(--amber); font-weight: 700; }
 .hero-event-points .days li[data-best]::after { content: none; }
 .hero-event-points .days li[data-best]::before { content: "❧"; font-weight: 400; }

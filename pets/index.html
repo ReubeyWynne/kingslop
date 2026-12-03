@@ -14,7 +14,7 @@ self: pets
   <section class="section sheet-console pet-console" id="planner" data-sheet-root x-data="petDen" @tabs:select="changeView($event.detail)" @visibilitychange.document="visible()" aria-label="Pets" data-i18n-key="pets.title" data-i18n-attr="aria-label">
     {% include page-sheet.html part="notice" %}
     {% assign pets = site.data.pets.pets %}{% assign generations = pets | map: 'generation' | uniq %}
-    <div class="pet-tabs sheet-views" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="pet-view" role="tablist" aria-label="Pets" data-i18n-key="pets.title" data-i18n-attr="aria-label" hidden :hidden="false">
+    <div class="seg-tabs pet-tabs" x-data="tabs" @keydown="tabsKey($event)" data-tabs-bind="pet-view" role="tablist" aria-label="Pets" data-i18n-key="pets.title" data-i18n-attr="aria-label" hidden :hidden="false">
       <button type="button" role="tab" id="pet-roster-tab" aria-controls="your-pets" aria-selected="true" data-value="roster" @click="tabsSelect($el)" data-i18n="planner.pets">Your pets</button>
       <button type="button" role="tab" id="pet-pen-tab" aria-controls="pet-play" aria-selected="false" tabindex="-1" data-value="pen" @click="tabsSelect($el)" data-i18n="pets.pen">Pet pen</button>
     </div>
@@ -38,13 +38,13 @@ self: pets
                   </span>
                 </summary>
                 <div class="pet-dossier-body">
-                <label class="pet-tame">
+                <label class="check-option pet-tame">
                   <input type="checkbox" data-field="owned" disabled :disabled="!$store.ledger.store" :checked="isTamed" @change="edit($event.target)">
                   <span x-text="say(isTamed ? 'tamed' : 'tame')">Tame</span>
                 </label>
                 <fieldset class="pet-mine" disabled :disabled="!$store.ledger.store" data-roster="form" @change="edit($event.target)">
-                  <label><span data-i18n="pets.level">Level</span><input type="number" min="1" max="{{ pet.maxLevel }}" step="1" inputmode="numeric" placeholder="?" data-field="level" :value="level" :disabled="!copy" :data-tally="copy && copy.level === null ? 'unknown' : null"></label>
-                  <label class="pet-advanced" data-roster="advanced" hidden :hidden="!gate"><input type="checkbox" data-field="advanced" :checked="Boolean(copy && copy.advanced)" :disabled="!copy"><span data-i18n="pets.advancedHere">The Advance at this level is done</span></label>
+                  <label class="field"><span data-i18n="pets.level">Level</span><input type="number" min="1" max="{{ pet.maxLevel }}" step="1" inputmode="numeric" placeholder="?" data-field="level" :value="level" :disabled="!copy" :data-tally="copy && copy.level === null ? 'unknown' : null"></label>
+                  <label class="check-option pet-advanced" data-roster="advanced" hidden :hidden="!gate"><input type="checkbox" data-field="advanced" :checked="Boolean(copy && copy.advanced)" :disabled="!copy"><span data-i18n="pets.advancedHere">The Advance at this level is done</span></label>
                 </fieldset>
                 <output class="seal" data-roster="saved" role="status" :data-state="seal" x-text="seal ? t(seal === 'saved' ? 'gear.saved' : 'gear.saveFailed', '') : ''"></output>
                 <div class="pet-advance">
@@ -91,8 +91,8 @@ self: pets
         <summary><span data-i18n="kvkp.refinement">Pet refinement</span></summary>
         <p data-i18n="kvkp.refineIntro">Copy each slot from the pet's Refine screen as it shows, such as 4.71/6.03.</p>
         <div class="pr-marks"><template x-for="m in view.marks" :key="m.id">
-          <label class="pr-mark"><img :src="'../img/items/' + (m.id === 'advanced-taming-mark' ? 'taming-mark-advanced' : 'taming-mark-common') + '.webp'" width="40" height="40" alt=""><span class="pr-name"><b x-text="m.name"></b><small x-text="m.points"></small></span>
-            <input type="number" min="0" step="1" inputmode="numeric" placeholder="?" :value="m.have" :aria-label="m.name" :disabled="!writable" @change="setMarks(m.id, $el)"></label>
+          <label class="field pr-mark"><img :src="'../img/items/' + (m.id === 'advanced-taming-mark' ? 'taming-mark-advanced' : 'taming-mark-common') + '.webp'" width="40" height="40" alt=""><span class="pr-name"><b x-text="m.name"></b><small x-text="m.points"></small></span>
+            <input class="pr-val" type="number" min="0" step="1" inputmode="numeric" placeholder="?" :value="m.have" :aria-label="m.name" :disabled="!writable" @change="setMarks(m.id, $el)"></label>
         </template></div>
         <p class="note" x-show="view.none" x-text="view.none"></p>
         <div class="pr-pets"><template x-for="pet in view.pets" :key="pet.id">
@@ -103,7 +103,7 @@ self: pets
               <span></span><span class="sheet-label" x-text="say('Troop.inf')"></span><span class="sheet-label" x-text="say('Troop.cav')"></span><span class="sheet-label" x-text="say('Troop.arc')"></span>
               <template x-for="stat in ['lethality', 'health']" :key="stat"><div class="pr-row">
                 <span class="sheet-label" x-text="say('refine.' + stat)"></span>
-                <template x-for="cell in pet.cells.filter(c => c.stat === stat)" :key="cell.slot"><span class="pr-slot" :data-band="cell.band" :style="cell.style"><input type="text" inputmode="decimal" autocomplete="off" placeholder="?" :value="cell.value" :aria-label="cell.label" :disabled="!writable" @change="setSlot(pet.id, cell, $el)"><span class="pr-bar" aria-hidden="true"><span></span></span><small dir="ltr" x-text="cell.capText"></small><small x-text="cell.note"></small></span></template>
+                <template x-for="cell in pet.cells.filter(c => c.stat === stat)" :key="cell.slot"><span class="field pr-slot" :data-band="cell.band" :style="cell.style"><input class="pr-val" type="text" inputmode="decimal" autocomplete="off" placeholder="?" :value="cell.value" :aria-label="cell.label" :disabled="!writable" @change="setSlot(pet.id, cell, $el)"><span class="pr-bar" aria-hidden="true"><span></span></span><small dir="ltr" x-text="cell.capText"></small><small x-text="cell.note"></small></span></template>
               </div></template>
             </div>
           </div>
@@ -113,7 +113,7 @@ self: pets
           <thead><tr><th scope="col"></th><th scope="col" data-i18n="kvkp.refine.lethality">Lethality</th><th scope="col" data-i18n="kvkp.refine.health">Health</th></tr></thead>
           <tbody><template x-for="row in view.totals" :key="row.troop"><tr><th scope="row" x-text="row.name"></th><td x-text="row.lethality"></td><td x-text="row.health"></td></tr></template></tbody>
         </table>
-        <details class="fold">
+        <details class="fold" id="pet-refine-how">
           <summary data-i18n="kvkp.how.refineTitle">Refinement and Taming Marks</summary>
           <p data-i18n="kvkp.how.refine">From level 10, each pet has six slots: lethality and health for each troop. Every slot is already in your Bonus Overview. Each refine uses one mark and rerolls all six slots, and only kept refines score.</p>
           <p data-i18n="kvkp.how.bands">Each slot sits in a band: Common, Uncommon, Rare, Epic, Mythic or Legendary. The number after the slash is the band's cap, and it is higher on rarer pets. Bands open at pet levels 10, 20, 30, 40 and 50, and Mythic and Legendary both open at 50.</p>
@@ -125,7 +125,7 @@ self: pets
     <div id="pet-play" class="pet-den" role="tabpanel" aria-labelledby="pet-pen-tab" hidden :hidden="petView !== 'pen'">
       <div class="pet-yard" data-swipe-ignore>
         <div class="pet-visit" hidden :hidden="!pickedPet">
-          <button type="button" data-back-to-habitat @click="leavePet()" x-text="say('habitat')"></button>
+          <button type="button" class="btn" data-back-to-habitat @click="leavePet()" x-text="say('habitat')"></button>
           <div><strong lang="en" x-text="activeName"></strong><small aria-live="polite" x-text="activeStatus"></small></div>
         </div>
         <div class="pet-world">
@@ -134,14 +134,14 @@ self: pets
         </div>
         <div class="pet-yard-actions">
           <div class="pet-care-actions" hidden :hidden="!pickedPet">
-            <button type="button" class="pet-feed" @click="careFor('feed')" :aria-label="say('feedPet', { pet: activeName })" data-i18n="pets.feed">Feed</button>
-            <button type="button" @click="careFor('pat')" @keydown.up.prevent="careFor('previous-spot')" @keydown.down.prevent="careFor('next-spot')" :aria-label="say('petPet', { pet: activeName })" x-text="say('pat')"></button>
-            <button type="button" @click="careFor('play')" :aria-label="say('playPet', { pet: activeName })" x-text="say('play')"></button>
+            <button type="button" class="btn pet-feed" @click="careFor('feed')" :aria-label="say('feedPet', { pet: activeName })" data-i18n="pets.feed">Feed</button>
+            <button type="button" class="btn" @click="careFor('pat')" @keydown.up.prevent="careFor('previous-spot')" @keydown.down.prevent="careFor('next-spot')" :aria-label="say('petPet', { pet: activeName })" x-text="say('pat')"></button>
+            <button type="button" class="btn" @click="careFor('play')" :aria-label="say('playPet', { pet: activeName })" x-text="say('play')"></button>
           </div>
           <span class="pet-pick-hint" :hidden="!!pickedPet" x-text="say('choosePet')"></span>
           <div class="pet-camera" aria-label="Camera" hidden>
-            <button type="button" aria-label="Zoom out" @click="$dispatch('pet:camera', -.15)">−</button>
-            <button type="button" aria-label="Zoom in" @click="$dispatch('pet:camera', .15)">+</button>
+            <button type="button" class="btn btn-prompt pet-cam-btn" aria-label="Zoom out" @click="$dispatch('pet:camera', -.15)">−</button>
+            <button type="button" class="btn btn-prompt pet-cam-btn" aria-label="Zoom in" @click="$dispatch('pet:camera', .15)">+</button>
           </div>
         </div>
         <details id="pet-care-list" class="pet-care-list" :hidden="!!pickedPet">
@@ -149,7 +149,7 @@ self: pets
           <div>
             {% for pet in pets %}
             <div class="pet-card" id="pen-{{ pet.id }}" data-pet="{{ pet.id }}" x-data="petCare('{{ pet.id }}')" @pet:choose="choosePet(id, $event.detail)" @pet:care="act($event.detail)" :data-mood="mood" :data-react="reaction ? reaction.kind : null" :data-reaction="reaction ? reaction.version : null" :data-favourite="reaction?.favourite ? '' : null" :data-picked="String(pickedPet === id)">
-              <button type="button" class="pet-stroke" @click="choosePet(id, true)" lang="en">{{ pet.name | escape }}</button>
+              <button type="button" class="btn btn-prompt pet-stroke" @click="choosePet(id, true)" lang="en">{{ pet.name | escape }}</button>
               <span class="pet-yard-mood" data-care-status x-text="careStatus"></span>
             </div>
             {% endfor %}

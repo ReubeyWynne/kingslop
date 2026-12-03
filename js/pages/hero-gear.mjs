@@ -95,8 +95,11 @@ Alpine.data('heroGear', () => ({
     // This page's own write has already been taken in.
     if (snapshot.revision === ledgerRevision) return;
     ledgerRevision = snapshot.revision;
+    const keepView = this.state && this.state.view;
     const input = ledger.heroGear(E);
-    this.state = E.normaliseState(input); this.readParts(input); this.readChests();
+    this.state = E.normaliseState(input);
+    if (keepView) this.state.view = keepView;
+    this.readParts(input); this.readChests();
     // A loaded backup keeps its undo; any other change elsewhere drops it.
     if (snapshot.revision !== importedRevision) { previous = null; this.undoShown = false; }
     this.cancelSearch(); revision++; this.clearResults();
@@ -155,7 +158,10 @@ Alpine.data('heroGear', () => ({
     try {
       const restored = ledger.importJSON(previous.ledger, E, ledgerRevision);
       ledgerRevision = restored.revision;
-      const input = ledger.heroGear(E); this.state = E.normaliseState(input); this.readParts(input);
+      const keepView = this.state && this.state.view;
+      const input = ledger.heroGear(E); this.state = E.normaliseState(input);
+      if (keepView) this.state.view = keepView;
+      this.readParts(input);
       previous = null; this.changed(); this.undoShown = false; this.say('undone');
       // With nothing left to undo, the toast closes on its own.
       clearTimeout(undoTimer);
@@ -165,7 +171,10 @@ Alpine.data('heroGear', () => ({
   // A backup loaded from the save fold can be undone the same way.
   imported(detail) { previous = { ledger: detail.before }; this.undoShown = true; importedRevision = detail.after ? detail.after.revision : null; },
   reset() {
-    if (this.applyState(Object.assign(E.defaults(), { parts: { ten: 0, hundred: 0, remainder: 0 } }), { all: true, source: 'reset' })) { this.resetOpen = false; this.say('resetDone'); }
+    const keepView = this.state && this.state.view;
+    const next = Object.assign(E.defaults(), { parts: { ten: 0, hundred: 0, remainder: 0 } });
+    if (keepView) next.view = keepView;
+    if (this.applyState(next, { all: true, source: 'reset' })) { this.resetOpen = false; this.say('resetDone'); }
   },
 
   // ── Your gear ────────────────────────────────────────────────────────

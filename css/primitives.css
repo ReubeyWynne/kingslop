@@ -128,6 +128,51 @@
   background: var(--signal-tint);
   border-bottom-color: var(--amber);
 }
+.seg-tabs > label {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.45rem 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-dim);
+  font-family: var(--body);
+  font-size: var(--ui-sm);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.seg-tabs > label + label {
+  border-inline-start: 1px solid var(--signal-line);
+}
+.seg-tabs > label:hover {
+  color: var(--ink);
+}
+.seg-tabs > label > input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.seg-tabs > label:has(> input:checked) {
+  color: var(--amber);
+  background: var(--signal-tint);
+  border-bottom-color: var(--amber);
+}
+.seg-tabs > label:has(> input:focus-visible) {
+  outline: 2px dashed var(--amber);
+  outline-offset: -3px;
+}
 
 /* ─── Scrollable Underline Rail (.tab-rail-wrap > .tab-rail, 5+ choices) ─── */
 .tab-rail-wrap {
@@ -276,6 +321,9 @@ html[dir="rtl"] .tab-rail {
   min-width: 0;
   max-width: 100%;
 }
+td.field {
+  display: table-cell;
+}
 .field > :is(label, span, .field-label) {
   font-family: var(--body);
   font-size: var(--ui-xs);
@@ -338,9 +386,23 @@ html[dir="rtl"] .tab-rail {
   outline: none;
   border-color: var(--amber);
 }
-.field option {
+.field option, .field optgroup {
   background: var(--void);
   color: var(--ink);
+}
+.field :is(input, select, textarea):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.field [data-tally="blank"] {
+  border-bottom-style: dotted;
+}
+.field [data-tally="unknown"] {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+.field [data-tally="zero"] {
+  font-weight: 700;
 }
 .field [data-scaled] {
   -moz-appearance: textfield;
