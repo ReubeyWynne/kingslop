@@ -1,116 +1,99 @@
 /* ─── Governor gear — the in-game profile, then the plan ─────────── */
-/* The laurel signal comes from events.css. Piece and charm art carries its own tier frame. */
+/* The laurel signal comes from themes.css. Piece and charm art carries its own tier frame. */
 
 .gov-main { max-width: 74rem; padding-bottom: 1rem; }
 .gov-main .section { padding: .75rem 0; }
-.gov-main h2::before, .gov-dialog h2::before { display: none; }
+.gov-main h2::before { display: none; }
 .gov-main fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.gov-main label, .gov-dialog label { display: grid; gap: .2rem; min-width: 0; color: var(--ink-dim); font-size: .95rem; }
-.gov-main input[type="number"] { width: 100%; min-width: 0; padding: .2rem 0; font: 1.2rem var(--display-2); font-variant-numeric: tabular-nums; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; }
-.gov-main input[type="number"]:focus { border-bottom-color: var(--amber); }
-.gov-main input[type="number"]::placeholder { color: var(--ink-muted); }
-.gov-main select, .gov-dialog select { min-width: 0; width: 100%; min-height: 2.75rem; font: inherit; color: var(--ink); background: var(--void-2); border: 1px solid var(--signal-line); border-radius: 0; padding: .35rem; }
-.gov-main option, .gov-dialog option { background: var(--void); color: var(--ink); }
-.gov-main button, .gov-dialog button { min-height: 2.75rem; padding: .35rem .2rem; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--amber); font: inherit; cursor: pointer; }
-.gov-main button:hover, .gov-dialog button:hover { color: var(--ink); border-bottom-color: var(--signal-line); }
-.gov-main :focus-visible, .gov-dialog :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.gov-main :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 .gov-main details { margin: .45rem 0; }
-.gov-main summary { font-size: .85rem; padding: .25rem 0; cursor: pointer; }
-.gov-gloss { font-size: .85rem; color: var(--ink-muted); line-height: 1.35; margin: .45rem 0; }
-.gov-note { margin: .4rem 0; padding-inline-start: .6rem; border-inline-start: 2px solid var(--signal-line); color: var(--ink-dim); font-size: .85rem; }
+.gov-gloss { font-size: var(--ui-sm); color: var(--ink-muted); line-height: 1.35; margin: .45rem 0; }
+.gov-note { margin: .4rem 0; padding-inline-start: .6rem; border-inline-start: 2px solid var(--signal-line); color: var(--ink-dim); font-size: var(--ui-sm); }
 .gov-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
-.gov-heading h2 { font-size: 1.3rem; margin: 0; }
-.gov-heading small { color: var(--ink-muted); font-size: .75rem; }
-
-
+.gov-heading h2 { font-size: var(--ui-lg); margin: 0; }
+.gov-heading small { color: var(--ink-muted); font-size: var(--ui-xs); }
 
 /* Materials sit three to a row: gear materials, then charm materials and chests. */
 .gov-bag { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem .4rem; border-block: 1px solid var(--signal-line); padding: .6rem 0 .3rem; }
 .gov-left .gov-bag { margin-top: .9rem; }
-.gov-main .gov-bag label { display: flex; flex-direction: column; gap: .1rem; align-items: center; text-align: center; }
-.gov-bag label[data-kind="chest"] { border-inline-start: 1px solid var(--signal-line); padding-inline-start: .4rem; }
+.gov-bag .field { position: relative; display: flex; flex-direction: column; gap: .1rem; align-items: center; text-align: center; }
+.gov-bag .field[data-kind="chest"] { border-inline-start: 1px solid var(--signal-line); padding-inline-start: .4rem; }
 .gov-bag img { width: var(--icon-tile); height: var(--icon-tile); object-fit: contain; }
-.gov-bag label > span { font-size: .8rem; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gov-bag-caption { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: .7rem; margin: 0; color: var(--ink-muted); font-size: .72rem; }
-.gov-main .gov-bag input[type="number"] { text-align: center; border-bottom-color: var(--signal-line); }
-
-
+.gov-bag .field > span { max-width: 100%; font-size: var(--ui-xs); font-weight: 400; letter-spacing: .04em; text-transform: none; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gov-bag-caption { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: .7rem; margin: 0; color: var(--ink-muted); font-size: var(--ui-xs); }
+.gov-bag [data-bind] { min-height: 40px; padding: .2rem 0; font-size: var(--ui-md); text-align: center; border-bottom-color: var(--signal-line); font-variant-numeric: tabular-nums; }
 
 /* The answer — question, priority, then where each piece ends up and one bill. */
-/* Priority is the same select as on Hero gear, with custom weights in an Advanced fold. */
+/* Priority composes .field, with custom weights in an Advanced fold. */
 .gov-main .gov-priority { display: flex; flex-direction: row; align-items: center; gap: .8rem; margin: 0; }
-.gov-main .gov-priority select { width: auto; max-width: 18rem; }
+.gov-main .gov-priority [data-planner] { flex: 1 1 auto; width: auto; max-width: 18rem; min-width: 0; }
 .gov-priority + .gov-gloss { margin-top: .3rem; }
 .gov-main .gov-priority + .gov-priority { margin-top: .4rem; }
-.gov-main .gov-priority > .sheet-label { min-width: 6.5rem; }
+.gov-main .gov-priority > .sheet-label { min-width: 6.5rem; flex: 0 1 auto; }
 .gov-weights { display: flex; flex-wrap: wrap; align-items: end; gap: .2rem .9rem; margin: .3rem 0 0; }
-.gov-main .gov-weights label { gap: 0; font-size: .75rem; }
-.gov-main .gov-weights input[type="number"] { width: 3.2rem; text-align: center; border-bottom-color: var(--signal-line); }
+.gov-weights > span:first-child { align-self: center; margin-inline-end: .3rem; }
+.gov-weights .gov-weight-field { gap: 0; font-size: var(--ui-xs); }
+.gov-weights .gov-weight-val { width: 3.2rem; text-align: center; border-bottom-color: var(--signal-line); }
 .gov-weights + .gov-gloss { margin-top: .3rem; }
+
 .gov-result { list-style: none; margin: .4rem 0 0; padding: 0; border-top: 1px solid var(--signal-line); }
 .gov-row { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: .7rem; align-items: center; padding-block: .35rem; border-bottom: 1px solid var(--signal-tint); }
 .gov-row .gov-card { --equipment-card-size: 3.4rem; position: relative; }
 .gov-row[data-moved="false"] { opacity: .6; }
 .gov-row-text { display: grid; gap: .1rem; min-width: 0; }
-.gov-row-name { font-size: .8rem; color: var(--ink-muted); }
-.gov-row-gear { font: 1.05rem/1.2 var(--display-2); color: var(--ink); font-variant-numeric: tabular-nums; }
+.gov-row-name { display: flex; justify-content: space-between; gap: .5rem; font-size: var(--ui-xs); color: var(--ink-muted); }
+.gov-pct { font: 400 var(--ui-xs)/1.2 var(--body); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.gov-row-gear { font: 400 var(--ui-md)/1.2 var(--display-2); color: var(--ink); font-variant-numeric: tabular-nums; }
 .gov-row[data-moved="true"] .gov-row-gear { color: var(--amber); }
-.gov-row-charms { display: flex; flex-wrap: wrap; gap: .1rem .8rem; font: .9rem var(--display-2); font-variant-numeric: tabular-nums; color: var(--ink-dim); }
+.gov-row-gear[data-tally="unknown"] { color: var(--ink-muted); font-style: italic; }
+.gov-row-charms { display: flex; flex-wrap: wrap; gap: .1rem .8rem; font: 400 var(--ui-sm)/1.2 var(--display-2); font-variant-numeric: tabular-nums; color: var(--ink-dim); }
 .gov-row-charm { display: inline-flex; align-items: center; gap: .25rem; }
 .gov-row-charm[data-moved="true"] { color: var(--amber); }
 .gov-row-charm .gov-gem { --equipment-gem-size: 1.3rem; width: 1.3rem; height: 1.3rem; }
-.gov-bill h3 { font-size: 1.05rem; margin: .9rem 0 .3rem; }
-.gov-chests[hidden] { display: none; }
+/* Best-day mark, as on the event strips: a piece or charm whose plan takes a power spike carries the ❧. */
+.gov-row[data-best] .gov-row-name > span::after, .gov-row-charm[data-best]::after { content: " ❧"; color: var(--amber); }
+
+.gov-bill h3 { font-size: var(--ui-md); margin: .9rem 0 .3rem; }
 /* How far along Cost to reach's route the bag of each material pays, as a ruled bar: dim, the
    one that runs out first in full signal, one that pays the whole way in plain rule. */
 .gov-cover { display: block; width: 70%; height: 3px; margin: .25rem 0 .2rem; background: linear-gradient(var(--amber-dim), var(--amber-dim)) no-repeat 0 0 / calc(var(--p, 0) * 1%) 100%, var(--signal-tint); font-style: normal; }
 .gov-cover[data-low] { background-image: linear-gradient(var(--amber), var(--amber)); }
 .gov-cover[data-full] { background-image: linear-gradient(var(--signal-line), var(--signal-line)); }
 .gov-chests [data-material="kept"] strong { color: var(--ink-dim); }
-.gov-score { margin: .5rem 0 .2rem; font: 1.15rem var(--display-2); color: var(--amber); }
+.gov-score { margin: .5rem 0 .2rem; font: 400 var(--ui-lg)/1.2 var(--display-2); color: var(--amber); }
 .gov-score:has(> output:empty) { display: none; }
-.gov-row-gear[data-tally="unknown"] { color: var(--ink-muted); font-style: italic; }
 .gov-events { margin: .2rem 0 0; }
-/* The percentage a piece gains sits small at the end of its name line. */
-.gov-row-name { display: flex; justify-content: space-between; gap: .5rem; }
-.gov-pct { font: .8rem var(--body); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-/* Best-day mark, as on the event strips: a piece or charm whose plan takes a power spike carries the ❧. */
-.gov-row[data-best] .gov-row-name > span::after, .gov-row-charm[data-best]::after { content: " ❧"; color: var(--amber); }
 /* The governor score's percentages by troop open from a tap-to-name mark. */
-.gov-gain { margin-inline-start: .5rem; font: .9rem var(--body); vertical-align: baseline; }
+.gov-gain { margin-inline-start: .5rem; font: 400 var(--ui-sm)/1.2 var(--body); vertical-align: baseline; }
 .gov-gain > summary { color: var(--ink-dim); }
 .gov-gain > summary::before { content: none; }
 .gov-gain .motif-names { max-width: 16rem; }
 .gov-gain-line { display: block; }
+
 /* Goals are ink-wells: a dashed underline on a level you can change. The planner's own pick
    stays in ghost ink until you choose one. */
-.gov-main select.gov-goal { width: auto; min-width: 0; min-height: 0; padding: 0 .1rem; border: 0; border-bottom: 1px dashed var(--amber-dim); border-radius: 0; background: none; color: inherit; font: inherit; appearance: none; -webkit-appearance: none; field-sizing: content; }
-.gov-main select.gov-goal:focus-visible { border-bottom-style: solid; border-bottom-color: var(--amber); }
-.gov-main select.gov-goal[data-ghost] { font-style: italic; color: var(--ink-dim); }
-.gov-applied { display: flex; flex-wrap: wrap; gap: 0 1.2rem; margin: .3rem 0 0; }
-.gov-applied[hidden], .gov-applied button[hidden] { display: none; }
-.gov-main .gov-applied button[data-state="applied"] { color: var(--ink-dim); }
+.gov-main .gov-goal { width: auto; min-width: 0; min-height: 0; padding: 0 .1rem; border: 0; border-bottom: 1px dashed var(--amber-dim); border-radius: var(--radius-none); background: none; color: inherit; color-scheme: dark; font: inherit; appearance: none; -webkit-appearance: none; field-sizing: content; cursor: pointer; }
+.gov-main .gov-goal:focus-visible { border-bottom-style: solid; border-bottom-color: var(--amber); }
+.gov-main .gov-goal[data-ghost] { font-style: italic; color: var(--ink-dim); }
 
-/* Notes, save and reference tables. */
-.gov-status { display: block; color: var(--amber); font-size: .9rem; margin-top: .5rem; }
-.gov-sources { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .85rem; }
-.gov-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.gov-table th, .gov-table td { padding: .35rem .5rem; border-bottom: 1px solid var(--signal-tint); text-align: end; }
-.gov-table th:first-child { text-align: start; padding-inline-start: 0; }
-.gov-table thead th { font-size: .75rem; font-weight: 700; color: var(--ink-muted); letter-spacing: .08em; text-transform: uppercase; border-bottom-color: var(--signal-line); }
-.gov-table tbody th { font-weight: 400; color: var(--ink); }
-.gov-scroll { overflow-x: auto; }
-.gov-reference { font-size: .85rem; white-space: nowrap; }
-[hidden] { display: none !important; }
+.gov-applied { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .4rem 0 0; }
+.gov-main .gov-apply-btn[data-state="applied"] { color: var(--ink-dim); }
+
+.gov-chests[hidden], .gov-applied[hidden], .gov-apply-btn[hidden], .gov-status[hidden], .gov-note[hidden], .gov-gloss[hidden], .gov-gain[hidden], .gov-main details[hidden] { display: none; }
+
+/* Notes, save and reference tables (.ruled-table-wrap > .ruled-table). */
+.gov-status { display: block; color: var(--amber); font-size: var(--ui-sm); margin-top: .5rem; }
+.gov-sources { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: var(--ui-sm); }
+.gov-scroll { margin-top: .25rem; }
+.ruled-table.gov-reference { font-size: var(--ui-sm); white-space: nowrap; }
+.ruled-table.gov-reference :is(thead, tbody) :is(th, td) { text-align: end; }
+.ruled-table.gov-reference :is(thead, tbody) th:first-child { text-align: start; padding-inline-start: 0; }
 
 @media (max-width: 780px) {
   .gov-main { padding-inline: 1rem; }
   .gov-bag { gap: .3rem; padding-block: .4rem .2rem; }
-  .gov-bag label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .gov-main .gov-bag input[type="number"] { font-size: max(1rem, 16px); }
-  .gov-main select, .gov-fill select, .gov-dialog select { font-size: max(1rem, 16px); }
-  .gov-main .gov-priority select { flex: 1; max-width: none; }
+  .gov-bag .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .gov-main .gov-priority [data-planner] { flex: 1; max-width: none; }
 }
-.gov-weights > span:first-child { align-self: center; margin-inline-end: .3rem; }
 /* On a guest or link sheet the workspace is a loose leaf; keep its unbound margin narrow so the bag's fields keep their width. */
 .sheet-workspace.loose-leaf { padding-inline: 1.95rem .4rem; }
