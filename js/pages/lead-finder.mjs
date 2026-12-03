@@ -10,7 +10,6 @@ import L from '../lead-engine.mjs';
 import I from '../lead-inputs.mjs';
 import A from '../lead-account.mjs';
 import BattleEngine from '../battle-engine.mjs';
-import { isGuest, slotStorage } from '../save-slots.mjs';
 
 const BH = () => globalThis.BH;
 const EN = {
@@ -57,7 +56,7 @@ const statValue = v => {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 && n <= 100000 && Math.abs(Math.round(n * 10) - n * 10) < 1e-6 ? n : null;
 };
-function writePrefs(v) { if (!isGuest()) try { slotStorage().setItem(A.PREFS, JSON.stringify(v)); } catch (cause) { /* kept for this visit */ } }
+function writePrefs(v) { A.writePrefs(v); }
 
 // The best lineup's troop mix, for the Bear Hunt page's march builder.
 export const leadMix = Alpine.reactive({ mix: null });

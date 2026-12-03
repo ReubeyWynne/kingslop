@@ -7,9 +7,12 @@
    store is the PlayerLedger (or anything with the same readers); any reader
    can throw or be missing, and each value then falls back to what an empty
    save gives. prefs are the lead finder's own choices (ks.lead-finder.v1):
-   joiners, city buffs, the pets switch and a typed rally capacity. */
+   joiners, city buffs, the pets switch and a typed rally capacity, plus what the
+   report stats widget shares with it: role, view, seated heroes, appointments,
+   turrets and the opponent's debuffs on you (incoming, kept apart from city's
+   enemyAttack and enemyDefense, which are your debuffs on them). */
 import * as LeadEngine from './lead-engine.mjs';
-import { slotStorage } from './save-slots.mjs';
+import { slotStorage, isGuest } from './save-slots.mjs';
 
 
 var TYPES = ['inf', 'cav', 'arc'], STATS = ['attack', 'lethality', 'defense', 'health'];
@@ -18,13 +21,48 @@ var PREFS = 'ks.lead-finder.v1', BEAR_ALLOCATOR = 'bh:bear-allocator:v1';
 function attempt(fn, fallback) { try { var v = fn(); return v === undefined || v === null ? fallback : v; } catch (cause) { return fallback; } }
 function L() { return LeadEngine; }
 
-// The lead finder's choices, kept in this browser. Storage can be blocked.
+// The lead finder's choices, kept in this browser. Storage can be blocked. The Battle
+// Simulator and the report stats widget read the same record, so it also carries their
+// choices; each is checked here, and a missing or broken one takes its default.
+var ROLES = ['bear', 'rally', 'garrison', 'solo'], VIEWS = ['report', 'overview'];
+var CITY_STEPS = [0, 10, 20], FIELD_COMMANDER = [0, 10, 15], TURRETS = 4, INCOMING_PET_TOP = 5;
+function oneOf(v, list, fallback) { return list.indexOf(v) >= 0 ? v : fallback; }
+function step(v, list) { v = Number(v); return list.indexOf(v) >= 0 ? v : 0; }
+function heroKey(v) { return typeof v === 'string' && v ? v : null; }
+function normalise(v) {
+  if (!v.joiners || typeof v.joiners !== 'object') v.joiners = {};
+  v.role = oneOf(v.role, ROLES, 'bear');
+  v.view = oneOf(v.view, VIEWS, 'report');
+  var lineup = v.lineup && typeof v.lineup === 'object' ? v.lineup : {};
+  v.lineup = { inf: heroKey(lineup.inf), cav: heroKey(lineup.cav), arc: heroKey(lineup.arc) };
+  var held = v.appointments && typeof v.appointments === 'object' ? v.appointments : {};
+  v.appointments = { king: held.king === true, marshal: held.marshal === true, fieldCommander: step(held.fieldCommander, FIELD_COMMANDER) };
+  v.appointmentsMode = oneOf(v.appointmentsMode, ['add', 'strip'], 'add');
+  var turrets = Number(v.turrets);
+  v.turrets = Number.isInteger(turrets) && turrets >= 0 && turrets <= TURRETS ? turrets : 0;
+  var inc = v.incoming && typeof v.incoming === 'object' ? v.incoming : {}, city = inc.city || {}, pets = inc.pets || {};
+  var pet = function (x) { x = Number(x); return isFinite(x) && x > 0 ? Math.min(INCOMING_PET_TOP, x) : 0; };
+  v.incoming = { city: { attack: step(city.attack, CITY_STEPS), defense: step(city.defense, CITY_STEPS) }, pets: { lethality: pet(pets.lethality), health: pet(pets.health) } };
+  return v;
+}
 function prefs(storage) {
   storage = storage || attempt(slotStorage, null);
   var v = attempt(function () { return JSON.parse(storage.getItem(PREFS) || '{}'); }, {});
-  if (!v || typeof v !== 'object') v = {};
-  if (!v.joiners || typeof v.joiners !== 'object') v.joiners = {};
-  return v;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) v = {};
+  return normalise(v);
+}
+
+// Keep the choices and tell every reader on the page. A guest sheet is someone else's
+// account: its choices last for this visit only. Returns whether they were kept.
+function writePrefs(v, storage) {
+  var kept = false;
+  if (!isGuest()) {
+    storage = storage || attempt(slotStorage, null);
+    kept = attempt(function () { storage.setItem(PREFS, JSON.stringify(v)); return true; }, false);
+  }
+  attempt(function () { var s = globalThis.Alpine && globalThis.Alpine.store('reportStats'); if (s) s.v = (s.v | 0) + 1; }, null);
+  attempt(function () { globalThis.dispatchEvent(new CustomEvent('report-stats:prefs-change', { detail: v })); }, null);
+  return kept;
 }
 
 function roster(store) { return attempt(function () { return store.heroes().roster; }, {}); }
@@ -113,7 +151,7 @@ function read(store, data, opts) {
 
 // The exports as one object: the default export, what the page's classic scripts read as
 // window.LeadAccount and what require() returns to the CommonJS checks.
-const api = { PREFS: PREFS, prefs: prefs, roster: roster, combat: combat, generation: generation, overview: overview, troopTier: troopTier, troops: troops, gear: gear, town: town, valora: valora, petLevels: petLevels, pets: pets, city: city, usualJoiners: usualJoiners, joiners: joiners, rallyCap: rallyCap, read: read };
-export { PREFS, prefs, roster, combat, generation, overview, troopTier, troops, gear, town, valora,
+const api = { PREFS: PREFS, ROLES: ROLES, VIEWS: VIEWS, prefs: prefs, writePrefs: writePrefs, roster: roster, combat: combat, generation: generation, overview: overview, troopTier: troopTier, troops: troops, gear: gear, town: town, valora: valora, petLevels: petLevels, pets: pets, city: city, usualJoiners: usualJoiners, joiners: joiners, rallyCap: rallyCap, read: read };
+export { PREFS, ROLES, VIEWS, prefs, writePrefs, roster, combat, generation, overview, troopTier, troops, gear, town, valora,
   petLevels, pets, city, usualJoiners, joiners, rallyCap, read };
 export { api as default, api as 'module.exports' };
