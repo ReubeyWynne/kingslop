@@ -11,36 +11,36 @@ self: hub
 
   <section class="vv-start" id="start" :hidden="!!state || !opened">
     <div class="vv-paths">
-      <div class="vv-path"><p class="vv-label">Leading</p><h2>Your alliance</h2><p>Rules, notes and event times in one place.</p><button type="button" class="vv-primary" @click="create()">Set up your alliance</button></div>
-      <div class="vv-path"><p class="vv-label">Joining</p><h2>Got a link?</h2><p>Paste it to read the rules or join the leaders.</p><button type="button" class="vv-primary" @click="paste()">Paste a link</button></div>
+      <div class="vv-path"><p class="vv-label">Leading</p><h2>Your alliance</h2><p>Rules, notes and event times in one place.</p><button type="button" class="btn vv-primary" @click="create()">Set up your alliance</button></div>
+      <div class="vv-path"><p class="vv-label">Joining</p><h2>Got a link?</h2><p>Paste it to read the rules or join the leaders.</p><button type="button" class="btn vv-primary" @click="paste()">Paste a link</button></div>
     </div>
   </section>
 
   <template x-if="state"><div class="vv-contents">
     <section class="vv-event" aria-label="Your place in the hub">
-      <div class="vv-bar-head"><div><p class="vv-label" x-text="bar.label"></p><p class="vv-dim" x-text="bar.line"></p></div><div class="hub-bar-actions"><template x-if="leader"><button type="button" :class="asMember ? 'vv-primary' : 'vv-quiet'" @click="preview()" x-text="asMember ? 'Back to leading' : 'Member view'"></button></template><button type="button" class="vv-quiet" @click="leave()">Leave</button></div></div>
+      <div class="vv-bar-head"><div><p class="vv-label" x-text="bar.label"></p><p class="vv-dim" x-text="bar.line"></p></div><div class="hub-bar-actions"><template x-if="leader"><button type="button" class="btn" :class="asMember ? 'vv-primary' : 'btn-prompt vv-quiet'" @click="preview()" x-text="asMember ? 'Back to leading' : 'Member view'"></button></template><button type="button" class="btn btn-prompt vv-quiet" @click="leave()">Leave</button></div></div>
     </section>
 
     <template x-if="leadership"><div class="hub-share" role="group" aria-label="Share">
-      <template x-if="owner && codes.invite"><button type="button" class="vv-primary" @click="copy(shareText('invite', codes.invite, state.hub.name))">Copy R4 invite</button></template>
-      <template x-if="owner && codes.member"><button type="button" class="vv-secondary" @click="copy(shareText('member', codes.member, state.hub.name))">Copy member link</button></template>
-      <template x-if="owner"><button type="button" class="vv-quiet" @click="share()">Links</button></template>
-      <template x-if="r4"><button type="button" class="vv-secondary" @click="copy(mine.text)">Copy my sign-in link</button></template>
-      <template x-if="owner"><details class="vv-tools" id="hub-tools" x-effect="renders; $el.open = false"><summary>More</summary><div class="vv-actions"><button type="button" @click="settings()">Settings</button><button type="button" @click="handover()">Hand over</button><button type="button" @click="refresh()">Refresh</button><button type="button" class="vv-danger" @click="deleteHub()">Delete</button></div></details></template>
+      <template x-if="owner && codes.invite"><button type="button" class="btn vv-primary" @click="copy(shareText('invite', codes.invite, state.hub.name))">Copy R4 invite</button></template>
+      <template x-if="owner && codes.member"><button type="button" class="btn vv-secondary" @click="copy(shareText('member', codes.member, state.hub.name))">Copy member link</button></template>
+      <template x-if="owner"><button type="button" class="btn btn-prompt vv-quiet" @click="share()">Links</button></template>
+      <template x-if="r4"><button type="button" class="btn vv-secondary" @click="copy(mine.text)">Copy my sign-in link</button></template>
+      <template x-if="owner"><details class="vv-tools" id="hub-tools" x-effect="renders; $el.open = false"><summary>More</summary><div class="vv-actions"><button type="button" class="btn btn-prompt" @click="settings()">Settings</button><button type="button" class="btn btn-prompt" @click="handover()">Hand over</button><button type="button" class="btn btn-prompt" @click="refresh()">Refresh</button><button type="button" class="btn btn-danger" @click="deleteHub()">Delete</button></div></details></template>
     </div></template>
 
-    <template x-if="tabs.length > 1"><div class="vv-tabs hub-tabs" role="tablist" aria-label="Hub sections"><template x-for="t in tabs" :key="t.key"><button type="button" role="tab" :aria-selected="String(view === t.key)" @click="tab = t.key" ><span x-text="t.label"></span><template x-if="t.badge"><i class="hub-badge" aria-hidden="true" x-text="t.badge"></i></template></button></template></div></template>
+    <template x-if="tabs.length > 1"><div class="tab-rail-wrap vv-tabs-wrap"><div class="tab-rail vv-tabs hub-tabs" role="tablist" aria-label="Hub sections"><template x-for="t in tabs" :key="t.key"><button type="button" role="tab" :aria-selected="String(view === t.key)" @click="tab = t.key"><span x-text="t.label"></span><template x-if="t.badge"><i class="hub-badge" aria-hidden="true" x-text="t.badge"></i></template></button></template></div></div></template>
 
     <template x-if="access === 'invite'"><form class="hub-join" @submit.prevent="join()">
       <h2>Join the leaders</h2>
-      <label>In-game name<input name="name" x-model="forms.join" required maxlength="40" autocomplete="nickname"></label>
-      <div class="vv-actions"><button type="submit" class="vv-primary" :disabled="busy">Ask to join</button></div>
+      <label class="field"><span>In-game name</span><input name="name" x-model="forms.join" required maxlength="40" autocomplete="nickname"></label>
+      <div class="vv-actions"><button type="submit" class="btn vv-primary" :disabled="busy">Ask to join</button></div>
     </form></template>
     <template x-if="access === 'waiting'"><p class="vv-flag hub-waiting" data-provisional x-text="'Waiting for ' + state.hub.ownerName + ' to let you in.'"></p></template>
 
     <template x-if="view === 'info'"><div :class="leadership ? 'vv-contents' : 'loose-leaf hub-leaf'">
     <template x-for="s in sections" :key="s.key"><section class="hub-section" :id="s.key" :aria-labelledby="s.key + '-title'">
-      <div class="vv-heading"><h2 :id="s.key + '-title'" x-text="s.title"></h2><template x-if="canEdit"><button type="button" class="vv-quiet" @click="edit(s.key)" x-text="s.body ? 'Edit' : 'Write'"></button></template></div>
+      <div class="vv-heading"><h2 :id="s.key + '-title'" x-text="s.title"></h2><template x-if="canEdit"><button type="button" class="btn btn-prompt vv-quiet" @click="edit(s.key)" x-text="s.body ? 'Edit' : 'Write'"></button></template></div>
       <template x-if="s.body"><p class="hub-text" x-text="s.body"></p></template>
       <template x-if="!s.body"><p class="vv-caption hub-ghost" x-text="s.empty"></p></template>
       <template x-if="s.by"><p class="vv-caption" x-text="s.by"></p></template>
@@ -57,35 +57,35 @@ self: hub
 
     <template x-if="view === 'messages'"><div class="vv-contents">
     <template x-if="messages.length"><section class="hub-section" id="messages" aria-labelledby="messages-title">
-      <div class="vv-heading"><h2 id="messages-title">Messages</h2><button type="button" class="vv-quiet" @click="editTemplate(null)">Add a message</button></div>
+      <div class="vv-heading"><h2 id="messages-title">Messages</h2><button type="button" class="btn btn-prompt vv-quiet" @click="editTemplate(null)">Add a message</button></div>
             <div class="hub-tasks"><template x-for="m in messages" :key="m.id"><div class="hub-task hub-message">
         <span class="hub-task-main"><span class="vv-row-top"><strong x-text="m.title"></strong><template x-if="m.task"><span class="vv-avail" x-text="m.task"></span></template></span><details class="hub-preview"><summary>Preview</summary><span class="hub-text hub-copytext" x-text="m.text"></span></details><template x-if="m.open.length"><span class="vv-flag" x-text="'Still to fill: ' + m.open.map(g => '{' + g + '}').join(' ')"></span></template><template x-if="m.wide"><span class="vv-flag" x-text="m.wide + (m.wide === 1 ? ' line is' : ' lines are') + ' wider than game chat'"></span></template><template x-if="m.by"><span class="vv-caption" x-text="m.by"></span></template></span>
-        <template x-if="!m.fixed"><button type="button" class="vv-quiet" :aria-label="'Edit ' + m.title" @click="editTemplate(m)">Edit</button></template>
-        <template x-for="(p, i) in m.parts" :key="i"><button type="button" class="vv-secondary" :disabled="busy" :aria-label="'Copy ' + m.title + (m.parts.length > 1 ? ' part ' + (i + 1) : '')" @click="copyPart(m, i)" x-text="m.parts.length > 1 ? 'Copy ' + (i + 1) + '/' + m.parts.length : 'Copy'"></button></template>
+        <template x-if="!m.fixed"><button type="button" class="btn btn-prompt vv-quiet" :aria-label="'Edit ' + m.title" @click="editTemplate(m)">Edit</button></template>
+        <template x-for="(p, i) in m.parts" :key="i"><button type="button" class="btn vv-secondary" :disabled="busy" :aria-label="'Copy ' + m.title + (m.parts.length > 1 ? ' part ' + (i + 1) : '')" @click="copyPart(m, i)" x-text="m.parts.length > 1 ? 'Copy ' + (i + 1) + '/' + m.parts.length : 'Copy'"></button></template>
       </div></template></div>
     </section></template>
     </div></template>
 
     <template x-if="view === 'tasks'"><div :class="leadership ? 'vv-contents' : 'loose-leaf hub-leaf'">
     <template x-if="roles.length || (owner && tasks.length)"><section class="hub-section" id="roles" aria-labelledby="roles-title">
-      <div class="vv-heading"><h2 id="roles-title">Roles</h2><template x-if="owner"><button type="button" class="vv-quiet" @click="editRole(null)">Add a role</button></template></div>
+      <div class="vv-heading"><h2 id="roles-title">Roles</h2><template x-if="owner"><button type="button" class="btn btn-prompt vv-quiet" @click="editRole(null)">Add a role</button></template></div>
       <div class="hub-tasks"><template x-for="r in roles" :key="r.id"><div class="hub-task hub-role" :data-nobody="String(!r.covering)" :data-mine="String(r.mine)">
         <span class="hub-task-main"><span class="vv-row-top"><strong x-text="r.name"></strong></span><span class="hub-holders"><template x-if="!r.covering"><output class="hub-slot" data-tally="blank">Nobody yet</output></template><span x-text="r.covering"></span></span><span class="hub-role-tasks vv-caption" x-text="r.line"></span></span>
-        <template x-if="owner"><button type="button" class="vv-quiet" :aria-label="'Edit ' + r.name" @click="editRole(r)">Edit</button></template>
-        <template x-if="canEdit && !r.mine && !r.empty"><button type="button" class="vv-secondary" :disabled="busy" :aria-label="'Enlist for ' + r.name" @click="enlist(r)">Enlist</button></template>
-        <template x-if="canEdit && r.mine"><button type="button" class="vv-primary" :disabled="busy" :aria-label="'Step back from ' + r.name" @click="stepBack(r)">Mine</button></template>
+        <template x-if="owner"><button type="button" class="btn btn-prompt vv-quiet" :aria-label="'Edit ' + r.name" @click="editRole(r)">Edit</button></template>
+        <template x-if="canEdit && !r.mine && !r.empty"><button type="button" class="btn vv-secondary" :disabled="busy" :aria-label="'Enlist for ' + r.name" @click="enlist(r)">Enlist</button></template>
+        <template x-if="canEdit && r.mine"><button type="button" class="btn vv-primary" :disabled="busy" :aria-label="'Step back from ' + r.name" @click="stepBack(r)">Mine</button></template>
       </div></template></div>
     </section></template>
 
         <template x-if="tasks.length || owner"><section class="hub-section" id="tasks" aria-labelledby="tasks-title">
-      <div class="vv-heading"><h2 id="tasks-title" x-text="leadership ? 'Tasks' : 'Who to ask'"></h2><template x-if="owner"><button type="button" class="vv-quiet" @click="editTask(null)">Add a task</button></template></div>
+      <div class="vv-heading"><h2 id="tasks-title" x-text="leadership ? 'Tasks' : 'Who to ask'"></h2><template x-if="owner"><button type="button" class="btn btn-prompt vv-quiet" @click="editTask(null)">Add a task</button></template></div>
       <div class="hub-tasks"><template x-for="t in tasks" :key="t.id"><div class="hub-task" :data-nobody="String(t.nobody)" :data-mine="String(t.mine)">
         <span class="hub-task-main"><span class="vv-row-top"><strong x-text="t.name"></strong></span><span class="hub-holders"><template x-if="t.nobody"><output class="hub-slot" data-tally="blank">Nobody yet</output></template><span x-text="[t.line, leadership && t.cadence ? t.cadenceText : ''].filter(Boolean).join(' · ')"></span></span><template x-if="t.note"><span class="vv-caption" x-text="t.note"></span></template></span>
-        <template x-if="owner"><button type="button" class="vv-quiet" :aria-label="'Edit ' + t.name" @click="editTask(t)">Edit</button></template>
-        <template x-if="canEdit && !t.mine"><button type="button" class="vv-secondary" :disabled="busy" :aria-label="'Take ' + t.name" @click="take(t)">Take</button></template>
-        <template x-if="canEdit && t.mine"><button type="button" class="vv-primary" :aria-label="'Change or drop ' + t.name" @click="claim(t)">Mine</button></template>
+        <template x-if="owner"><button type="button" class="btn btn-prompt vv-quiet" :aria-label="'Edit ' + t.name" @click="editTask(t)">Edit</button></template>
+        <template x-if="canEdit && !t.mine"><button type="button" class="btn vv-secondary" :disabled="busy" :aria-label="'Take ' + t.name" @click="take(t)">Take</button></template>
+        <template x-if="canEdit && t.mine"><button type="button" class="btn vv-primary" :aria-label="'Change or drop ' + t.name" @click="claim(t)">Mine</button></template>
       </div></template></div>
-      <template x-if="owner && !tasks.length"><div class="vv-actions"><button type="button" class="vv-secondary" :disabled="busy" @click="starter()">Add the starter tasks</button></div></template>
+      <template x-if="owner && !tasks.length"><div class="vv-actions"><button type="button" class="btn vv-secondary" :disabled="busy" @click="starter()">Add the starter tasks</button></div></template>
     </section></template>
     </div></template>
 
@@ -95,7 +95,7 @@ self: hub
       <p class="vv-caption" x-text="'Run by ' + state.hub.ownerName"></p>
       <div class="vv-rows"><template x-for="l in leaders" :key="l.id"><div class="vv-row-line hub-leader" :data-status="l.status || 'approved'">
         <span class="vv-row-main"><span class="vv-row-top"><strong x-text="l.name"></strong><template x-if="l.status === 'waiting'"><span class="vv-avail">Waiting</span></template><template x-if="l.lastSeenAt"><span class="vv-avail" x-text="ago(l.lastSeenAt)"></span></template></span></span>
-        <template x-if="owner && l.status === 'waiting'"><button type="button" class="vv-primary" :disabled="busy" @click="approve(l)">Let in</button></template>
+        <template x-if="owner && l.status === 'waiting'"><button type="button" class="btn vv-primary" :disabled="busy" @click="approve(l)">Let in</button></template>
         <template x-if="owner"><button type="button" class="vv-row-x" :aria-label="'Remove ' + l.name" title="Remove" @click="remove(l)">×</button></template>
       </div></template></div>
       <template x-if="!leaders.length"><p class="vv-caption">No R4s yet.</p></template>
@@ -104,52 +104,52 @@ self: hub
 
   </div></template>
 
-  <dialog class="vv-dialog" aria-labelledby="hub-dialog-title" x-effect="dialog ? $el.open || $el.showModal() : $el.open && $el.close()" @close="close()">
-    <div class="vv-dialog-head"><h2 id="hub-dialog-title" x-text="dialog ? dialog.title : ''"></h2><button type="button" aria-label="Close" @click="close()">×</button></div>
-    <p class="vv-dialog-message" role="alert" x-text="dialogMessage"></p>
-    <div class="vv-dialog-body">
-      <template x-if="dialog && dialog.kind === 'copy'"><div class="vv-contents"><textarea class="vv-link" readonly rows="3" :value="dialog.value" x-init="$nextTick(() => $el.select())"></textarea><template x-if="!!dialog.after"><div class="vv-actions vv-foot"><button type="button" class="vv-primary" @click="dialog.after()">Done</button></div></template></div></template>
-      <template x-if="dialog && dialog.kind === 'ask'"><div class="vv-contents"><p x-text="dialog.text"></p><div class="vv-actions vv-foot"><button type="button" class="vv-quiet" @click="close()">Cancel</button><button type="button" :class="dialog.cls" @click="dialog.yes()" x-text="dialog.label"></button></div></div></template>
-      <template x-if="dialog && dialog.kind === 'switch'"><div class="vv-contents"><p x-text="dialog.text"></p><div class="vv-actions vv-foot"><button type="button" class="vv-quiet" @click="close()" x-text="dialog.keep"></button><button type="button" class="vv-primary" @click="confirmSwitch()">Open it</button></div></div></template>
-      <template x-if="dialog && dialog.kind === 'open'"><form @submit.prevent="send('open')"><label>Link from your leader<input type="url" name="link" x-model="forms.link" required placeholder="https://dey.ci/hub/#r4-…"></label><div class="vv-actions vv-foot"><button type="submit" class="vv-primary" :disabled="busy">Open</button></div></form></template>
-      <template x-if="dialog && dialog.kind === 'create'"><form @submit.prevent="send('create')"><div class="vv-form-grid"><label class="vv-wide">Alliance<input name="name" x-model="forms.create.name" required maxlength="80" placeholder="[TAG] Alliance"></label><label class="vv-wide">Your in-game name<input name="ownerName" x-model="forms.create.ownerName" required maxlength="40" autocomplete="nickname"></label></div><div class="vv-actions vv-foot"><button type="submit" class="vv-primary" :disabled="busy">Set up</button></div></form></template>
-      <template x-if="dialog && dialog.kind === 'settings'"><form @submit.prevent="send('settings')"><div class="vv-form-grid"><label class="vv-wide">Alliance<input name="name" x-model="forms.settings.name" required maxlength="80"></label><label class="vv-wide">Owner name<input name="ownerName" x-model="forms.settings.ownerName" required maxlength="40"></label></div><div class="vv-actions vv-foot"><button type="submit" class="vv-primary" :disabled="busy">Save</button></div></form></template>
-      <template x-if="dialog && dialog.kind === 'section'"><form @submit.prevent="send('section')"><label><span x-text="dialog.label"></span><textarea name="body" class="hub-editor" x-model="forms.section.body" rows="10" maxlength="4000" x-init="$nextTick(() => $el.focus())"></textarea></label><p class="vv-caption" x-text="(4000 - forms.section.body.length) + ' characters left'"></p><div class="vv-actions vv-foot"><button type="submit" class="vv-primary" :disabled="busy">Save</button></div></form></template>
-      <template x-if="dialog && dialog.kind === 'claim'"><form @submit.prevent="send('claim')"><label>Which part?<input name="label" x-model="forms.claim.label" maxlength="40" placeholder="Trap 2"></label><div class="vv-actions vv-foot"><button type="button" class="vv-danger" @click="drop(forms.claim.id)">Drop it</button><button type="submit" class="vv-primary" :disabled="busy">Save</button></div></form></template>
+  <dialog class="modal-dialog vv-dialog vv-modal" aria-labelledby="hub-dialog-title" x-effect="dialog ? $el.open || $el.showModal() : $el.open && $el.close()" @close="close()">
+    <div class="modal-head vv-dialog-head"><h2 id="hub-dialog-title" x-text="dialog ? dialog.title : ''"></h2><button type="button" class="modal-close" aria-label="Close" @click="close()">×</button></div>
+    <p class="vv-dialog-message vv-modal-msg" role="alert" x-text="dialogMessage"></p>
+    <div class="vv-modal-body">
+      <template x-if="dialog && dialog.kind === 'copy'"><div class="vv-contents"><div class="field"><textarea class="vv-link" readonly rows="3" :value="dialog.value" x-init="$nextTick(() => $el.select())"></textarea></div><template x-if="!!dialog.after"><div class="modal-actions vv-actions vv-foot"><button type="button" class="btn btn-solid" @click="dialog.after()">Done</button></div></template></div></template>
+      <template x-if="dialog && dialog.kind === 'ask'"><div class="vv-contents"><p x-text="dialog.text"></p><div class="modal-actions vv-actions vv-foot"><button type="button" class="btn btn-prompt vv-quiet" @click="close()">Cancel</button><button type="button" class="btn" :class="dialog.cls || 'btn-solid'" @click="dialog.yes()" x-text="dialog.label"></button></div></div></template>
+      <template x-if="dialog && dialog.kind === 'switch'"><div class="vv-contents"><p x-text="dialog.text"></p><div class="modal-actions vv-actions vv-foot"><button type="button" class="btn btn-prompt vv-quiet" @click="close()" x-text="dialog.keep"></button><button type="button" class="btn btn-solid" @click="confirmSwitch()">Open it</button></div></div></template>
+      <template x-if="dialog && dialog.kind === 'open'"><form @submit.prevent="send('open')"><label class="field"><span>Link from your leader</span><input type="url" name="link" x-model="forms.link" required placeholder="https://dey.ci/hub/#r4-…"></label><div class="modal-actions vv-actions vv-foot"><button type="submit" class="btn btn-solid" :disabled="busy">Open</button></div></form></template>
+      <template x-if="dialog && dialog.kind === 'create'"><form @submit.prevent="send('create')"><div class="vv-form-grid"><label class="field vv-wide"><span>Alliance</span><input name="name" x-model="forms.create.name" required maxlength="80" placeholder="[TAG] Alliance"></label><label class="field vv-wide"><span>Your in-game name</span><input name="ownerName" x-model="forms.create.ownerName" required maxlength="40" autocomplete="nickname"></label></div><div class="modal-actions vv-actions vv-foot"><button type="submit" class="btn btn-solid" :disabled="busy">Set up</button></div></form></template>
+      <template x-if="dialog && dialog.kind === 'settings'"><form @submit.prevent="send('settings')"><div class="vv-form-grid"><label class="field vv-wide"><span>Alliance</span><input name="name" x-model="forms.settings.name" required maxlength="80"></label><label class="field vv-wide"><span>Owner name</span><input name="ownerName" x-model="forms.settings.ownerName" required maxlength="40"></label></div><div class="modal-actions vv-actions vv-foot"><button type="submit" class="btn btn-solid" :disabled="busy">Save</button></div></form></template>
+      <template x-if="dialog && dialog.kind === 'section'"><form @submit.prevent="send('section')"><label class="field"><span x-text="dialog.label"></span><textarea name="body" class="hub-editor" x-model="forms.section.body" rows="10" maxlength="4000" x-init="$nextTick(() => $el.focus())"></textarea></label><p class="vv-caption" x-text="(4000 - forms.section.body.length) + ' characters left'"></p><div class="modal-actions vv-actions vv-foot"><button type="submit" class="btn btn-solid" :disabled="busy">Save</button></div></form></template>
+      <template x-if="dialog && dialog.kind === 'claim'"><form @submit.prevent="send('claim')"><label class="field"><span>Which part?</span><input name="label" x-model="forms.claim.label" maxlength="40" placeholder="Trap 2"></label><div class="modal-actions vv-actions vv-foot"><button type="button" class="btn btn-danger" @click="drop(forms.claim.id)">Drop it</button><button type="submit" class="btn btn-solid" :disabled="busy">Save</button></div></form></template>
       <template x-if="dialog && dialog.kind === 'duty'"><form @submit.prevent="send('duty')">
-        <label>Who takes it<select name="taker" x-model="forms.duty.taker"><template x-for="o in forms.duty.options"><option :value="o.value" :disabled="o.fixed" x-text="o.label"></option></template></select></label>
-        <label class="vv-chip"><input type="checkbox" name="done" x-model="forms.duty.done"><span>Done</span></label>
-        <div class="vv-actions vv-foot"><button type="submit" class="vv-primary" :disabled="busy">Save</button></div>
+        <label class="field"><span>Who takes it</span><select name="taker" x-model="forms.duty.taker"><template x-for="o in forms.duty.options"><option :value="o.value" :disabled="o.fixed" x-text="o.label"></option></template></select></label>
+        <label class="chip"><input type="checkbox" name="done" x-model="forms.duty.done"><span>Done</span></label>
+        <div class="modal-actions vv-actions vv-foot"><button type="submit" class="btn btn-solid" :disabled="busy">Save</button></div>
       </form></template>
       <template x-if="dialog && dialog.kind === 'task'"><form @submit.prevent="send('task')">
-        <div class="vv-form-grid"><label class="vv-wide">Task<input name="name" x-model="forms.task.name" required maxlength="60"></label><label class="vv-wide">Note<input name="note" x-model="forms.task.note" maxlength="300"></label><label class="vv-chip vv-wide"><input type="checkbox" name="public" x-model="forms.task.public"><span>Members see who holds it</span></label></div>
+        <div class="vv-form-grid"><label class="field vv-wide"><span>Task</span><input name="name" x-model="forms.task.name" required maxlength="60"></label><label class="field vv-wide"><span>Note</span><input name="note" x-model="forms.task.note" maxlength="300"></label><label class="chip vv-wide"><input type="checkbox" name="public" x-model="forms.task.public"><span>Members see who holds it</span></label></div>
         <div class="vv-form-grid">
-          <label class="vv-wide">Falls due<select name="cadenceType" x-model="forms.task.cadenceType"><option value="">No set day</option><option value="weekly">Every week</option><option value="every">Every few weeks</option><option value="wheel">Days of the Event Cycle</option><option value="vikings">On Vikings days</option><option value="date">Once</option></select></label>
-          <template x-if="forms.task.cadenceType === 'weekly'"><label class="vv-wide">Day<select name="weekday" x-model="forms.task.weekday"><template x-for="w in weekdays"><option :value="w.value" x-text="w.label"></option></template></select></label></template>
-          <template x-if="forms.task.cadenceType === 'every'"><div class="vv-contents"><label>Weeks<input type="number" name="weeks" min="1" max="12" x-model="forms.task.weeks" inputmode="numeric"></label><label>Starting<input type="date" name="from" x-model="forms.task.from"></label></div></template>
-          <template x-if="forms.task.cadenceType === 'wheel'"><label class="vv-wide">Days (1 to 28)<input name="days" x-model="forms.task.days" placeholder="7, 21" inputmode="numeric"></label></template>
-          <template x-if="forms.task.cadenceType === 'vikings'"><label class="vv-wide">Vikings day<select name="vikingsDay" x-model="forms.task.vikingsDay"><option value="tue">Tuesday</option><option value="thu">Thursday</option></select></label></template>
-          <template x-if="forms.task.cadenceType === 'date'"><label class="vv-wide">Date<input type="date" name="date" x-model="forms.task.date"></label></template>
-          <template x-if="forms.task.cadenceType"><label class="vv-wide">When nobody takes it<select name="dutyRule" x-model="forms.task.dutyRule"><option value="usual">It falls to who holds the task</option><option value="claim">Somebody takes it each time</option></select></label></template>
+          <label class="field vv-wide"><span>Falls due</span><select name="cadenceType" x-model="forms.task.cadenceType"><option value="">No set day</option><option value="weekly">Every week</option><option value="every">Every few weeks</option><option value="wheel">Days of the Event Cycle</option><option value="vikings">On Vikings days</option><option value="date">Once</option></select></label>
+          <template x-if="forms.task.cadenceType === 'weekly'"><label class="field vv-wide"><span>Day</span><select name="weekday" x-model="forms.task.weekday"><template x-for="w in weekdays"><option :value="w.value" x-text="w.label"></option></template></select></label></template>
+          <template x-if="forms.task.cadenceType === 'every'"><div class="vv-contents"><label class="field"><span>Weeks</span><input type="number" name="weeks" min="1" max="12" x-model="forms.task.weeks" inputmode="numeric"></label><label class="field"><span>Starting</span><input type="date" name="from" x-model="forms.task.from"></label></div></template>
+          <template x-if="forms.task.cadenceType === 'wheel'"><label class="field vv-wide"><span>Days (1 to 28)</span><input name="days" x-model="forms.task.days" placeholder="7, 21" inputmode="numeric"></label></template>
+          <template x-if="forms.task.cadenceType === 'vikings'"><label class="field vv-wide"><span>Vikings day</span><select name="vikingsDay" x-model="forms.task.vikingsDay"><option value="tue">Tuesday</option><option value="thu">Thursday</option></select></label></template>
+          <template x-if="forms.task.cadenceType === 'date'"><label class="field vv-wide"><span>Date</span><input type="date" name="date" x-model="forms.task.date"></label></template>
+          <template x-if="forms.task.cadenceType"><label class="field vv-wide"><span>When nobody takes it</span><select name="dutyRule" x-model="forms.task.dutyRule"><option value="usual">It falls to who holds the task</option><option value="claim">Somebody takes it each time</option></select></label></template>
         </div>
         <p class="vv-label">Held by</p>
-        <template x-for="p in forms.task.people" :key="p.id"><div class="hub-holder-pick"><label><input type="checkbox" :name="'holder-' + p.id" x-model="p.on"><span x-text="p.name"></span></label><input :name="'label-' + p.id" :aria-label="p.name + ' part'" x-model="p.label" maxlength="40" placeholder="Part" :disabled="!p.on"></div></template>
-        <div class="vv-actions vv-foot"><template x-if="forms.task.id"><button type="button" class="vv-danger" @click="removeTask(forms.task)">Remove</button></template><button type="submit" class="vv-primary" :disabled="busy">Save</button></div>
+        <template x-for="p in forms.task.people" :key="p.id"><div class="hub-holder-pick"><label class="check-option"><input type="checkbox" :name="'holder-' + p.id" x-model="p.on"><span x-text="p.name"></span></label><div class="field hub-holder-part"><input :name="'label-' + p.id" :aria-label="p.name + ' part'" x-model="p.label" maxlength="40" placeholder="Part" :disabled="!p.on"></div></div></template>
+        <div class="modal-actions vv-actions vv-foot"><template x-if="forms.task.id"><button type="button" class="btn btn-danger" @click="removeTask(forms.task)">Remove</button></template><button type="submit" class="btn btn-solid" :disabled="busy">Save</button></div>
       </form></template>
       <template x-if="dialog && dialog.kind === 'role'"><form @submit.prevent="send('role')">
-        <label>Role<input name="name" x-model="forms.role.name" required maxlength="40"></label>
+        <label class="field"><span>Role</span><input name="name" x-model="forms.role.name" required maxlength="40"></label>
         <p class="vv-label">Its tasks</p>
-        <template x-for="t in forms.role.tasks" :key="t.id"><label class="vv-chip hub-role-pick"><input type="checkbox" :name="'task-' + t.id" x-model="t.on"><span x-text="t.name"></span></label></template>
-        <div class="vv-actions vv-foot"><template x-if="forms.role.id"><button type="button" class="vv-danger" @click="removeRole(forms.role)">Remove</button></template><button type="submit" class="vv-primary" :disabled="busy">Save</button></div>
+        <template x-for="t in forms.role.tasks" :key="t.id"><label class="chip hub-role-pick"><input type="checkbox" :name="'task-' + t.id" x-model="t.on"><span x-text="t.name"></span></label></template>
+        <div class="modal-actions vv-actions vv-foot"><template x-if="forms.role.id"><button type="button" class="btn btn-danger" @click="removeRole(forms.role)">Remove</button></template><button type="submit" class="btn btn-solid" :disabled="busy">Save</button></div>
       </form></template>
       <template x-if="dialog && dialog.kind === 'template'"><form @submit.prevent="send('template')">
-        <div class="vv-form-grid"><label class="vv-wide">Title<input name="title" x-model="forms.template.title" required maxlength="60"></label>
-        <label class="vv-wide">About a task<select name="taskId" x-model="forms.template.taskId"><option value="">None</option><template x-for="t in tasks" :key="t.id"><option :value="t.id" x-text="t.name"></option></template></select></label></div>
-        <label>Message<textarea name="body" class="hub-editor" x-model="forms.template.body" rows="7" maxlength="1000" required></textarea></label>
+        <div class="vv-form-grid"><label class="field vv-wide"><span>Title</span><input name="title" x-model="forms.template.title" required maxlength="60"></label>
+        <label class="field vv-wide"><span>About a task</span><select name="taskId" x-model="forms.template.taskId"><option value="">None</option><template x-for="t in tasks" :key="t.id"><option :value="t.id" x-text="t.name"></option></template></select></label></div>
+        <label class="field"><span>Message</span><textarea name="body" class="hub-editor" x-model="forms.template.body" rows="7" maxlength="1000" required></textarea></label>
         <template x-if="draft"><div class="vv-contents"><p class="vv-caption" x-text="'Gaps: ' + draft.gaps + ' · ' + draft.left + ' characters left'"></p><p class="vv-label">As it will copy</p><p class="hub-text hub-copytext" x-text="draft.text"></p><template x-if="draft.wide"><p class="vv-flag" x-text="draft.wide + (draft.wide === 1 ? ' line is' : ' lines are') + ' wider than game chat'"></p></template><template x-if="draft.parts > 1"><p class="vv-flag" x-text="'Comes in ' + draft.parts + ' parts'"></p></template></div></template>
-        <div class="vv-actions vv-foot"><template x-if="forms.template.id"><button type="button" class="vv-danger" @click="removeTemplate(forms.template)">Remove</button></template><button type="submit" class="vv-primary" :disabled="busy">Save</button></div>
+        <div class="modal-actions vv-actions vv-foot"><template x-if="forms.template.id"><button type="button" class="btn btn-danger" @click="removeTemplate(forms.template)">Remove</button></template><button type="submit" class="btn btn-solid" :disabled="busy">Save</button></div>
       </form></template>
-      <template x-if="dialog && dialog.kind === 'share'"><div class="vv-contents"><template x-for="row in shareRows" :key="row.role"><div class="vv-share"><div><strong x-text="row.title"></strong></div><div class="vv-share-actions"><template x-if="row.code && row.role !== 'owner'"><button type="button" class="vv-quiet" @click="rotate(row.role)">Replace</button></template><template x-if="row.code"><button type="button" :class="row.role === 'invite' ? 'vv-primary' : 'vv-secondary'" :data-copy="row.text" @click="copy(row.text)">Copy</button></template><template x-if="!row.code"><button type="button" class="vv-secondary" @click="rotate(row.role)">New link</button></template></div></div></template></div></template>
+      <template x-if="dialog && dialog.kind === 'share'"><div class="vv-contents"><template x-for="row in shareRows" :key="row.role"><div class="vv-share"><div><strong x-text="row.title"></strong></div><div class="vv-share-actions"><template x-if="row.code && row.role !== 'owner'"><button type="button" class="btn btn-prompt vv-quiet" @click="rotate(row.role)">Replace</button></template><template x-if="row.code"><button type="button" class="btn" :class="row.role === 'invite' ? 'vv-primary' : 'vv-secondary'" :data-copy="row.text" @click="copy(row.text)">Copy</button></template><template x-if="!row.code"><button type="button" class="btn vv-secondary" @click="rotate(row.role)">New link</button></template></div></div></template></div></template>
     </div>
   </dialog>
   <noscript><p class="vv-caption">The hub needs JavaScript.</p></noscript>

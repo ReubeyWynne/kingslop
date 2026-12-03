@@ -368,7 +368,7 @@ Alpine.data('hub', api => {
     deleteHub() {
       return this.ask('Delete ' + this.state.hub.name + '?', 'Removes it for everyone.', 'Delete for everyone', async () => {
         await this.request('/v1/hubs/' + this.state.hub.id, 'DELETE'); this.forget(); this.say('Deleted.');
-      }, 'vv-danger');
+      }, 'btn-danger');
     },
     handover() {
       return this.ask('Hand over ' + this.state.hub.name + '?', 'You get one new owner link to give them. Your own owner link stops working.', 'Hand over', async () => {

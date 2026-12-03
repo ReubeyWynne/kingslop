@@ -224,6 +224,50 @@ html[dir="rtl"] .tab-rail {
   opacity: 0.45;
   cursor: default;
 }
+.chip:has(> input:is([type="checkbox"], [type="radio"])) {
+  position: relative;
+}
+.chip > input:is([type="checkbox"], [type="radio"]) {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.chip:has(> input:checked) {
+  border-color: var(--amber);
+  background: var(--signal-tint);
+  color: var(--amber);
+}
+.chip:has(> input:focus-visible) {
+  outline: 2px dashed var(--amber);
+  outline-offset: 3px;
+}
+
+/* ─── Inline Checkbox / Radio Option (.check-option) ───── */
+.check-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--ink-dim);
+  font-size: var(--ui-sm);
+  cursor: pointer;
+}
+.check-option > input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: 0;
+  accent-color: var(--amber);
+  cursor: pointer;
+}
+.check-option > span {
+  min-width: 0;
+}
 
 /* ─── Fields: Ink-Line Inputs & Hairline Selects (.field) ─ */
 .field {
@@ -247,11 +291,15 @@ html[dir="rtl"] .tab-rail {
   padding: 0.35rem 0.1rem;
   background: transparent;
   color: var(--ink);
+  color-scheme: dark;
   border: 0;
   border-bottom: 1px solid var(--rule-muted);
   border-radius: var(--radius-none);
   font-family: var(--display-2);
   font-size: var(--ui-md);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
   font-variant-numeric: tabular-nums;
 }
 .field textarea {
@@ -277,10 +325,14 @@ html[dir="rtl"] .tab-rail {
   padding: 0.35rem 0.5rem;
   background: var(--void-2);
   color: var(--ink);
+  color-scheme: dark;
   border: 1px solid var(--signal-line);
   border-radius: var(--radius-md);
   font-family: var(--body);
   font-size: var(--ui-md);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
 }
 .field select:focus {
   outline: none;
@@ -289,6 +341,37 @@ html[dir="rtl"] .tab-rail {
 .field option {
   background: var(--void);
   color: var(--ink);
+}
+.field [data-scaled] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.field [data-scaled]::-webkit-outer-spin-button,
+.field [data-scaled]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.field :has(> .unit-select) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem;
+}
+.field :has(> .unit-select) > input {
+  padding-inline-end: 0.3rem;
+}
+.field .unit-select {
+  width: auto;
+  min-width: 2.75rem;
+  padding: 0.35rem 0.25rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rule-muted);
+  border-radius: var(--radius-none);
+  font-family: var(--display-2);
+  color: var(--ink-dim);
+}
+.field .unit-select:focus {
+  border-bottom-color: var(--amber);
 }
 
 /* ─── KPI Readout Strip (.kpi-strip) ───────────────────── */
@@ -470,7 +553,7 @@ dialog.modal-dialog::backdrop {
 }
 .modal-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   margin-bottom: 0.75rem;
@@ -481,14 +564,35 @@ dialog.modal-dialog::backdrop {
   font-size: var(--ui-lg);
   font-weight: 700;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .modal-head :is(h2, h3)::before {
   display: none;
+}
+.modal-close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: var(--body);
+  font-size: var(--ui-kpi);
+  line-height: 1;
+  cursor: pointer;
+}
+.modal-close:hover {
+  color: var(--amber);
+}
+dialog.modal-dialog .field :is(select, textarea) {
+  background: var(--void);
 }
 .modal-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
   gap: 0.6rem;
   margin-top: 0.9rem;
   padding-top: 0.75rem;

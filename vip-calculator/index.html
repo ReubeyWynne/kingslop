@@ -25,24 +25,24 @@ self: vip
     <h2 data-i18n="vip.calc.title">The calculator</h2>
     <div class="calc" id="vipcalc" x-data="vip">
       <h4 class="calc-title" data-i18n="vip.calc.titleTag">TRY IT — YOUR VIP DATES</h4>
-      <div class="calc-row">
+      <div class="calc-row field">
         <label for="vip-level" data-i18n="vip.calc.levelLabel">Your current VIP level</label>
-        <div class="vip-input-wrap">
-          <input id="vip-level" type="range" min="1" max="12" step="1" value="5" x-model.number="level">
+        <div class="vip-ctrl">
+          <input id="vip-level" class="vip-control" type="range" min="1" max="12" step="1" value="5" x-model.number="level">
           <output id="vip-l-out" class="vip-chip" for="vip-level" x-text="plan.L + '/' + MAX">5/12</output>
         </div>
       </div>
-      <div class="calc-row">
+      <div class="calc-row field">
         <label for="vip-xp" data-i18n="vip.calc.xpLabel">VIP XP toward the next level</label>
-        <div class="vip-input-wrap">
-          <input id="vip-xp" type="number" inputmode="numeric" min="0" step="1" value="12000" x-model.number="xp" :max="plan.next" :disabled="plan.status === 'top'">
+        <div class="vip-ctrl">
+          <input id="vip-xp" class="vip-control" type="number" inputmode="numeric" min="0" step="1" value="12000" x-model.number="xp" :max="plan.next" :disabled="plan.status === 'top'">
           <output id="vip-xp-out" class="vip-chip" for="vip-xp" x-text="fmt(plan.p) + ' / ' + fmt(plan.next)">12,000 / 40,000</output>
         </div>
       </div>
-      <div class="calc-row">
+      <div class="calc-row field">
         <label for="vip-days" data-i18n="vip.calc.daysLabel">Days played</label>
-        <div class="vip-input-wrap">
-          <input id="vip-days" type="number" inputmode="numeric" min="1" step="1" value="120" x-model.number="days">
+        <div class="vip-ctrl">
+          <input id="vip-days" class="vip-control" type="number" inputmode="numeric" min="1" step="1" value="120" x-model.number="days">
         </div>
       </div>
       <p class="calc-out" id="vip-headline" role="status" x-html="headline">Your dates land here.</p>
