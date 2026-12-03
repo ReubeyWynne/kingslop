@@ -160,7 +160,7 @@ function proposalsFor(proposals, bitmap, frame, art) {
 }
 
 export function createImportReader({ onProgress, onMetrics } = {}) {
-  let auto, wasm, closed = false;
+  let auto, wasm, stripsOnWasm = false, closed = false;
   function client(small) {
     if (closed) throw new Error('Reader closed');
     const options = { onProgress, base: base.href };
@@ -226,11 +226,19 @@ export function createImportReader({ onProgress, onMetrics } = {}) {
         return ctx.getImageData(0, 0, w, h);
       }
       const regionReads = new Map();
+      // A phone's GPU can return no words for these small strips without an
+      // error. Every strip holds counts or levels, so a strip read without a
+      // digit is read again on WASM, and later strips go straight to WASM.
+      const digit = response => response.items.some(item => /\d/.test(item.text || ''));
       async function readStrips(boxes) {
         const bands = [];
         for (let i = 0; i < boxes.length; i += PER_STRIP) {
           const strip = boxes.slice(i, i + PER_STRIP), c = regionImage(original, strip);
-          const response = await recogniseCanvas('regions', c);
+          let response = await recogniseCanvas(stripsOnWasm ? 'wasm' : 'regions', c);
+          if (!stripsOnWasm && auto?.backend !== 'wasm' && !digit(response)) {
+            stripsOnWasm = true;
+            response = await recogniseCanvas('wasm', c);
+          }
           bands.push(...regionWords(response.items, c.height / response.height, strip.length));
         }
         return bands;
@@ -254,7 +262,13 @@ export function createImportReader({ onProgress, onMetrics } = {}) {
         else claim = null;
       }
       if (!claim) {
-        const response = await readFull();
+        let response = await readFull();
+        // The same GPU failure on the whole screen leaves no words at all: read it again on WASM.
+        if (!response.items.length && auto?.backend !== 'wasm') {
+          response.preview?.close();
+          stripsOnWasm = true;
+          response = await recognise('wasm', original || blob);
+        }
         try {
           const frame = dimensions(response, original);
           page = S.page({ items: response.items, width: frame.width, height: frame.height, art });
