@@ -10,7 +10,7 @@ self: vikingsGuide
   {% include ascii/motif.html kind="charm" %}
   <h2 id="waves">The twenty waves</h2>
   <p>Choose a wave to check its instructions. Set your place manually as the event runs.</p>
-  <div class="vv-waves" role="group" aria-label="Wave"><template x-for="w in waves" :key="w.n"><button type="button" :data-kind="w.kind" :aria-label="w.label" :aria-pressed="String(w.n === wave)" @click="wave = w.n"><span x-text="w.n"></span><small x-text="w.short"></small></button></template></div>
+  <div class="vv-waves" role="group" aria-label="Wave"><template x-for="w in waves" :key="w.n"><button type="button" class="vv-wave-btn" :data-kind="w.kind" :aria-label="w.label" :aria-pressed="String(w.n === wave)" @click="wave = w.n"><span x-text="w.n"></span><small x-text="w.short"></small></button></template></div>
   <p class="vv-wave-key"><span data-kind="city">City</span> <span data-kind="online">On: online cities only</span> <span data-kind="hq">HQ</span></p>
   <p class="vv-wave-detail" aria-live="polite" x-text="detail">City waves: reinforce your assigned towns before the hit.</p>
   {% include ascii/march.html %}

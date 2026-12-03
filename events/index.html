@@ -53,11 +53,11 @@ self: events
         <template x-if="card.units"><p class="today-meta" x-text="card.units"></p></template>
       </div>
       <div class="copy-box"><div class="copy-btns">
-        <button type="button" id="ks-copy-btn" class="kb copy-action" :disabled="copying" x-text="copyLabel" @click="copy($refs.out)"></button>
-        <label class="copy-link-option"><input type="checkbox" id="ks-copy-link" :checked="link" @change="setLink($event.target.checked)"><span x-text="t('ks.today.includeLink', 'Include site link')"></span></label>
-        <span id="ks-copy-status" role="status" x-text="status"></span><span id="ks-copy-parts" class="cycle-quick"><template x-for="(_, i) in partList"><button type="button" :class="{ kb: true, on: i === part }" x-text="partLabel(i)" @click="pick(i)"></button></template></span></div>
-        <details id="ks-copy-preview" :open="preview" @toggle="preview = $el.open"><summary x-text="t('ks.today.preview', 'Message preview')"></summary><div class="copy-inner">
-          <textarea id="ks-copy-out" x-ref="out" readonly spellcheck="false" :aria-label="t('ks.today.copyRun', 'Copy for KingShot')" :value="message"></textarea>
+        <button type="button" id="ks-copy-btn" class="btn copy-action" :disabled="copying" x-text="copyLabel" @click="copy($refs.out)"></button>
+        <label class="check-option copy-link-option"><input type="checkbox" id="ks-copy-link" :checked="link" @change="setLink($event.target.checked)"><span x-text="t('ks.today.includeLink', 'Include site link')"></span></label>
+        <span id="ks-copy-status" role="status" x-text="status"></span><span id="ks-copy-parts" class="cycle-quick"><template x-for="(_, i) in partList"><button type="button" :class="{ btn: true, kb: true, on: i === part }" x-text="partLabel(i)" @click="pick(i)"></button></template></span></div>
+        <details id="ks-copy-preview" :open="preview" @toggle="preview = $el.open"><summary x-text="t('ks.today.preview', 'Message preview')"></summary><div class="copy-inner field">
+          <textarea id="ks-copy-out" class="copy-out" x-ref="out" readonly spellcheck="false" :aria-label="t('ks.today.copyRun', 'Copy for KingShot')" :value="message"></textarea>
           <p class="copy-meta" id="ks-copy-meta" x-html="chars"></p><p class="copy-note" x-html="copyNote"></p></div></details></div>
     </div>
     <div class="cycle-quick week-jumps" role="group" aria-label="Jump to an event" data-i18n-key="ks.today.weeks" data-i18n-attr="aria-label">
@@ -72,13 +72,13 @@ self: events
   <section class="section event-availability" id="availability" x-data="eventAvailability">
     <h2 data-i18n="ks.available.title">Your available points</h2>
     <div class="availability-controls">
-      <label><span data-i18n="ks.available.event">Event</span><select class="availability-event" :value="event" @change="pickEvent($el.value)">
+      <label class="field"><span data-i18n="ks.available.event">Event</span><select class="availability-event" :value="event" @change="pickEvent($el.value)">
         <option value="prep" data-i18n="ks.today.kickerPrep">KvK prep</option>
         <option value="sg" data-i18n="ks.governor.title">Strongest Governor</option>
         <option value="brawl" data-i18n="ks.brawl.title">Alliance Brawl</option>
       </select></label>
-      <label><span data-i18n="ks.today.day">day</span><select class="availability-day" x-model.number="day"><template x-for="d in days" :key="d"><option :value="d" :selected="d === day" x-text="dayLabel(d)"></option></template></select></label>
-      <label><span data-i18n="ks.available.target">Point target</span><input type="number" min="0" max="1000000000" step="1" inputmode="numeric" class="availability-target" @input="setTarget($el.value, $el.validity.valid)"></label>
+      <label class="field"><span data-i18n="ks.today.day">day</span><select class="availability-day" x-model.number="day"><template x-for="d in days" :key="d"><option :value="d" :selected="d === day" x-text="dayLabel(d)"></option></template></select></label>
+      <label class="field"><span data-i18n="ks.available.target">Point target</span><input type="number" min="0" max="1000000000" step="1" inputmode="numeric" class="availability-target" @input="setTarget($el.value, $el.validity.valid)"></label>
     </div>
     <div class="availability-result" aria-live="polite">
       <p><span data-i18n="ks.available.spendable">points in reach</span> <output class="availability-total" :data-open="open" x-text="total">—</output></p>
@@ -88,7 +88,7 @@ self: events
     </div>
     <p class="note" data-i18n="ks.available.limit">These points need upgrades you can actually make.</p>
     <p class="note"><a href="../town-centre/" data-i18n="town.title">Town Centre</a></p>
-    <div class="availability-inventory-heading"><h3><span data-i18n="ks.available.inventory">Your inventory</span><details class="shared-by"><summary aria-label="Also used by 3 pages" data-i18n-key="ks.available.sharedAria" data-i18n-attr="aria-label"><i data-page="town"></i><i data-page="gear"></i><i data-page="governor"></i></summary><span class="motif-names"><span data-i18n="town.title">Town Centre</span> · <span data-i18n="gear.title">Hero gear</span> · <span data-i18n="gov.title">Governor gear</span></span></details></h3><label class="availability-show-all"><input type="checkbox" x-model="all"><span data-i18n="ks.available.showAll">show items that do not score today</span></label></div>
+    <div class="availability-inventory-heading"><h3><span data-i18n="ks.available.inventory">Your inventory</span><details class="shared-by"><summary aria-label="Also used by 3 pages" data-i18n-key="ks.available.sharedAria" data-i18n-attr="aria-label"><i data-page="town"></i><i data-page="gear"></i><i data-page="governor"></i></summary><span class="motif-names"><span data-i18n="town.title">Town Centre</span> · <span data-i18n="gear.title">Hero gear</span> · <span data-i18n="gov.title">Governor gear</span></span></details></h3><label class="check-option availability-show-all"><input type="checkbox" x-model="all"><span data-i18n="ks.available.showAll">show items that do not score today</span></label></div>
     <div class="availability-items">
       {% for item in site.data.event_rules.items %}
       <div class="availability-item" data-item="{{ item.id }}" :data-eligible="eligible('{{ item.id }}')" :hidden="hide('{{ item.id }}')">
@@ -98,8 +98,8 @@ self: events
         {% elsif item.id == 'master-emblem' %}
         <a href="../town-centre/#town-masters" data-i18n="town.shelf.masters">Masters</a>
         {% else %}
-        <label x-data="ledgerForm" data-saved-key="gear.saved" data-save-failed-key="gear.saveFailed" @ledger-form:edited="seal('{{ item.id }}', 'saved')" @module:error="failed('{{ item.id }}', $event.detail)"><span data-i18n="ks.available.owned">in your bag</span><input type="number" min="0" max="1000000000" step="1" inputmode="numeric" data-bind="inventory.{{ item.id }}" :value="formValue('inventory.{{ item.id }}')" :data-state="formState('inventory.{{ item.id }}')" @input="formSet($el)" @change="formNormalize()" :data-tally="bagTally('{{ item.id }}')"><small class="seal" aria-live="polite" :data-state="seals['{{ item.id }}']" x-text="formNote"></small></label>
-        <label><span data-i18n="ks.available.held">keep for later</span><input type="number" min="0" max="1000000000" step="1" inputmode="numeric" value="0" data-held="{{ item.id }}" :value="keep('{{ item.id }}')" :max="keepMax('{{ item.id }}')" :disabled="keepOff('{{ item.id }}')" @input="reserve('{{ item.id }}', $el.value, $el.validity.valid)" @change="reserve('{{ item.id }}', $el.value, $el.validity.valid, true)"></label>
+        <label class="field" x-data="ledgerForm" data-saved-key="gear.saved" data-save-failed-key="gear.saveFailed" @ledger-form:edited="seal('{{ item.id }}', 'saved')" @module:error="failed('{{ item.id }}', $event.detail)"><span data-i18n="ks.available.owned">in your bag</span><input type="number" min="0" max="1000000000" step="1" inputmode="numeric" data-bind="inventory.{{ item.id }}" :value="formValue('inventory.{{ item.id }}')" :data-state="formState('inventory.{{ item.id }}')" @input="formSet($el)" @change="formNormalize()" :data-tally="bagTally('{{ item.id }}')"><small class="seal" aria-live="polite" :data-state="seals['{{ item.id }}']" x-text="formNote"></small></label>
+        <label class="field"><span data-i18n="ks.available.held">keep for later</span><input type="number" min="0" max="1000000000" step="1" inputmode="numeric" value="0" data-held="{{ item.id }}" :value="keep('{{ item.id }}')" :max="keepMax('{{ item.id }}')" :disabled="keepOff('{{ item.id }}')" @input="reserve('{{ item.id }}', $el.value, $el.validity.valid)" @change="reserve('{{ item.id }}', $el.value, $el.validity.valid, true)"></label>
         {% endif %}
         <p><span data-i18n="ks.available.rate">points each</span> <output data-rate x-text="rate('{{ item.id }}')">—</output></p>
         <p><span data-i18n="ks.available.contribution">points available</span> <output data-points :data-tally="pointsTally('{{ item.id }}')" x-text="points('{{ item.id }}')">—</output></p>
@@ -109,11 +109,13 @@ self: events
     <ul class="availability-potential"><template x-for="line in additional"><li x-text="line"></li></template></ul>
     <h3 data-i18n="ks.available.potential">Other ways to score</h3>
     <ul class="availability-potential"><template x-for="line in unquantified"><li x-text="line"></li></template></ul>
-    <details id="save-backups" x-data="saveTransfer" data-status-scope="event-availability" data-import-success="gear.loaded" data-import-failure="gear.invalidSave">
+    <details class="fold" id="save-backups" x-data="saveTransfer" data-status-scope="event-availability" data-import-success="gear.loaded" data-import-failure="gear.invalidSave">
       <summary data-i18n="gear.manageSave">your save &amp; backups</summary>
       <p><span data-i18n="saveSlots.destination">Destination</span>: <bdi data-save="destination" x-text="transferName"></bdi></p>
-      <button type="button" class="kb" data-save="export" @click="transferExport()" data-i18n="gear.export">download backup</button>
-      <button type="button" class="kb" data-save="choose" :disabled="!transferCanImport" @click="$refs.file.click()" data-i18n="gear.load">import backup</button>
+      <div class="copy-btns">
+        <button type="button" class="btn" data-save="export" @click="transferExport()" data-i18n="gear.export">download backup</button>
+        <button type="button" class="btn" data-save="choose" :disabled="!transferCanImport" @click="$refs.file.click()" data-i18n="gear.load">import backup</button>
+      </div>
       <input type="file" accept="application/json,.json" hidden data-save="file" x-ref="file" @change="transferImport($el)">
     </details>
     <output hidden aria-live="polite" data-status x-data="resultPanel('event-availability')" @player-status.document="panelHear($event)" x-text="panelText" :hidden="!panelText" data-status-scope="event-availability"></output>

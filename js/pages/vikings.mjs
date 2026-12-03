@@ -500,7 +500,7 @@ Alpine.data('vikings', api => {
     editMine() { return this.run(() => this.playerEditor(this.state.registrationId, 'My troops', true)); },
     notIn() { return this.run(() => this.attend(false)); },
     imIn() { return this.run(() => this.attend(true)); },
-    withdraw() { return this.run(() => this.ask('Withdraw from ' + this.when + '?', 'Your leader will see you as out and plan without you. You can sign up again before it starts.', 'Withdraw', async () => { this.close(); await this.attend(false); }, 'vv-primary')); },
+    withdraw() { return this.run(() => this.ask('Withdraw from ' + this.when + '?', 'Your leader will see you as out and plan without you. You can sign up again before it starts.', 'Withdraw', async () => { this.close(); await this.attend(false); }, 'btn-solid')); },
     assign(playerId) { return this.run(() => this.assignmentEditor(playerId)); },
     hq() { return this.run(() => this.hqEditor()); },
     share() { return this.run(() => this.modal('share', 'Links')); },
@@ -512,18 +512,18 @@ Alpine.data('vikings', api => {
       return this.run(() => this.ask('Replace the ' + (role === 'join' ? 'sign-up' : 'marches') + ' link?', 'The old link stops working.', 'Replace', async () => {
         const result = await this.request('/v1/plans/' + this.state.plan.id + '/rotate', 'POST', { role }), c = this.credential;
         c.codes = Object.assign({}, c.codes, { [result.role]: result.code }); this.persist(); this.render(); this.modal('share', 'Links');
-      }, 'vv-primary'));
+      }, 'btn-solid'));
     },
     removePlayer(playerId) {
       return this.run(() => this.ask('Remove ' + this.name(playerId) + '?', 'Their troops, marches and link go too.', 'Remove', async () => {
         const s = this.state;
         if (s.example) { s.roster = s.roster.filter(p => p.id !== playerId); delete s.assignments[playerId]; this.close(); this.render(); return; }
         await this.request('/v1/plans/' + s.plan.id + '/registrations/' + playerId, 'DELETE'); await this.load(); this.close();
-      }, 'vv-danger'));
+      }, 'btn-danger'));
     },
-    deletePlan() { return this.run(() => this.ask('Delete ' + this.state.plan.name + '?', 'Removes it for everyone.', 'Delete for everyone', async () => { await this.request('/v1/plans/' + this.state.plan.id, 'DELETE'); drop(ALLIANCE); this.home(); this.say('Deleted.'); }, 'vv-danger')); },
+    deletePlan() { return this.run(() => this.ask('Delete ' + this.state.plan.name + '?', 'Removes it for everyone.', 'Delete for everyone', async () => { await this.request('/v1/plans/' + this.state.plan.id, 'DELETE'); drop(ALLIANCE); this.home(); this.say('Deleted.'); }, 'btn-danger')); },
     refresh() { return this.run(() => this.load()); },
     // Leaving forgets the alliance on this phone only; any sign-up stays on the alliance's list.
-    leave() { return this.run(() => { if (this.state && this.state.example) { this.home(); return; } this.ask('Leave ' + this.state.plan.name + '?', 'It’s forgotten on this phone. Your sign-up stays on the list.', 'Leave', async () => { drop(ALLIANCE); this.home(); }, 'vv-primary'); }); }
+    leave() { return this.run(() => { if (this.state && this.state.example) { this.home(); return; } this.ask('Leave ' + this.state.plan.name + '?', 'It’s forgotten on this phone. Your sign-up stays on the list.', 'Leave', async () => { drop(ALLIANCE); this.home(); }, 'btn-solid'); }); }
   };
 });

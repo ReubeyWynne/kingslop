@@ -7,45 +7,49 @@
 /* The .calc-row desktop rule gives inputs 55% of the row; the wrapper takes
    that share so the chip sits beside the control, keeping the visual rhythm
    of the other calculators. */
-.vip-input-wrap {
+.vip-ctrl {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
   min-width: 0;
 }
-.vip-input-wrap input { flex: 1 1 auto; min-width: 0; }
+.vip-control {
+  flex: 1 1 6rem;
+  min-width: 0;
+  min-height: 44px;
+}
 .vip-chip {
   flex: 0 0 auto;
   font-family: var(--display-2);
   font-weight: 700;
-  font-size: var(--step--1);
+  font-size: var(--ui-sm);
   color: var(--amber);
   white-space: nowrap;
-  padding: 0.15rem 0.5rem;
+  padding: 0.25rem 0.55rem;
   border: 1px solid var(--signal-line);
-  border-radius: 2px;
+  border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
 }
 @media (min-width: 640px) {
-  .calc-row .vip-input-wrap { width: 55%; }
-  .calc-row .vip-input-wrap input[type="range"],
-  .calc-row .vip-input-wrap input[type="number"] { width: 100%; }
+  .calc-row .vip-ctrl { width: 55%; }
+  .calc-row .vip-control { width: 100%; }
 }
 
 /* ─── The output table — ruled rows like the wave tables ─
    Level | XP still needed | days | date. Milestone rows (4/6/9) carry the
    signal accent and a small tag under the level. On narrow screens the
    still-needed column drops — the date is the point. */
-.vip-out { margin: var(--space-m) 0; border-top: 1px solid rgba(157, 149, 127, 0.25); }
+.vip-out { margin: var(--space-m) 0; border-top: 1px solid var(--rule-muted); }
 .vip-head, .vip-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(3rem, auto) minmax(0, 8rem);
   gap: 0.7rem;
   align-items: baseline;
   padding: 0.5rem 0;
-  border-bottom: 1px solid rgba(157, 149, 127, 0.14);
+  border-bottom: 1px solid var(--rule-subtle);
   font-size: var(--step--1);
 }
-.vip-head { border-bottom-color: rgba(157, 149, 127, 0.25); }
+.vip-head { border-bottom-color: var(--rule-muted); }
 .vip-head span {
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -74,17 +78,17 @@
 }
 
 /* ─── The reference ladder — the same ruled rows, static ─ */
-.vip-ref { margin: var(--space-m) 0; border-top: 1px solid rgba(157, 149, 127, 0.25); }
+.vip-ref { margin: var(--space-m) 0; border-top: 1px solid var(--rule-muted); }
 .vr-head, .vr-row {
   display: grid;
   grid-template-columns: 3.6rem 6.4rem 6.6rem 1fr;
   gap: 0.7rem;
   align-items: baseline;
   padding: 0.5rem 0;
-  border-bottom: 1px solid rgba(157, 149, 127, 0.14);
+  border-bottom: 1px solid var(--rule-subtle);
   font-size: var(--step--1);
 }
-.vr-head { border-bottom-color: rgba(157, 149, 127, 0.25); }
+.vr-head { border-bottom-color: var(--rule-muted); }
 .vr-head span {
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -106,7 +110,7 @@
 .vip-target-date {
   margin-top: 0.7rem;
   padding-top: 0.7rem;
-  border-top: 1px solid rgba(157, 149, 127, 0.18);
+  border-top: 1px solid var(--rule-subtle);
   font-size: var(--step--1);
   color: var(--ink-dim);
 }
@@ -115,5 +119,3 @@
 
 .vip-head > span, .vip-row > span, .vr-head > span, .vr-row > span { min-width: 0; overflow-wrap: anywhere; }
 .vip-out, .vip-ref { font-variant-numeric: tabular-nums; }
-.vip-input-wrap { flex-wrap: wrap; }
-.vip-input-wrap input { min-height: 44px; }

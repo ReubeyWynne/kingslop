@@ -8,28 +8,26 @@
 .hub-join { margin:1rem 0; display:grid; gap:.75rem; max-width:24rem; }
 .hub-join h2 { font-size:var(--step-1); margin:0; }
 .hub-join h2::before { content:none; }
-.hub-join input { width:100%; }
 .hub-leader { display:flex; align-items:center; gap:.5rem 1rem; justify-content:space-between; padding:.25rem 0; }
 .hub-leader[data-status=waiting] .vv-row-top strong { color:var(--amber); }
 .hub-editor { width:100%; min-height:10rem; resize:vertical; box-sizing:border-box; }
 .hub-tasks { display:grid; gap:0; margin-top:.25rem; }
-.hub-task { display:flex; align-items:center; gap:.5rem 1rem; justify-content:space-between; padding:.5rem 0; border-top:1px solid color-mix(in srgb,var(--ink-muted) 25%,transparent); }
+.hub-task { display:flex; align-items:center; gap:.5rem 1rem; justify-content:space-between; padding:.5rem 0; border-top:1px solid var(--rule-subtle); }
 .hub-task:first-child { border-top:0; }
 .hub-task-main { display:flex; flex-direction:column; min-width:0; flex:1; }
 .hub-task-main strong { overflow-wrap:anywhere; }
 .hub-holders { color:var(--ink-dim); overflow-wrap:anywhere; }
 .hub-task[data-mine=true] .hub-holders { color:var(--amber); }
 .hub-holder-pick { display:flex; align-items:center; justify-content:space-between; gap:.5rem 1rem; padding:.15rem 0; }
-.hub-holder-pick label { display:flex; align-items:center; gap:.5rem; min-width:0; overflow-wrap:anywhere; }
-.hub-holder-pick input[type=text],.hub-holder-pick input:not([type]) { width:9rem; max-width:45%; }
+.hub-holder-pick > label { min-width:0; overflow-wrap:anywhere; }
+.hub-holder-part { width:9rem; max-width:45%; }
 .hub-task[data-done=true] .hub-task-main strong { color:var(--ink-dim); text-decoration:line-through; }
 .hub-task[data-done=true] .hub-holders { color:var(--ink-dim); }
 .hub-message { align-items:flex-start; flex-wrap:wrap; }
 .hub-message .hub-task-main { flex:1 1 16rem; min-width:0; }
-.hub-copytext { display:block; max-height:9rem; overflow:auto; padding:.4rem .6rem; border-radius:.4rem; background:color-mix(in srgb,var(--ink-muted) 10%,transparent); font-size:.9em; }
+.hub-copytext { display:block; max-height:9rem; overflow:auto; padding:.4rem .6rem; border-radius:var(--radius-md); background:var(--signal-tint); font-size:.9em; }
 
-.hub-tabs { gap:.25rem 1.1rem; flex-wrap:wrap; margin:.75rem 0 0; }
-.hub-tabs button { padding:.55rem 0; }
+.hub-tabs { gap:.25rem .75rem; margin:.75rem 0 0; }
 .hub-preview summary { cursor:pointer; color:var(--ink-dim); padding:.1rem 0; }
 .hub-preview[open] summary { margin-bottom:.25rem; }
 
@@ -48,9 +46,9 @@
 .hub-week + .hub-week { margin-top:.75rem; }
 .hub-weekhead { margin:.75rem 0 .1rem; font-size:var(--step-0); letter-spacing:.08em; text-transform:uppercase; color:var(--ink-dim); }
 .hub-weekhead::before { content:none; }
-.hub-duty { padding:.35rem 0; border-top-style:solid; border-top-color:color-mix(in srgb,var(--ink-muted) 18%,transparent); }
-.hub-duty[data-nobody=true] { border-top-style:solid; border-top-color:color-mix(in srgb,var(--ink-muted) 18%,transparent); }
-.hub-duty-main { display:flex; align-items:center; gap:.75rem; flex:1; min-width:0; padding:.15rem 0; background:none; border:0; color:inherit; font:inherit; text-align:start; cursor:pointer; }
+.hub-duty { padding:.35rem 0; border-top-style:solid; border-top-color:var(--rule-subtle); }
+.hub-duty[data-nobody=true] { border-top-style:solid; border-top-color:var(--rule-subtle); }
+.hub-duty-main { display:flex; align-items:center; gap:.75rem; flex:1; min-width:0; min-height:44px; padding:.15rem 0; background:none; border:0; color:inherit; font:inherit; text-align:start; cursor:pointer; }
 .hub-day { flex:0 0 3.4rem; width:3.4rem; color:var(--amber); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .hub-duty[data-done=true] .hub-day { color:var(--ink-dim); }
 
@@ -61,4 +59,4 @@
 /* The links the owner hands out sit at the top, where the first thing to do is. */
 .hub-share { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; margin:.75rem 0 0; }
 .hub-share .vv-tools { margin:0; }
-.hub-badge { display:inline-block; margin-inline-start:.35rem; min-width:1.2rem; padding:0 .3rem; border-radius:1rem; background:var(--amber); color:var(--ink-invert,#150D08); font-style:normal; font-size:.8em; line-height:1.3rem; text-align:center; }
+.hub-badge { display:inline-block; margin-inline-start:.35rem; min-width:1.2rem; padding:0 .3rem; border-radius:var(--radius-md); background:var(--amber); color:var(--void); font-style:normal; font-size:.8em; line-height:1.3rem; text-align:center; }
