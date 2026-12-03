@@ -110,11 +110,6 @@
   "sheet.css": {
     "rawFontSize": 12
   },
-  "sim.css": {
-    "rawColor": 10,
-    "rawFontSize": 7,
-    "primitiveOverride": 38
-  },
   "styles.css": {
     "rawColor": 2,
     "rawFontSize": 3,

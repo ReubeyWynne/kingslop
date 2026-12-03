@@ -331,6 +331,13 @@ Alpine.data('simulator', options => {
       if (troop) this.troop[side] = troop;
       this.dialog = id;
     },
+    switchSide(fromSide, toSide) {
+      this.troop[toSide] = this.troop[fromSide];
+      this.dialog = 'sim-edit-' + toSide;
+    },
+    closeDialog(el) {
+      if (this.dialog === el.id) this.dialog = null;
+    },
     syncDialog(el) {
       if (this.dialog === el.id) {
         if (!el.open) el.showModal();
@@ -343,6 +350,98 @@ Alpine.data('simulator', options => {
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) this.dialog = null;
     },
     answer() { this.view = 'answer'; this.jump++; },
+
+    // ── Quick army actions: apply a troop mix, swap both sides, clear a hero lineup ──
+    applyMix(shares) {
+      const sum = total(shares);
+      if (!(sum > 0)) return;
+      const cur = total(TYPES.map(({ key }) => this.typeCount('sim-', key)));
+      const cap = cur > 0 ? cur : STARTER_COUNT * 3;
+      const counts = splitCounts(cap, cap * shares[0] / sum, cap * shares[1] / sum);
+      TYPES.forEach(({ key }, i) => {
+        const tier = this.pick('sim-tier-' + key, 10), tg = this.pick('sim-tg-' + key, 0);
+        writeRow(this.f, 'sim-', key, '', counts[i], tier, tg);
+        for (const slot of SLOTS.slice(1)) writeRow(this.f, 'sim-', key, slot);
+        this.f['sim-rows-' + key] = '1';
+      });
+      this.edited();
+    },
+    mixMatches(shares) {
+      const sum = total(shares);
+      const cur = TYPES.map(({ key }) => this.typeCount('sim-', key)), cap = total(cur);
+      if (!(sum > 0) || !(cap > 0)) return false;
+      return cur.every((n, i) => Math.abs(n / cap - shares[i] / sum) <= 0.015);
+    },
+    applyIdeal() {
+      const A = this.leadA();
+      const weights = TYPES.map(({ key }, i) => rowsWeight(i, this.rows('sim-', key)) * A[i]);
+      const sum = sumSquares(weights);
+      if (!(sum > 0)) return;
+      this.applyMix(weights.map(w => idealShare(w, sum)));
+    },
+    get quickSplits() {
+      if (this.mode === 'bear-damage') {
+        const out = [
+          { id: '5-15-80', label: '5 / 15 / 80', shares: [5, 15, 80] },
+          { id: '10-10-80', label: '10 / 10 / 80', shares: [10, 10, 80] }
+        ];
+        if (this.ratio.ok) {
+          const A = this.leadA();
+          const weights = TYPES.map(({ key }, i) => rowsWeight(i, this.rows('sim-', key)) * A[i]);
+          const sum = sumSquares(weights);
+          if (sum > 0) out.push({ id: 'ideal', label: t('sim.army.ideal', 'Ideal'), shares: weights.map(w => idealShare(w, sum)) });
+        }
+        return out;
+      }
+      if (this.mode === 'mystic') {
+        const room = this.activeRoom();
+        if (room) {
+          return [
+            { id: 'start', label: room.start.join(' / '), shares: room.start },
+            { id: 'alt', label: room.alt.join(' / '), shares: room.alt }
+          ];
+        }
+      }
+      return [
+        { id: '50-20-30', label: '50 / 20 / 30', shares: [50, 20, 30] },
+        { id: '60-20-20', label: '60 / 20 / 20', shares: [60, 20, 20] },
+        { id: '50-15-35', label: '50 / 15 / 35', shares: [50, 15, 35] }
+      ];
+    },
+    swapSides() {
+      const swap = (a, b) => { const tmp = this.f[a]; this.f[a] = this.f[b]; this.f[b] = tmp; };
+      TYPES.forEach(({ key }) => {
+        for (const slot of SLOTS) {
+          for (const field in MARCH) swap('sim-' + field + slot + '-' + key, 'sim-foe-' + field + slot + '-' + key);
+        }
+        swap('sim-rows-' + key, 'sim-foe-rows-' + key);
+        STATS.forEach(s => swap('sim-' + s.key + '-' + key, 'sim-foe-' + s.key + '-' + key));
+        swap('sim-hero-' + key, 'sim-foe-hero-' + key);
+        swap('sim-hero-lv-' + key, 'sim-foe-hero-lv-' + key);
+        swap('sim-hero-gear-' + key, 'sim-foe-hero-gear-' + key);
+        swap('sim-hero-sk-' + key, 'sim-foe-hero-sk-' + key);
+      });
+      for (let i = 1; i <= Combat.MAX_JOINERS; i++) {
+        swap('sim-join-' + i, 'sim-foe-join-' + i);
+        swap('sim-join-lv-' + i, 'sim-foe-join-lv-' + i);
+      }
+      const role = this.f['sim-fight-role'];
+      if (role === 'rally' || role === 'defender') this.f['sim-fight-role'] = FOE_ROLE[role];
+      this.edited();
+    },
+    clearHeroes(prefix) {
+      TYPES.forEach(({ key }) => {
+        this.f[prefix + 'hero-' + key] = '';
+        this.f[prefix + 'hero-lv-' + key] = '5';
+        this.f[prefix + 'hero-gear-' + key] = '0';
+        this.f[prefix + 'hero-sk-' + key] = '';
+      });
+      for (let i = 1; i <= Combat.MAX_JOINERS; i++) {
+        this.f[prefix + 'join-' + i] = '';
+        this.f[prefix + 'join-lv-' + i] = '5';
+      }
+      this.edited();
+    },
 
     // ── The army tiles ──
     typeCountText(prefix, key) { const n = this.typeCount(prefix, key); return n > 0 ? words.fmt(n) : t('sim.army.none', 'none'); },
@@ -622,7 +721,7 @@ Alpine.data('simulator', options => {
       this.rev;
       if (!lastSweep) return [];
       return lastSweep.result.cells.slice().sort((a, b) => b.win - a.win || b.left - a.left || a.foe - b.foe).slice(0, 5)
-        .map((c, i) => ({ i, mix: mixText(c.f), win: pct0(c.win * 100), left: numFmt(Math.round(c.left)) }));
+        .map((c, i) => ({ i, f: c.f, mix: mixText(c.f), win: pct0(c.win * 100), left: numFmt(Math.round(c.left)) }));
     },
     // Every mix on one ruled grid, as the triangle's markup.
     get triangle() {
@@ -643,11 +742,11 @@ Alpine.data('simulator', options => {
       if (top) {
         const bp = triPoint(top.f);
         out += svg('rect', { class: 'tri-best', x: (bp[0] - size).toFixed(1), y: (bp[1] - size).toFixed(1), width: (size * 2).toFixed(1), height: (size * 2).toFixed(1) });
-        out += svg('text', { class: 'tri-fleuron', x: (bp[0] + size * 1.3).toFixed(1), y: (bp[1] + 4).toFixed(1) }, '❧');
+        out += svg('text', { class: 'tri-fleuron', 'font-size': 14, x: (bp[0] + size * 1.3).toFixed(1), y: (bp[1] + 4).toFixed(1) }, '❧');
       }
-      out += svg('text', { class: 'tri-label', x: TRI.inf[0], y: TRI.inf[1] - 8, 'text-anchor': 'middle' }, t('sim.calc.inf', 'Infantry'));
-      out += svg('text', { class: 'tri-label', x: TRI.cav[0], y: TRI.cav[1] + 22, 'text-anchor': 'start' }, t('sim.calc.cav', 'Cavalry'));
-      out += svg('text', { class: 'tri-label', x: TRI.arc[0], y: TRI.arc[1] + 22, 'text-anchor': 'end' }, t('sim.calc.arc', 'Archery'));
+      out += svg('text', { class: 'tri-label', 'font-size': 11, x: TRI.inf[0], y: TRI.inf[1] - 8, 'text-anchor': 'middle' }, t('sim.calc.inf', 'Infantry'));
+      out += svg('text', { class: 'tri-label', 'font-size': 11, x: TRI.cav[0], y: TRI.cav[1] + 22, 'text-anchor': 'start' }, t('sim.calc.cav', 'Cavalry'));
+      out += svg('text', { class: 'tri-label', 'font-size': 11, x: TRI.arc[0], y: TRI.arc[1] + 22, 'text-anchor': 'end' }, t('sim.calc.arc', 'Archery'));
       return out;
     },
 
