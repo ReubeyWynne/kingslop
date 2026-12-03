@@ -133,20 +133,23 @@ function panel(overview, lineup, data, gear, town) {
 }
 
 // The widget skills seated in a role, as the battle report's Bonus Details show them:
-// code 102 (attack up) and 101 (lethality up) multiply their row,
-// (100 + row) × (1 + Σ / 100) − 100. The battle engine already counts them as
-// skills, so this is for showing a report's numbers, not for scoring.
+// code 102 (attack up), 101 (lethality up), 112 (defence up) and 113 (health up) multiply
+// their row, (100 + row) × (1 + Σ / 100) − 100. Rally widgets carry only 101 and 102, which
+// battle reports confirm (KINGSHOT-SOURCES.md, Hero layer); defender widgets also carry 112
+// and 113, read the same way by symmetry. The battle engine does not count widget skills
+// (skillsOf below), so this is the only place they reach a fight.
+var WIDGET_ROW = { 101: 'let', 102: 'atk', 112: 'def', 113: 'hea' };
 function reportPanel(p, lineup, role, data) {
-  var sums = { 101: 0, 102: 0 }, out = { atk: p.atk.slice(), let: p.let.slice(), def: p.def.slice(), hea: p.hea.slice() };
+  var sums = { 101: 0, 102: 0, 112: 0, 113: 0 }, out = { atk: p.atk.slice(), let: p.let.slice(), def: p.def.slice(), hea: p.hea.slice() };
   lineup.forEach(function (copy) {
     var w = copy && data.widgets[copy.key], lvl = copy ? copy.widget : 0;
     if (!w || !lvl || w.skill.role !== role || !Object.hasOwn(sums, w.skill.code)) return;
     sums[w.skill.code] += data.widgetSkill.maxPct * data.widgetSkill.byLevel[lvl];
   });
-  for (var t = 0; t < 3; t++) {
-    out.atk[t] = (100 + out.atk[t]) * (1 + sums[102] / 100) - 100;
-    out.let[t] = (100 + out.let[t]) * (1 + sums[101] / 100) - 100;
-  }
+  Object.keys(WIDGET_ROW).forEach(function (code) {
+    var field = WIDGET_ROW[code];
+    if (sums[code]) for (var t = 0; t < 3; t++) out[field][t] = (100 + out[field][t]) * (1 + sums[code] / 100) - 100;
+  });
   return out;
 }
 
@@ -482,14 +485,14 @@ function firstBreak(widgets) {
 }
 
 export { hunt, huntRange, bestJoiners, bestJoinersFor, joinerPool, bearSide, valoraPoints, VALORA_POINTS, stockAccount, score, seated, walker, breakpoint,
-  firstBreak, TYPES, STAR_SKILLS, copyOf, statLine, widgetStat, gearLayer, townLayer, TOWN_TG,
+  firstBreak, TYPES, STAR_SKILLS, copyOf, statLine, widgetStat, gearLayer, townLayer, TOWN_TG, WIDGET_ROW,
   panel, reportPanel, bear, opponent, loadout, fight, candidates, lineups, rank,
   LAYER_KEYS, blank, petLevelPct, petLayer, cityLayer, layered, battleSide };
 
 // The same exports as one object: what the page's classic scripts read as window.LeadEngine
 // and what require() returns to the CommonJS checks, until neither needs it.
 const api = { hunt, huntRange, bestJoiners, bestJoinersFor, joinerPool, bearSide, valoraPoints, VALORA_POINTS, stockAccount, score, seated, walker, breakpoint,
-  firstBreak, TYPES, STAR_SKILLS, copyOf, statLine, widgetStat, gearLayer, townLayer, TOWN_TG,
+  firstBreak, TYPES, STAR_SKILLS, copyOf, statLine, widgetStat, gearLayer, townLayer, TOWN_TG, WIDGET_ROW,
   panel, reportPanel, bear, opponent, loadout, fight, candidates, lineups, rank,
   LAYER_KEYS, blank, petLevelPct, petLayer, cityLayer, layered, battleSide };
 export { api as default, api as 'module.exports' };
