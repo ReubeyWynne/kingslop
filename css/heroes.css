@@ -1,12 +1,14 @@
 /* ─── Hero directory — a roster, not a scroll ─────────── */
 /* Controls compose css/primitives.css (.field, .btn, .seg-tabs, .check-option). */
 
-/* Filters — a ruled grid: name search plus five filters naming themselves in their empty option.
-   On narrow containers they wrap into two full-width columns rather than clipping sideways. */
-.hero-filters { border: 0; border-block: 1px solid var(--signal-line); padding: .35rem 0 .45rem; margin: var(--space-s) 0 0; min-width: 0; }
+/* Filters — one ruled horizontal line: name search, then five filters naming themselves
+   in their empty option, scrolling smoothly with a fade mask on narrow containers. */
+.hero-filters { border: 0; border-block: 1px solid var(--signal-line); padding: .35rem 0 .45rem; margin: var(--space-s) 0 0; min-width: 0; max-width: 100%; }
 .hero-filters legend, .hero-filters label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.hero-filter-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem .6rem; align-items: end; }
-.hero-filters label { min-width: 0; }
+.hero-filter-row { display: flex; gap: .6rem; align-items: end; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding-inline-end: 1.5rem; }
+.hero-filter-row::-webkit-scrollbar { display: none; }
+.hero-filters label { flex: 1 0 6.5rem; min-width: 6.5rem; }
+.hero-filters .hero-search { flex: 1.4 0 7.5rem; min-width: 7.5rem; }
 
 .directory-results { display: flex; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; padding-block: .25rem; }
 .hero-count { color: var(--amber); font-family: var(--display-2); font-size: var(--step--1); font-variant-numeric: tabular-nums; }
@@ -125,8 +127,14 @@
   .hero-gen:not([data-tiered]) .hero-band:has(.hero-dossier[open]) .hero-catalogue { --band-columns: 7; }
 }
 @container roster (max-width: 35.98rem) {
-  .hero-filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem .6rem; }
-  .hero-filters .hero-search, .hero-filter-row > label:last-child { grid-column: 1 / -1; }
+  .hero-filter-row {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+            mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+  }
+  html[dir="rtl"] .hero-filter-row {
+    -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 1.5rem), transparent);
+            mask-image: linear-gradient(270deg, #000 calc(100% - 1.5rem), transparent);
+  }
   .hero-gen[data-tiered] .hero-band { grid-template-columns: minmax(0, 1fr); --band-label: 0px; --band-gap: 0px; }
   .hero-gen[data-tiered] .band-label { display: flex; justify-content: space-between; align-items: baseline; padding-top: .3rem; margin-bottom: .35rem; }
   .hero-gen[data-tiered] .band-gen { display: flex; gap: .4rem; align-items: baseline; }

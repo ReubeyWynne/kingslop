@@ -145,12 +145,12 @@
 .gear-card-head { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
 .gear-main .gear-card-open { min-height: 40px; padding-inline: 0; font: 700 var(--ui-md)/1.2 var(--body); color: var(--ink); }
 .gear-card-open > span { color: var(--amber); }
-.gear-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-.gear-main .gear-card-grid .gear-row, .gear-main .gear-board .gear-row { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .3rem; border: 1px solid transparent; border-radius: var(--radius-md); text-align: center; }
+.gear-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; font-size: var(--ui-xs); }
+.gear-main .gear-card-grid .gear-row, .gear-main .gear-board .gear-row { display: flex; flex-direction: column; align-items: center; gap: .2rem; min-width: 0; width: 100%; padding: .3rem; border: 1px solid transparent; border-radius: var(--radius-md); text-align: center; }
 .gear-main .gear-card-grid .gear-row:hover, .gear-main .gear-board .gear-row:hover { border-color: var(--signal-line); }
 .gear-card-grid .gear-item { max-width: 5rem; }
-.gear-tile-name { font-size: var(--ui-xs); color: var(--ink-muted); }
-.gear-tile-was { font-size: var(--ui-xs); color: var(--ink-muted); line-height: 1.15; }
+.gear-tile-name { font-size: 1em; color: var(--ink-muted); max-width: 100%; overflow-wrap: anywhere; }
+.gear-tile-was { font-size: .92em; color: var(--ink-muted); line-height: 1.15; max-width: 100%; overflow-wrap: anywhere; }
 .gear-main .gear-row[data-moved="true"] { border-color: var(--amber-dim); background: color-mix(in srgb, var(--amber) 6%, transparent); }
 .gear-row[data-moved="true"] .gear-tile-name { color: var(--amber); }
 
@@ -276,7 +276,7 @@
   .gear-card-grid .gear-item-level { font-size: 1em; }
   .gear-card-grid .gear-item-mastery { font-size: .78em; inset-block-end: .7rem; }
   .gear-card-grid .gear-item-rarity { font-size: .68em; }
-  .gear-card-grid .gear-tile-was { font-size: var(--ui-xs); }
+  .gear-card-grid .gear-tile-was { font-size: .75em; }
   .gear-board { gap: .3rem; padding: .4rem; }
   .gear-board .gear-item { max-width: 4.5rem; }
   .gear-board-centre strong { font-size: var(--step-1); }
