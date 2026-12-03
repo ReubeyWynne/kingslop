@@ -35,13 +35,14 @@
     const fields = add(box,'div'), inputs = []; fields.className = 'pet-shader-fields';
     const actions = add(box,'div'); actions.className = 'pet-shader-actions';
     const reset = add(actions,'button','Reset defaults'), copy = add(actions,'button','Copy JSON');
-    const json = add(box,'textarea'); json.readOnly = true; json.rows = 3; json.setAttribute('aria-label','Shader settings JSON');
+    reset.className = 'btn'; copy.className = 'btn';
+    const json = add(box,'textarea'); json.className = 'pet-shader-json'; json.readOnly = true; json.rows = 3; json.setAttribute('aria-label','Shader settings JSON');
     const remember = () => { try { localStorage.setItem(key,json.value); } catch { /* optional browser storage */ } };
     const sync = () => { for (const [name,input,value] of inputs) { input.value = look[name]; if (value) value.value = look[name]; } json.value = JSON.stringify(look,null,2); redraw(); };
     for (const [name,title,,min,max,step=.01] of [...specs,['sky','Haze color']]) {
       const label = add(fields,'label'); add(label,'span',title);
       const input = add(label,'input'); input.name = name; input.type = name === 'sky' ? 'color' : 'range'; input.disabled = !enabled;
-      if (name !== 'sky') { input.min = min; input.max = max; input.step = step; }
+      if (name !== 'sky') { input.className = 'pet-shader-range'; input.min = min; input.max = max; input.step = step; }
       inputs.push([name,input,name === 'sky' ? null : add(label,'output')]);
       input.oninput = () => { look[name] = name === 'sky' ? input.value : input.valueAsNumber; sync(); };
       input.onchange = remember;

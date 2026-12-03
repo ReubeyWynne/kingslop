@@ -27,6 +27,16 @@
   --signal-glow: rgba(245, 200, 81, 0.22); /* portrait inner glow */
   --signal-halo: rgba(245, 200, 81, 0.28); /* portrait hover halo */
 
+  /* Game item rarity accents (Hero Gear tiles & milestones). */
+  --rarity-mythic-band: #634416;
+  --rarity-red-frame: #CE8177;
+  --rarity-red-band: #793C3E;
+  --rarity-red-ink: #E5775F;
+  --rarity-red-soft: #DFA198;
+  --rarity-epic-frame: #A495CB;
+  --rarity-epic-band: #56476F;
+  --rarity-badge-ink: #FFF0D4;
+
   /* Two icon sizes: a tile in a strip or bag, and inline in a line of text. */
   --icon-tile: 2.5rem;  /* 40px */
   --icon-inline: 1.5rem; /* 24px */

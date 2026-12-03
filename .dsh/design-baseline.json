@@ -16,9 +16,6 @@
   "empty-state.css": {
     "rawFontSize": 1
   },
-  "event-points.css": {
-    "rawFontSize": 4
-  },
   "events.css": {
     "rawColor": 9,
     "rawFontSize": 12
@@ -31,18 +28,6 @@
   "governor.css": {
     "rawFontSize": 23,
     "primitiveOverride": 21
-  },
-  "hero-gear.css": {
-    "rawColor": 10,
-    "rawFontSize": 134,
-    "largeRadius": 2,
-    "primitiveOverride": 38,
-    "important": 2
-  },
-  "heroes.css": {
-    "rawColor": 2,
-    "rawFontSize": 53,
-    "primitiveOverride": 16
   },
   "island.css": {
     "rawColor": 6,
@@ -60,11 +45,6 @@
     "primitiveOverride": 13,
     "important": 2
   },
-  "masters.css": {
-    "rawFontSize": 19,
-    "primitiveOverride": 2,
-    "important": 1
-  },
   "motifs.css": {
     "rawColor": 1,
     "rawFontSize": 12,
@@ -73,14 +53,6 @@
   "page-notes.css": {
     "rawColor": 1,
     "rawFontSize": 7
-  },
-  "page-sheet.css": {
-    "rawFontSize": 6
-  },
-  "pets.css": {
-    "rawColor": 1,
-    "rawFontSize": 22,
-    "primitiveOverride": 18
   },
   "priority.css": {
     "rawFontSize": 2,
@@ -93,10 +65,6 @@
     "boxShadow": 1,
     "primitiveOverride": 18
   },
-  "roster.css": {
-    "rawFontSize": 14,
-    "primitiveOverride": 3
-  },
   "screen-import.css": {
     "rawFontSize": 4,
     "largeRadius": 1
@@ -106,9 +74,6 @@
     "rawFontSize": 42,
     "primitiveOverride": 11,
     "important": 1
-  },
-  "sheet.css": {
-    "rawFontSize": 12
   },
   "styles.css": {
     "rawColor": 2,

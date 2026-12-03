@@ -4,7 +4,7 @@
     <h3 class="lead-title" id="leads-title" data-i18n="bh.lead.best">Your best Bear lead</h3>
     {% else %}<section class="section lead-finder" id="leads" x-data="leadFinder('heroes', '')" @ks:server-age-change.document="run()" aria-labelledby="leads-title">
     <h2 id="leads-title" data-i18n="leads.title">Your best leads</h2>
-    <fieldset class="lead-jobs" disabled :disabled="!ready">
+    <fieldset class="seg-tabs lead-jobs" disabled :disabled="!ready">
       <legend data-i18n="leads.job">Job</legend>
       <label><input type="radio" name="lead-job" value="bear" checked x-model="job" @change="run()"><span data-i18n="leads.job.bear">Bear lead</span></label>
       <label><input type="radio" name="lead-job" value="rally" x-model="job" @change="run()"><span data-i18n="leads.job.rally">Rally lead</span></label>
@@ -30,12 +30,12 @@
       <fieldset class="lead-stats" disabled :disabled="!ready">
         <table class="lead-stats-table">
           <thead><tr><td></td>{% for stat in stat_ids %}<th scope="col" data-i18n="leads.stat.{{ stat }}">{{ stat }}</th>{% endfor %}</tr></thead>
-          {% assign overview_rows = 'squads,inf,cav,arc' | split: ',' %}<tbody>{% for troop in overview_rows %}<tr{% if troop == 'squads' %} class="lead-squads"{% endif %} :data-unknown="unknownRow('{{ troop }}')"><th scope="row" {% if troop == 'squads' %}data-i18n="leads.squads">Squads'{% else %}data-i18n="sim.calc.{{ troop }}">{{ troop }}{% endif %}</th>{% for stat in stat_ids %}<td><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" placeholder="?" aria-label="{{ troop }} {{ stat }} %" data-stat="{{ troop }}.{{ stat }}" :class="{ ghost: ghost('{{ troop }}') }" :placeholder="holder('{{ troop }}')" x-model="stats['{{ troop }}.{{ stat }}']" @input="edit('{{ troop }}', '{{ stat }}')"></td>{% endfor %}</tr>{% endfor %}</tbody>
+          {% assign overview_rows = 'squads,inf,cav,arc' | split: ',' %}<tbody>{% for troop in overview_rows %}<tr{% if troop == 'squads' %} class="lead-squads"{% endif %} :data-unknown="unknownRow('{{ troop }}')"><th scope="row" {% if troop == 'squads' %}data-i18n="leads.squads">Squads'{% else %}data-i18n="sim.calc.{{ troop }}">{{ troop }}{% endif %}</th>{% for stat in stat_ids %}<td class="field"><input type="number" min="0" max="100000" step="0.1" inputmode="decimal" placeholder="?" aria-label="{{ troop }} {{ stat }} %" data-stat="{{ troop }}.{{ stat }}" :class="{ ghost: ghost('{{ troop }}') }" :placeholder="holder('{{ troop }}')" x-model="stats['{{ troop }}.{{ stat }}']" @input="edit('{{ troop }}', '{{ stat }}')"></td>{% endfor %}</tr>{% endfor %}</tbody>
         </table>
         <div class="lead-troops">
-          <label><span data-i18n="leads.tier">Troop tier</span><select class="lead-tier" x-model="tier" @change="pickTier()">{% for tier in (1..11) %}<option value="{{ tier }}" :selected="tier === '{{ tier }}'">T{{ tier }}</option>{% endfor %}</select></label>
-          <label><span data-i18n="leads.tg">Truegold</span><select class="lead-tg" x-model="tg" @change="pickTier()">{% for tg in (0..8) %}<option value="{{ tg }}" :selected="tg === '{{ tg }}'">{% if tg == 0 %}—{% else %}TG{{ tg }}{% endif %}</option>{% endfor %}</select></label>
-          <label class="lead-rally-cap"><span data-i18n="leads.rallyCap">Bear rally capacity</span><input type="number" min="15" max="100000000" step="1" inputmode="numeric" x-model="cap" :placeholder="capHolder" @change="extras()"></label>
+          <label class="field"><span data-i18n="leads.tier">Troop tier</span><select class="lead-tier" x-model="tier" @change="pickTier()">{% for tier in (1..11) %}<option value="{{ tier }}" :selected="tier === '{{ tier }}'">T{{ tier }}</option>{% endfor %}</select></label>
+          <label class="field"><span data-i18n="leads.tg">Truegold</span><select class="lead-tg" x-model="tg" @change="pickTier()">{% for tg in (0..8) %}<option value="{{ tg }}" :selected="tg === '{{ tg }}'">{% if tg == 0 %}—{% else %}TG{{ tg }}{% endif %}</option>{% endfor %}</select></label>
+          <label class="field lead-rally-cap"><span data-i18n="leads.rallyCap">Bear rally capacity</span><input type="number" min="15" max="100000000" step="1" inputmode="numeric" x-model="cap" :placeholder="capHolder" @change="extras()"></label>
         </div>
         <p class="hero-mine-note"><output class="seal" role="status" :data-state="savedState" x-text="saved"></output></p>
       </fieldset>
@@ -45,18 +45,18 @@
       <fieldset class="lead-joiners" disabled :disabled="!ready">
         <legend x-text="joinersTitle">Joiners</legend>
         {% assign joiner_heroes = site.data.heroes.heroes | sort: 'name' %}{% for slot in (0..3) %}<div class="lead-joiner">
-          <label><span data-i18n="leads.joiner" data-i18n-n="{{ forloop.index }}">Joiner {{ forloop.index }}</span><select data-joiner="{{ slot }}" data-field="key" x-model="joiners[{{ slot }}].key" @change="extras()"><option value="">—</option>{% for hero in joiner_heroes %}<option value="{{ hero.key }}" :selected="joiners[{{ slot }}].key === '{{ hero.key }}'">{{ hero.name | escape }}</option>{% endfor %}</select></label>
-          <label><span data-i18n="leads.joinerLevel">Skill level</span><select data-joiner="{{ slot }}" data-field="level" x-model="joiners[{{ slot }}].level" @change="extras()">{% for level in (1..5) %}<option value="{{ level }}"{% if level == 5 %} selected{% endif %} :selected="joiners[{{ slot }}].level === '{{ level }}'">{{ level }}</option>{% endfor %}</select></label>
+          <label class="field"><span data-i18n="leads.joiner" data-i18n-n="{{ forloop.index }}">Joiner {{ forloop.index }}</span><select data-joiner="{{ slot }}" data-field="key" x-model="joiners[{{ slot }}].key" @change="extras()"><option value="">—</option>{% for hero in joiner_heroes %}<option value="{{ hero.key }}" :selected="joiners[{{ slot }}].key === '{{ hero.key }}'">{{ hero.name | escape }}</option>{% endfor %}</select></label>
+          <label class="field"><span data-i18n="leads.joinerLevel">Skill level</span><select data-joiner="{{ slot }}" data-field="level" x-model="joiners[{{ slot }}].level" @change="extras()">{% for level in (1..5) %}<option value="{{ level }}"{% if level == 5 %} selected{% endif %} :selected="joiners[{{ slot }}].level === '{{ level }}'">{{ level }}</option>{% endfor %}</select></label>
         </div>{% endfor %}
-        <button type="button" class="directory-reset" @click="resetJoiners()" data-i18n="leads.joinersReset">Use the usual joiners</button>
+        <button type="button" class="btn btn-prompt directory-reset" @click="resetJoiners()" data-i18n="leads.joinersReset">Use the usual joiners</button>
       </fieldset>
       <fieldset class="lead-city" disabled :disabled="!ready">
         <legend data-i18n="leads.city">City buffs</legend>
-        {% assign city_ids = 'attack,lethality,defense,health,enemyAttack,enemyDefense' | split: ',' %}{% for buff in city_ids %}<label><span data-i18n="leads.city.{{ buff }}">{{ buff }}</span><select data-city="{{ buff }}" x-model="city['{{ buff }}']" @change="extras()"><option value="0">—</option><option value="10">I · 10%</option><option value="20">II · 20%</option></select></label>{% endfor %}
+        {% assign city_ids = 'attack,lethality,defense,health,enemyAttack,enemyDefense' | split: ',' %}{% for buff in city_ids %}<label class="field"><span data-i18n="leads.city.{{ buff }}">{{ buff }}</span><select data-city="{{ buff }}" x-model="city['{{ buff }}']" @change="extras()"><option value="0">—</option><option value="10">I · 10%</option><option value="20">II · 20%</option></select></label>{% endfor %}
       </fieldset>
       <fieldset class="lead-pets" disabled :disabled="!ready">
         <legend data-i18n="leads.pets">Pets</legend>
-        <label class="hero-own"><input type="checkbox" checked x-model="usePets" @change="extras()"><span data-i18n="leads.usePets">Use my pets’ skills</span></label>
+        <label class="check-option hero-own"><input type="checkbox" checked x-model="usePets" @change="extras()"><span data-i18n="leads.usePets">Use my pets’ skills</span></label>
         <p class="note" x-text="pets"></p>
       </fieldset>
     </details>
