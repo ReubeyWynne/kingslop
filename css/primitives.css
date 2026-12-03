@@ -123,7 +123,7 @@
 .seg-tabs > :is(button, a):hover {
   color: var(--ink);
 }
-.seg-tabs > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"]) {
+.seg-tabs > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"], [aria-current="true"]) {
   color: var(--amber);
   background: var(--signal-tint);
   border-bottom-color: var(--amber);
@@ -171,7 +171,7 @@ html[dir="rtl"] .tab-rail {
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 .tab-rail > :is(button, a):hover { color: var(--ink); }
-.tab-rail > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"]) {
+.tab-rail > :is([aria-selected="true"], [aria-pressed="true"], [aria-current="page"], [aria-current="true"]) {
   color: var(--amber);
   border-bottom-color: var(--amber);
 }
@@ -351,11 +351,20 @@ html[dir="rtl"] .tab-rail {
   -webkit-appearance: none;
   margin: 0;
 }
+.field:has(> .unit-select) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.35rem;
+  align-items: end;
+}
+.field:has(> .unit-select) > :is(label, span, .field-label) {
+  grid-column: 1 / -1;
+}
 .field :has(> .unit-select) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.25rem;
 }
+.field:has(> .unit-select) > input,
 .field :has(> .unit-select) > input {
   padding-inline-end: 0.3rem;
 }
@@ -585,7 +594,7 @@ dialog.modal-dialog::backdrop {
 .modal-close:hover {
   color: var(--amber);
 }
-dialog.modal-dialog .field :is(select, textarea) {
+dialog.modal-dialog .field :is(select:not(.unit-select), textarea) {
   background: var(--void);
 }
 .modal-actions {
