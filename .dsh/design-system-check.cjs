@@ -26,7 +26,7 @@ const CORE_SHEETS = new Set([
 
 const ZERO_TOLERANCE_SHEETS = new Set(['primitives.css', 'glossary.css']);
 
-const FLOAT_SHADOW_SELECTORS = /(?:dialog\.modal-dialog|\.lang-menu|\.ledger\b|\.page-pill|\.import-sheet|\.rs-sheet|\.site-guide|\.toast\b|\.egg-note|\.motif-names|\.explainer\b|\.hero-portrait|canvas:focus-visible)/;
+const FLOAT_SHADOW_SELECTORS = /(?:dialog\.modal-dialog|\.lang-menu|\.ledger\b|\.page-pill|\.import-sheet|\.rpt-sheet|\.site-guide|\.toast\b|\.egg-note|\.motif-names|\.explainer\b|\.hero-portrait|canvas:focus-visible)/;
 const DOT_RADIUS_SELECTORS = /(?:\.shared-by\s+i\b|\.explain::before)/;
 
 function stripComments(css) {

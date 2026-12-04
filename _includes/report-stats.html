@@ -1,5 +1,5 @@
-<aside class="rs-dock" id="report-stats-dock" x-data="reportStats('dock')" x-ignore data-open="false" hidden aria-labelledby="report-stats-title" data-report-stats-module="{{ p.depth }}{{ site.reportStats }}" data-depth="{{ p.depth }}" data-self="{{ p.canonicalPath | remove: '/' }}">
-  <section class="rs-sheet" id="report-stats">
+<aside class="rpt-dock" id="report-stats-dock" x-data="reportStats('dock')" x-ignore data-open="false" hidden aria-labelledby="report-stats-title" data-report-stats-module="{{ p.depth }}{{ site.reportStats }}" data-depth="{{ p.depth }}" data-self="{{ p.canonicalPath | remove: '/' }}">
+  <section class="rpt-sheet" id="report-stats">
     {% include report-stats-body.html close: true %}
   </section>
 </aside>

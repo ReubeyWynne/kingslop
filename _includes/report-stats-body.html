@@ -1,22 +1,22 @@
-{% comment %} The report stats widget's body: the same markup in the dock (_includes/report-stats.html) and in any page's inline mount. js/pages/report-stats.mjs binds it. include.close adds the dock's close button. {% endcomment %}<header class="rs-head">
+{% comment %} The report stats widget's body: the same markup in the dock (_includes/report-stats.html) and in any page's inline mount. js/pages/report-stats.mjs binds it. include.close adds the dock's close button. {% endcomment %}<header class="rpt-head">
   <h2 id="report-stats-title{{ include.suffix }}" tabindex="-1" x-text="title">Projected report</h2>
 {% if include.close %}
-  <button type="button" class="rs-close" data-report-stats="close" aria-label="Minimise" data-i18n-key="import.minimise" data-i18n-attr="aria-label">×</button>{% endif %}
+  <button type="button" class="rpt-close" data-report-stats="close" aria-label="Minimise" data-i18n-key="import.minimise" data-i18n-attr="aria-label">×</button>{% endif %}
 </header>
-<div class="seg-tabs rs-view" role="group" aria-labelledby="report-stats-title{{ include.suffix }}">
+<div class="seg-tabs rpt-view" role="group" aria-labelledby="report-stats-title{{ include.suffix }}">
     <button type="button" :aria-pressed="String(report)" @click="setView('report')" data-i18n="stats.view.report">Report</button>
     <button type="button" :aria-pressed="String(!report)" @click="setView('overview')" data-i18n="stats.view.overview">Overview</button>
 </div>
-<div class="rs-context" x-show="report">
-  <div class="seg-tabs rs-role" role="group" aria-label="Role" data-i18n-key="stats.role" data-i18n-attr="aria-label">{% assign roles = 'bear,rally,garrison,solo' | split: ',' %}{% for role in roles %}
+<div class="rpt-context" x-show="report">
+  <div class="seg-tabs rpt-role" role="group" aria-label="Role" data-i18n-key="stats.role" data-i18n-attr="aria-label">{% assign roles = 'bear,rally,garrison,solo' | split: ',' %}{% for role in roles %}
     <button type="button" :aria-pressed="String(prefs.role === '{{ role }}')" @click="setRole('{{ role }}')" data-i18n="stats.role.{{ role }}">{{ role }}</button>{% endfor %}
   </div>
-  <div class="rs-seats" role="group" aria-label="Seated heroes" data-i18n-key="stats.seats" data-i18n-attr="aria-label">
+  <div class="rpt-seats" role="group" aria-label="Seated heroes" data-i18n-key="stats.seats" data-i18n-attr="aria-label">
     <template x-for="seat in seats" :key="seat.type">
-      <label class="field rs-seat" :data-auto="seat.auto ? '' : null">
+      <label class="field rpt-seat" :data-auto="seat.auto ? '' : null">
         <span x-text="t('sim.calc.' + seat.type, seat.type)"></span>
-        <span class="rs-seat-pick">
-          <img class="rs-portrait" :src="seat.img || null" :hidden="!seat.img" alt="" width="40" height="40" loading="lazy" decoding="async">
+        <span class="rpt-seat-pick">
+          <img class="rpt-portrait" :src="seat.img || null" :hidden="!seat.img" alt="" width="40" height="40" loading="lazy" decoding="async">
           <select @change="setSeat(seat.type, $el.value)">
             <option value="" :selected="!seat.key" x-show="!seat.key">—</option>
             <template x-for="o in seat.options" :key="o.key"><option :value="o.key" :selected="o.key === seat.key" x-text="o.name"></option></template>
@@ -26,48 +26,48 @@
     </template>
   </div>
 </div>
-<div class="rs-plan" hidden :hidden="!planBar">
-  <span class="rs-plan-label" x-text="planBar && planBar.label"></span>
+<div class="rpt-plan" hidden :hidden="!planBar">
+  <span class="rpt-plan-label" x-text="planBar && planBar.label"></span>
   <div class="seg-tabs" hidden :hidden="!planBar || planBar.variants.length < 2" role="group" :aria-label="planBar && planBar.label">
     <template x-for="v in (planBar ? planBar.variants : [])" :key="v.id"><button type="button" :aria-pressed="String(planBar.variant === v.id)" @click="pickVariant(v.id)" x-text="v.label"></button></template>
   </div>
   <button type="button" class="chip" :aria-pressed="String(planBar && planBar.include)" @click="togglePlan()" data-i18n="stats.plan">Plan</button>
 </div>
-<div class="rs-incoming" hidden :hidden="!incoming" role="status">
+<div class="rpt-incoming" hidden :hidden="!incoming" role="status">
   <span><b data-i18n="stats.incoming">Opponent debuffs</b> <span x-text="incoming"></span></span>
   <button type="button" class="btn btn-prompt" @click="clearIncoming()" data-i18n="stats.clear">Clear</button>
 </div>
-<div class="ruled-table-wrap rs-grid-wrap">
-  <table class="ruled-table rs-grid" :data-estimated="estimated ? '' : null">
+<div class="ruled-table-wrap rpt-grid-wrap">
+  <table class="ruled-table rpt-grid" :data-estimated="estimated ? '' : null">
     <thead><tr><td></td><template x-for="col in columns" :key="col.stat"><th scope="col" class="num" :data-debuffed="col.debuffed ? 'true' : null" :data-cancelled="col.cancelled ? '' : null" :data-dim="col.dim ? '' : null"><span x-text="col.label"></span><small x-show="col.tag" x-text="col.tag"></small></th></template></tr></thead>
     <tbody><template x-for="row in rows" :key="row.type"><tr :data-unknown="row.unknown"><th scope="row" x-text="row.name"></th><template x-for="cell in row.cells" :key="cell.stat"><td class="num" :data-debuffed="cell.debuffed" :data-dim="cell.dim" :data-delta="cell.kind || null"><span :class="cell.raised ? 'sig' : null" x-text="cell.value"></span><small x-show="cell.sub" x-text="cell.sub"></small></td></template></tr></template></tbody>
   </table>
 </div>
-<ul class="inputs rs-inputs" aria-label="Inputs" data-i18n-key="stats.inputs" data-i18n-attr="aria-label"><template x-for="chip in inputs" :key="chip.id"><li :data-have="chip.have" :data-input="chip.id"><a :href="chip.href" x-text="chip.label"></a></li></template></ul>
-<details class="fold rs-buffs" id="report-stats-buffs{{ include.suffix }}" x-show="report">
-  <summary><span data-i18n="stats.buffs">Buffs and debuffs</span> <small x-text="buffSummary"></small> <b class="rs-debuffed" x-show="incoming" data-i18n="stats.debuffed">Debuffed</b></summary>
-  <div class="rs-buff-body">
-    <fieldset class="rs-group">
+<ul class="inputs rpt-inputs" aria-label="Inputs" data-i18n-key="stats.inputs" data-i18n-attr="aria-label"><template x-for="chip in inputs" :key="chip.id"><li :data-have="chip.have" :data-input="chip.id"><a :href="chip.href" x-text="chip.label"></a></li></template></ul>
+<details class="fold rpt-buffs" id="report-stats-buffs{{ include.suffix }}" x-show="report">
+  <summary><span data-i18n="stats.buffs">Buffs and debuffs</span> <small x-text="buffSummary"></small> <b class="rpt-debuffed" x-show="incoming" data-i18n="stats.debuffed">Debuffed</b></summary>
+  <div class="rpt-buff-body">
+    <fieldset class="rpt-group">
       <legend data-i18n="leads.city">City buffs</legend>{% assign city = 'attack,lethality,defense,health' | split: ',' %}{% for stat in city %}
-      <div class="rs-row"><span data-i18n="leads.city.{{ stat }}">{{ stat }}</span><div class="seg-tabs" role="group" aria-label="{{ stat }}" data-i18n-key="leads.city.{{ stat }}" data-i18n-attr="aria-label"><button type="button" :aria-pressed="String(cityLevel('{{ stat }}') === 0)" @click="setCity('{{ stat }}', 0)">—</button><button type="button" :aria-pressed="String(cityLevel('{{ stat }}') === 10)" @click="setCity('{{ stat }}', 10)">+10%</button><button type="button" :aria-pressed="String(cityLevel('{{ stat }}') === 20)" @click="setCity('{{ stat }}', 20)">+20%</button></div></div>{% endfor %}
-      <p class="rs-shortcuts"><button type="button" class="btn btn-prompt" @click="cityAll(10)" data-i18n="stats.allOne">All I</button> <button type="button" class="btn btn-prompt" @click="cityAll(20)" data-i18n="stats.allTwo">All II</button> <button type="button" class="btn btn-prompt" @click="cityAll(0)" data-i18n="stats.clear">Clear</button></p>
+      <div class="rpt-row"><span data-i18n="leads.city.{{ stat }}">{{ stat }}</span><div class="seg-tabs" role="group" aria-label="{{ stat }}" data-i18n-key="leads.city.{{ stat }}" data-i18n-attr="aria-label"><button type="button" :aria-pressed="String(cityLevel('{{ stat }}') === 0)" @click="setCity('{{ stat }}', 0)">—</button><button type="button" :aria-pressed="String(cityLevel('{{ stat }}') === 10)" @click="setCity('{{ stat }}', 10)">+10%</button><button type="button" :aria-pressed="String(cityLevel('{{ stat }}') === 20)" @click="setCity('{{ stat }}', 20)">+20%</button></div></div>{% endfor %}
+      <p class="rpt-shortcuts"><button type="button" class="btn btn-prompt" @click="cityAll(10)" data-i18n="stats.allOne">All I</button> <button type="button" class="btn btn-prompt" @click="cityAll(20)" data-i18n="stats.allTwo">All II</button> <button type="button" class="btn btn-prompt" @click="cityAll(0)" data-i18n="stats.clear">Clear</button></p>
     </fieldset>
-    <fieldset class="rs-group">
+    <fieldset class="rpt-group">
       <legend data-i18n="leads.pets">Pets</legend>
       <div class="chip-group"><button type="button" class="chip" :aria-pressed="String(petsOn)" @click="togglePets()" data-i18n="stats.petSkills">Pet skills</button></div>
     </fieldset>
-    <fieldset class="rs-group rs-foe" :disabled="bear">
+    <fieldset class="rpt-group rpt-foe" :disabled="bear">
       <legend data-i18n="stats.incoming">Opponent debuffs</legend>{% assign foe = 'attack,defense' | split: ',' %}{% for stat in foe %}
-      <div class="rs-row"><span data-i18n="stats.foe.{{ stat }}">{{ stat }}</span><div class="seg-tabs" role="group" aria-label="{{ stat }}" data-i18n-key="stats.foe.{{ stat }}" data-i18n-attr="aria-label"><button type="button" :aria-pressed="String(prefs.incoming.city.{{ stat }} === 0)" @click="setIncoming('city', '{{ stat }}', 0)">—</button><button type="button" :aria-pressed="String(prefs.incoming.city.{{ stat }} === 10)" @click="setIncoming('city', '{{ stat }}', 10)">−10%</button><button type="button" :aria-pressed="String(prefs.incoming.city.{{ stat }} === 20)" @click="setIncoming('city', '{{ stat }}', 20)">−20%</button></div><small class="rs-net" x-text="net('city', '{% if stat == 'attack' %}atk{% else %}def{% endif %}')"></small></div>{% endfor %}
-      <label class="field rs-row"><span data-i18n="stats.foe.grizzly">Grizzly Bear</span><select @change="setIncoming('pets', 'lethality', $el.value)"><option value="0" :selected="!prefs.incoming.pets.lethality">—</option><template x-for="o in grizzly" :key="o.level"><option :value="o.value" :selected="prefs.incoming.pets.lethality === o.value" x-text="'Lv ' + o.level + ' −' + o.value + '%'"></option></template></select><small class="rs-net" x-text="net('pet', 'let')"></small></label>
-      <label class="field rs-row"><span data-i18n="stats.foe.moose">Moose</span><select @change="setIncoming('pets', 'health', $el.value)"><option value="0" :selected="!prefs.incoming.pets.health">—</option><template x-for="o in moose" :key="o.level"><option :value="o.value" :selected="prefs.incoming.pets.health === o.value" x-text="'Lv ' + o.level + ' −' + o.value + '%'"></option></template></select><small class="rs-net" x-text="net('pet', 'hea')"></small></label>
+      <div class="rpt-row"><span data-i18n="stats.foe.{{ stat }}">{{ stat }}</span><div class="seg-tabs" role="group" aria-label="{{ stat }}" data-i18n-key="stats.foe.{{ stat }}" data-i18n-attr="aria-label"><button type="button" :aria-pressed="String(prefs.incoming.city.{{ stat }} === 0)" @click="setIncoming('city', '{{ stat }}', 0)">—</button><button type="button" :aria-pressed="String(prefs.incoming.city.{{ stat }} === 10)" @click="setIncoming('city', '{{ stat }}', 10)">−10%</button><button type="button" :aria-pressed="String(prefs.incoming.city.{{ stat }} === 20)" @click="setIncoming('city', '{{ stat }}', 20)">−20%</button></div><small class="rpt-net" x-text="net('city', '{% if stat == 'attack' %}atk{% else %}def{% endif %}')"></small></div>{% endfor %}
+      <label class="field rpt-row"><span data-i18n="stats.foe.grizzly">Grizzly Bear</span><select @change="setIncoming('pets', 'lethality', $el.value)"><option value="0" :selected="!prefs.incoming.pets.lethality">—</option><template x-for="o in grizzly" :key="o.level"><option :value="o.value" :selected="prefs.incoming.pets.lethality === o.value" x-text="'Lv ' + o.level + ' −' + o.value + '%'"></option></template></select><small class="rpt-net" x-text="net('pet', 'let')"></small></label>
+      <label class="field rpt-row"><span data-i18n="stats.foe.moose">Moose</span><select @change="setIncoming('pets', 'health', $el.value)"><option value="0" :selected="!prefs.incoming.pets.health">—</option><template x-for="o in moose" :key="o.level"><option :value="o.value" :selected="prefs.incoming.pets.health === o.value" x-text="'Lv ' + o.level + ' −' + o.value + '%'"></option></template></select><small class="rpt-net" x-text="net('pet', 'hea')"></small></label>
     </fieldset>
-    <fieldset class="rs-group">
+    <fieldset class="rpt-group">
       <legend data-i18n="stats.appointments">Appointments</legend>
       <div class="chip-group"><button type="button" class="chip" :aria-pressed="String(prefs.appointments.king)" @click="toggleOffice('king')"><span data-i18n="stats.king">King</span> <small>+5%</small></button><button type="button" class="chip" :aria-pressed="String(prefs.appointments.marshal)" @click="toggleOffice('marshal')"><span data-i18n="stats.marshal">Marshal</span> <small>+5%</small></button></div>
-      <div class="rs-row"><span data-i18n="stats.fieldCommander">Field Commander</span><div class="seg-tabs" role="group" aria-label="Field Commander" data-i18n-key="stats.fieldCommander" data-i18n-attr="aria-label"><button type="button" :aria-pressed="String(prefs.appointments.fieldCommander === 0)" @click="setFieldCommander(0)">—</button><button type="button" :aria-pressed="String(prefs.appointments.fieldCommander === 10)" @click="setFieldCommander(10)">+10%</button><button type="button" :aria-pressed="String(prefs.appointments.fieldCommander === 15)" @click="setFieldCommander(15)">+15%</button></div></div>
+      <div class="rpt-row"><span data-i18n="stats.fieldCommander">Field Commander</span><div class="seg-tabs" role="group" aria-label="Field Commander" data-i18n-key="stats.fieldCommander" data-i18n-attr="aria-label"><button type="button" :aria-pressed="String(prefs.appointments.fieldCommander === 0)" @click="setFieldCommander(0)">—</button><button type="button" :aria-pressed="String(prefs.appointments.fieldCommander === 10)" @click="setFieldCommander(10)">+10%</button><button type="button" :aria-pressed="String(prefs.appointments.fieldCommander === 15)" @click="setFieldCommander(15)">+15%</button></div></div>
       <label class="check-option"><input type="checkbox" :checked="prefs.appointmentsMode === 'strip'" @change="toggleStrip()"><span data-i18n="stats.inOverview">Already in my Bonus Overview</span></label>
     </fieldset>
-    <label class="field rs-row"><span data-i18n="stats.turrets">Turrets</span><select @change="setTurrets($el.value)">{% assign turret_pct = site.data.combat.layers.turret.byCountPct %}{% for n in (0..4) %}<option value="{{ n }}" :selected="prefs.turrets === {{ n }}">{{ n }}{% if n > 0 %} · +{{ turret_pct[n] }}%{% endif %}</option>{% endfor %}</select></label>
+    <label class="field rpt-row"><span data-i18n="stats.turrets">Turrets</span><select @change="setTurrets($el.value)">{% assign turret_pct = site.data.combat.layers.turret.byCountPct %}{% for n in (0..4) %}<option value="{{ n }}" :selected="prefs.turrets === {{ n }}">{{ n }}{% if n > 0 %} · +{{ turret_pct[n] }}%{% endif %}</option>{% endfor %}</select></label>
   </div>
 </details>
