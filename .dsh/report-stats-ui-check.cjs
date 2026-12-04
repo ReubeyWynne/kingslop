@@ -213,5 +213,5 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   await context.close();
 
   assert.deepEqual(errors, []);
-  console.log('Report stats UI: lazy load, rally figures, opponent debuffs, the Bear, plans and variants, overview, edges, Escape and close, reload, #report-stats and the 360px masthead pass at 390px and 1280px; Hero Gear, Governor Gear, Research, Heroes, Buildings, Pets and the KvK planner publish their plans; the Town Centre carries the widget inline; the Battle Simulator takes the projection as your side; a guest's choices stay out of the save.');
+  console.log('Report stats UI: lazy load, rally figures, opponent debuffs, the Bear, plans and variants, overview, edges, Escape and close, reload, #report-stats and the 360px masthead pass at 390px and 1280px; Hero Gear, Governor Gear, Research, Heroes, Buildings, Pets and the KvK planner publish their plans; the Town Centre carries the widget inline; the Battle Simulator takes the projection as your side; a guest\'s choices stay out of the save.');
 });
