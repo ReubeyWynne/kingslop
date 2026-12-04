@@ -1,5 +1,5 @@
 {% comment %} The report stats widget's body: the same markup in the dock (_includes/report-stats.html) and in any page's inline mount. js/pages/report-stats.mjs binds it. include.close adds the dock's close button. {% endcomment %}<header class="rpt-head">
-  <h2 id="report-stats-title{{ include.suffix }}" tabindex="-1" x-text="title">Projected report</h2>
+  {% assign level = include.level | default: 2 %}<h{{ level }} id="report-stats-title{{ include.suffix }}" tabindex="-1" x-text="title">Projected report</h{{ level }}>
 {% if include.close %}
   <button type="button" class="rpt-close" data-report-stats="close" aria-label="Minimise" data-i18n-key="import.minimise" data-i18n-attr="aria-label">×</button>{% endif %}
 </header>

@@ -69,6 +69,20 @@ Alpine.data('govPlanner', () => {
   init() {
     this.art = this.$el.dataset.art || '../img/governor/';
     this.view = viewer(this.art);
+    // The report stats widget shows the plan's gains: they sit in the Bonus Overview too.
+    this.$watch('plan', () => this.publishPlan());
+    this.publishPlan();
+  },
+  publishPlan() {
+    const bus = globalThis.ReportStats;
+    if (!bus) return;
+    const result = this.plan.result, out = this.gains(result.gear, result.charms), additive = {};
+    Object.keys(out).forEach(troop => {
+      const g = out[troop].gear, c = out[troop].charms;
+      if (g > 0 || c > 0) additive[troop] = { atk: g, def: g, let: c, hea: c };
+    });
+    if (Object.keys(additive).length) bus.publish({ source: 'governor', label: this.t('gov.title', 'Governor gear') + ' · ' + this.t(this.mode === 'spend' ? 'gov.withWhatIHave' : 'gov.costToReach', this.mode === 'spend' ? 'With what I have' : 'Cost to reach'), additive, overviewAdditive: additive });
+    else bus.clear('governor');
   },
   get plan() {
     const key = [Alpine.store('ledger').v, Alpine.store('i18n').v, this.mode].join('|');
@@ -167,11 +181,15 @@ Alpine.data('govPlanner', () => {
     store().setGovernorPreference('goals', Governor.writeGoals(goals) || undefined);
   },
   // Percentages gained, per troop: gear gives its troop attack and defence, charms lethality and health.
-  troops(gear, charms) {
+  gains(gear, charms) {
     const out = {};
     ['inf', 'cav', 'arc'].forEach(troop => { out[troop] = { gear: 0, charms: 0 }; });
     Governor.data.gear.pieces.forEach(p => { const a = gear.from[p.id], b = gear.to[p.id]; if (a !== null && b !== null) out[p.troop].gear += Governor.stat('gear', b) - Governor.stat('gear', a); });
     Governor.data.charms.slots.forEach(c => { const a = charms.from[c.id], b = charms.to[c.id]; if (a !== null && b !== null) out[c.troop].charms += Governor.stat('charms', b) - Governor.stat('charms', a); });
+    return out;
+  },
+  troops(gear, charms) {
+    const out = this.gains(gear, charms);
     const n = x => this.fmt(Math.round(x * 10) / 10);
     return ['inf', 'cav', 'arc'].filter(troop => out[troop].gear > 0 || out[troop].charms > 0).map(troop => {
       const g = out[troop].gear, c = out[troop].charms, name = this.t('gear.' + troop, TROOPS[troop]);

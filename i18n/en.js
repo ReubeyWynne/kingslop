@@ -2656,8 +2656,6 @@ window.__BH_I18N_DATA["en"] = {
   "leads.nextTitle": "The next four",
   "leads.no": "No.",
   "leads.only": "Your only lineup",
-  "leads.panelNote": "Before joiners, with your hero gear and Truegold.",
-  "leads.panelTitle": "Your report should read about",
   "leads.railNote": "Win chance over repeated fights, and how much of your army is still standing.",
   "leads.railTitle": "Against each opponent",
   "leads.tie": "Level with your next lineup",

@@ -4,6 +4,7 @@
 // opponent's debuffs in an oxblood frame, and lays a published plan over the figures.
 const assert = require('node:assert/strict'), path = require('node:path');
 const { withBrowser } = require('./lib/browser-harness.cjs');
+const Gear = require('../js/hero-gear-engine.mjs');
 
 const row = (a, l, d, h) => ({ attack: a, lethality: l, defense: d, health: h });
 
@@ -90,9 +91,64 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
     // The choices come back after a reload; #report-stats opens the dock.
     await page.goto(origin + '/heroes/?lang=en#report-stats');
     await page.waitForSelector('#report-stats-dock:not([hidden]) .rpt-grid tbody tr');
-    assert.equal(await page.getByRole('button', { name: 'Rally', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await dock.getByRole('button', { name: 'Rally', exact: true }).getAttribute('aria-pressed'), 'true');
     prefs = await page.evaluate(() => JSON.parse(localStorage.getItem('ks.lead-finder.v1')));
     assert.deepEqual(prefs.incoming, { city: { attack: 0, defense: 0 }, pets: { lethality: 0, health: 0 } });
+    await context.close();
+  }
+
+  // The calculators publish their plans, and the Lead Finder and Town Centre carry the widget inline.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' }), page = await context.newPage();
+    page.on('pageerror', e => errors.push('plans: ' + e.message));
+    const gear = Gear.defaults();
+    gear.reforge = false; gear.included = { inf: false, cav: false, arc: true }; gear.resources = { xp: 0, hammers: 30, mythic: 0, mithril: 0 };
+    for (const slot of Gear.SLOTS) gear.pieces['arc-' + slot] = { quality: 'mythic', level: 69, mastery: 2 };
+    await page.addInitScript(state => { if (!localStorage.getItem('bh:hero-gear:v1')) localStorage.setItem('bh:hero-gear:v1', JSON.stringify(state)); }, gear);
+    // Gear counts on a seated hero.
+    await page.goto(origin + '/heroes/?lang=en');
+    await page.evaluate(() => { const L = PlayerLedger.shared(); L.setHero('amadeus', { stars: 22, widget: 4 }); L.setHero('petra', { stars: 27, widget: 3 }); L.setHero('marlin', { stars: 30, widget: 10 }); });
+    const plan = () => page.evaluate(() => { const p = Alpine.store('reportStats').plan; return p && { source: p.source, label: p.label, variants: (p.variants || []).map(v => v.id), additive: p.additive || null, research: Boolean(p.researchGains) }; });
+
+    // Hero gear: the bag's spend, and the optimal layout when it differs.
+    await page.goto(origin + '/hero-gear/?lang=en');
+    await page.waitForFunction(() => Alpine.store('reportStats')?.plan?.source === 'hero-gear', null, { timeout: 30000 });
+    const hero = await plan();
+    assert.equal(hero.label, 'Hero gear');
+    assert.equal(hero.variants[0], 'bag', 'the bag plan comes first');
+    await page.click('#stats-launch');
+    await page.waitForSelector('#report-stats-dock .rpt-plan:not([hidden])');
+    await page.waitForFunction(() => document.querySelectorAll('#report-stats-dock .rpt-grid tbody tr:nth-of-type(3) td[data-delta="gain"]').length > 0, null, { timeout: 5000 }).catch(() => {});
+    assert.ok(await page.locator('#report-stats-dock .rpt-grid tbody tr:nth-of-type(3) td[data-delta="gain"]').count() > 0, 'the gear plan raises the archers');
+
+    // Governor gear: a bag to spend, the gains in both views.
+    await page.goto(origin + '/governor-gear/?lang=en');
+    await page.evaluate(() => { const s = PlayerLedger.shared(); s.setGovernor('gear', Object.fromEntries(Object.keys(s.governor('gear')).map(id => [id, 0]))); s.setBalance('satin', 20000); s.setBalance('gilded-threads', 200); s.setBalance('artisans-vision', 0); });
+    await page.waitForFunction(() => Alpine.store('reportStats')?.plan?.source === 'governor');
+    const gov = await plan();
+    assert.match(gov.label, /^Governor gear · With what I have$/);
+    assert.ok(Object.values(gov.additive).some(r => r.atk > 0 && r.atk === r.def), 'gear adds attack and defence alike');
+
+    // Research: the spend guide's gains.
+    await page.goto(origin + '/research/?lang=en');
+    await page.evaluate(() => { const s = PlayerLedger.shared(); s.setBalance('speedup-research', 3 * 1440); for (const r of ['bread', 'wood', 'stone', 'iron', 'gold']) s.setBalance(r, 1e9); });
+    await page.waitForFunction(() => Alpine.store('reportStats')?.plan?.source === 'research');
+    assert.equal((await plan()).research, true);
+    await page.click('#stats-launch');
+    await page.waitForSelector('#report-stats-dock .rpt-plan:not([hidden])');
+    await page.getByRole('button', { name: 'Overview', exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll('#report-stats-dock .rpt-grid td[data-delta="gain"]').length > 0);
+    await page.getByRole('button', { name: 'Report', exact: true }).first().click();
+
+    // Town Centre: the widget in the page's flow, moving with the dock's choices.
+    await page.goto(origin + '/town-centre/?lang=en');
+    await page.waitForSelector('#town-report .rpt-inline:not([x-ignore]) .rpt-grid tbody tr');
+    assert.equal(await page.locator('#town-report h2').textContent(), 'Projected report');
+    await page.locator('#town-report').getByRole('button', { name: 'Garrison', exact: true }).click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('ks.lead-finder.v1')).role === 'garrison');
+    await page.click('#stats-launch');
+    await page.waitForSelector('#report-stats-dock:not([x-ignore]) .rpt-grid tbody tr');
+    assert.equal(await page.locator('#report-stats-dock').getByRole('button', { name: 'Garrison', exact: true }).getAttribute('aria-pressed'), 'true', 'the dock and the page share the role');
     await context.close();
   }
 
@@ -112,5 +168,5 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   await context.close();
 
   assert.deepEqual(errors, []);
-  console.log('Report stats UI: lazy load, rally figures, opponent debuffs, the Bear, plans and variants, overview, edges, Escape and close, reload, #report-stats and the 360px masthead pass at 390px and 1280px.');
+  console.log('Report stats UI: lazy load, rally figures, opponent debuffs, the Bear, plans and variants, overview, edges, Escape and close, reload, #report-stats and the 360px masthead pass at 390px and 1280px; Hero Gear, Governor Gear and Research publish their plans; the Town Centre carries the widget inline.');
 });

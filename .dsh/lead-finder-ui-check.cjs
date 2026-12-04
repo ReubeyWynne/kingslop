@@ -40,8 +40,13 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   assert.equal(await page.locator('.lead-best .lead-hero-name b').allTextContents().then(t => t.join('/')), 'Amadeus/Petra/Marlin', 'the best lineup leads the dossier');
   assert.equal(await page.locator('.lead-best .hero-star-row').first().locator('[data-on]').count(), 5, 'roster stars on the portrait');
   assert.match(await page.locator('#leads .lead-verdict').textContent(), /more Bear damage|Level with/);
-  assert.equal(await page.locator('#leads .lead-panel tr').count(), 3, 'report panel per troop type');
-  assert.match(await page.locator('#leads .lead-panel tr').first().locator('td').first().textContent(), /^\+\d/);
+  // The report stats widget stands in the dossier, in the Bear role, with the best lineup seated.
+  const inline = page.locator('#leads-report');
+  await page.waitForFunction(() => document.querySelectorAll('#leads-report .rpt-grid tbody tr').length === 3);
+  assert.match(await inline.locator('.rpt-grid tbody tr').first().locator('td').first().textContent(), /^\s*\+\d/);
+  assert.equal(await inline.locator('.rpt-role [aria-pressed="true"]').textContent(), 'Bear');
+  await page.waitForFunction(() => [...document.querySelectorAll('#leads-report .rpt-seat select')].map(s => s.value).join('/') === 'amadeus/petra/marlin');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ks.lead-finder.v1')).lineup), { inf: 'amadeus', cav: 'petra', arc: 'marlin' }, 'the best lineup is seated for every page');
   assert.equal(await page.locator('.lead-foes').isHidden(), true, 'no opponents for the Bear');
   // With no overview, gear, Town Centre or Valora the answer is provisional: a dashed frame, a ◇ naming
   // what stands in, the damage open-ended and what it's waiting for as ? marks.
@@ -50,7 +55,7 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   assert.match(await page.locator('#lead-best-est .motif-names').textContent(), /Bonus Overview/);
   assert.deepEqual(await page.locator('.lead-unknowns li').allTextContents(), ['Hero gear', 'Town Centre', 'Valora', 'Pets']);
   assert.equal(await page.locator('output.lead-damage-value').getAttribute('data-open'), '');
-  assert.equal(await page.locator('.lead-panel-table tbody tr[data-unknown]').count(), 3, 'every report row is short');
+  assert.equal(await inline.locator('.rpt-inputs [data-input="gear"]').getAttribute('data-have'), 'no', 'the widget names the gear it is missing');
   assert.equal(await page.locator('.lead-best').evaluate(n => getComputedStyle(n).borderTopStyle), 'dashed');
   // The best Bear lineup's damage for one march of 1/15 of the rally capacity, estimated from the joiner cap until typed.
   assert.match(await page.locator('.lead-damage').textContent(), /85,000 troops = 1\/15 of a 1,275,000 rally \(estimated/);
@@ -109,6 +114,12 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   await page.waitForFunction(() => /Ranked from/.test(document.querySelector('.lead-status').textContent) && document.querySelectorAll('#leads .lead-cell').length === 16);
   assert.equal(await page.locator('.lead-foes').isVisible(), true);
   assert.deepEqual(await page.locator('.lead-best .lead-cell > span').allTextContents(), ['F2P', 'Dolphin', 'Whale', 'Kraken']);
+  await page.waitForFunction(() => document.querySelector('#leads-report .rpt-role [aria-pressed="true"]')?.textContent === 'Rally', null, { timeout: 5000 });
+  // The widget's role picks the job back.
+  await inline.locator('.rpt-role button', { hasText: 'Garrison' }).click();
+  await page.waitForFunction(() => document.querySelector('#leads input[value="garrison"]').checked && /Ranked from/.test(document.querySelector('.lead-status').textContent));
+  await page.locator('#leads label:has(input[value="rally"])').click();
+  await page.waitForFunction(() => /Ranked from/.test(document.querySelector('.lead-status').textContent) && document.querySelectorAll('#leads .lead-cell').length === 16);
 
   // Joiners start from the job's usual list; city buffs and pets move the ranking's numbers.
   await page.locator('#lead-extras summary').click();
@@ -128,6 +139,8 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem('ks.lead-finder.v1')));
   assert.deepEqual(prefs.joiners.bear.map(j => j.key), ['chenko', 'yeonwoo', 'amane']);
   assert.equal(prefs.city.attack, 20);
+  // The city buff is the widget's too.
+  await page.waitForFunction(() => /City buffs \+20%/.test(document.querySelector('#leads-report .rpt-buffs summary small')?.textContent));
   assert.equal(prefs.rallyCap, 1800000, 'the rally capacity is remembered');
   await page.locator('.lead-joiners .directory-reset').click();
   await page.waitForFunction(() => document.querySelector('[data-joiner="3"][data-field="key"]').value === 'margot');
