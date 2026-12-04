@@ -179,7 +179,7 @@ A single centered measure column on a dark field. Prose runs inside a **46rem** 
 
 - **Tier 0 (`--void`):** page night ground for prose, headings, and open ledgers.
 - **Tier 1 (`--void-2` + hairline, `.surface-panel`):** raised trays, dossier drawers, and secondary fields. Zero drop shadow.
-- **Tier 2 (`--shadow-float` + `1px` hairline):** reserved strictly for genuine floats (`dialog.modal-dialog`, `.lang-menu`, `.ledger`, `.page-pill`, `.import-sheet`, `.site-guide`, `.toast`, `.egg-note`, and `.hero-portrait`).
+- **Tier 2 (`--shadow-float` + `1px` hairline):** reserved strictly for genuine floats (`dialog.modal-dialog`, `.lang-menu`, `.ledger`, `.page-pill`, `.import-sheet`, `.rpt-sheet`, `.site-guide`, `.toast`, `.egg-note`, and `.hero-portrait`).
 
 ### Named Rules
 **The Flat-By-Default Rule.** Surfaces are flat at rest. Shadows appear only on genuine floats or active portrait hover halos.

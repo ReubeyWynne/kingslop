@@ -12,6 +12,9 @@
     <button type="button" class="import-launch" id="import-launch" x-data :aria-expanded="String($store.importInbox.expanded)" aria-expanded="false" aria-controls="screenshot-import" data-deep-link="screenshot-import" data-screen-import="toggle" data-import="chip">
       <span data-i18n="import.chip">Import</span><output :data-reading="String($store.importInbox.reading)" :class="{ 'import-hidden': !$store.importInbox.count }" x-text="$store.importInbox.count || ''"></output>
     </button>
+    <button type="button" class="stats-launch" id="stats-launch" x-data :aria-expanded="String($store.reportStats.expanded)" aria-expanded="false" aria-controls="report-stats" data-deep-link="report-stats" data-report-stats="toggle" :data-debuffed="$store.reportStats.debuffed ? 'true' : null">
+      <svg class="stats-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.5 13.5 3.5V8c0 3.2-2.3 5.6-5.5 6.5C4.8 13.6 2.5 11.2 2.5 8V3.5Z M5.5 10.5V8 M8 10.5V5.5 M10.5 10.5V7"/></svg><span class="stats-label" data-i18n="stats.chip">Stats</span><output :class="{ 'stats-hidden': !$store.reportStats.planned }" class="stats-hidden">Δ</output>
+    </button>
     <button type="button" id="ledger-btn" class="ledger-btn" aria-haspopup="true" aria-expanded="false" aria-controls="ledger" aria-label="the ledger — every page" data-i18n-key="ev.ledger.aria" data-i18n-attr="aria-label">❧</button>
 <div class="lang-picker">
       <button type="button" id="lang-btn" class="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language" data-i18n-key="ui.lang" data-i18n-attr="aria-label">
@@ -51,6 +54,7 @@
     <a href="{{ p.depth }}kvk-planner/"{% if self == 'kvkplan' %} class="active" aria-current="page"{% endif %} data-i18n="kvkp.title">KvK planner</a>
     <a href="{{ p.depth }}kingdom-timeline/"{% if self == 'kingdom' %} class="active" aria-current="page"{% endif %} data-i18n="kingdom.title">Kingdom timeline</a>
     {% if self == 'town' %}<a href="{{ p.depth }}town-centre/" class="active" aria-current="page" data-i18n="town.nav">Town Centre</a>{% else %}<a href="{{ p.depth }}town-centre/" data-i18n="town.nav">Town Centre</a>{% endif %}
+    <a href="#report-stats" class="ledger-stats" data-report-stats="open" data-i18n="stats.title">Projected report</a>
     <a href="#site-guide" class="ledger-guide" data-guide-replay data-i18n="guide.replay">how to read this site</a>
     <button type="button" class="deck-save-slots" data-save-slots-open><span data-save-slot-name>Your save</span><span data-i18n="saveSlots.title">Save slots</span></button>
   </nav>

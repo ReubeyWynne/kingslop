@@ -414,6 +414,7 @@ jobs:
               - *shared
               - .dsh/page-deck-browser-check.cjs
               - .dsh/site-guide-ui-check.cjs
+              - .dsh/report-stats-ui-check.cjs
               - .dsh/simulator-ui-check.cjs
               - .dsh/sim-tiers-ui-check.cjs
               - .dsh/site-consistency-ui-check.cjs
@@ -851,6 +852,9 @@ jobs:
       - name: Check the deck guide in browser
         if: matrix.group == 'deck'
         run: node .dsh/site-guide-ui-check.cjs
+      - name: Check the report stats dock in browser
+        if: matrix.group == 'deck'
+        run: node .dsh/report-stats-ui-check.cjs
       - name: Check simulator battle reports and activity
         if: matrix.group == 'deck'
         run: node .dsh/simulator-ui-check.cjs

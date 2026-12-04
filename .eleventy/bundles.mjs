@@ -32,6 +32,7 @@
    the page starts (js/*-worker.js). */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import { build, transform } from 'esbuild';
 import { createLiquid } from './liquid.mjs';
@@ -136,8 +137,8 @@ export async function bundleModules({ root, boot, mods, before = [], minify = fa
 }
 
 /** Builds every bundle. Returns { scripts: { token: [root-relative src, …] }, late: { token: […] },
-    files: { path: text }, workers: { stem: versionedPath }, screenImport: versionedPath }.
-    `late` holds the scripts for after paint, and `screenImport` is the on-demand dock module.
+    files: { path: text }, workers: { stem: versionedPath }, screenImport: versionedPath, reportStats: versionedPath }.
+    `late` holds the scripts for after paint; `screenImport` and `reportStats` are on-demand dock modules.
     `stamp` versions the unbundled classic scripts, as before. */
 export async function buildScripts({ root, data, bundle, stamp }) {
   const liquid = createLiquid(root);
@@ -215,6 +216,16 @@ export async function buildScripts({ root, data, bundle, stamp }) {
   files[dockFile] = await esbuild(root, `export { mountScreenImport } from './${dock}';`, bundle, [dockGlobals], 'esm');
   const screenImport = dockFile + '?v=' + hash(files[dockFile]);
 
+  // The report stats widget: its controller, engine and the slim data it reads, loaded when
+  // the reader opens the dock or a page mounts it inline.
+  const statsModule = 'js/pages/report-stats.mjs';
+  const statsFile = 'js/report-stats.' + (bundle ? 'bundle' : 'modules') + '.js';
+  const statsGlobals = pageGlobalsPlugin(root, pageGlobals(root, boot, sharedList, sharedMods), statsModule);
+  const { slimData } = await import(pathToFileURL(path.join(root, 'js/report-stats-engine.mjs')).href);
+  const statsData = JSON.stringify(slimData({ heroes: data.heroes, combat: data.combat, pets: data.pets, megafauna: data.megafauna }));
+  files[statsFile] = await esbuild(root, `export { mountReportStats } from './${statsModule}';\nexport const DATA = ${statsData};\n`, bundle, [statsGlobals], 'esm');
+  const reportStats = statsFile + '?v=' + hash(files[statsFile]);
+
   // Workers written as modules, bundled into the classic scripts the pages start.
   const workers = {};
   for (const name of fs.readdirSync(path.join(root, 'js')).filter(n => /-worker\.mjs$/.test(n)).sort()) {
@@ -222,5 +233,5 @@ export async function buildScripts({ root, data, bundle, stamp }) {
     files[file] = await esbuild(root, "import './js/" + name + "';\n", bundle);
     workers[stem] = file + '?v=' + hash(files[file]);
   }
-  return { scripts, late, files, workers, screenImport };
+  return { scripts, late, files, workers, screenImport, reportStats };
 }

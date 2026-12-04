@@ -23,6 +23,8 @@
 
 {% include screen-import.html %}
 
+{% include report-stats.html %}
+
 {% comment %} The script files this page loads, in order (site.scripts, from .eleventy/bundles.mjs): the shared scripts in _data/boot.json around the page's own (pages.json scripts), bundled unless built with `npm run debug`. {% endcomment %}{% capture boot %}{% for s in site.scripts[self] %}{{ p.depth }}{{ s }} {% endfor %}{% endcapture %}{% assign boot = boot | split: ' ' %}{% unless p.lateBoot %}{% for s in boot %}<script defer src="{{ s }}"></script>
 {% endfor %}{% endunless %}{% if p.lateBoot or p.lateScripts %}<script>
 /* A lateBoot page (pages.json) starts its scripts once the page has painted, so its first paint
