@@ -22,7 +22,7 @@
         <a class="contents-row{% if e.feature %} is-feature{% endif %}" href="{{ p.depth }}{{ e.tail }}" style="--c: {{ e.colour }}"{% if e.self == self or e.self == navSelf %} aria-current="page"{% endif %}><b data-i18n="{{ e.labelKey }}">{{ e.label }}</b><small data-i18n="{{ e.ledeKey }}">{{ e.lede }}</small></a>{% endfor %}
       </div>
     </section>
-    {% endfor %}<p class="contents-foot"><a class="contents-guide contents-stats" href="#report-stats" data-report-stats="open" data-i18n="stats.title">Projected report</a></p>
+    {% endfor %}<p class="contents-foot"><a class="contents-stats" href="#report-stats" data-report-stats="open" data-i18n="stats.title">Projected report</a></p>
     <p class="contents-foot"><a class="contents-guide" href="#site-guide" data-guide-replay data-i18n="guide.replay">how to read this site</a></p>
   </div>
 </dialog>

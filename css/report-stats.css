@@ -140,3 +140,7 @@
   .rpt-row .rpt-net { grid-column: 1; }
   .rpt-grid tbody th { inline-size: 3.9rem; }
 }
+
+/* The contents page's way in, beside "how to read this site". */
+.contents-stats { color: var(--ink-dim); font-style: italic; }
+.contents-stats:hover, .contents-stats:focus-visible { color: var(--amber); }
