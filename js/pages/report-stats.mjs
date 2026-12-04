@@ -62,8 +62,10 @@ function controller(mode) {
     plan() {
       const st = Alpine.store('reportStats');
       if (!st.plan || !st.include) return null;
-      const variant = (st.plan.variants || []).find(v => v.id === st.variant);
-      return variant ? { ...st.plan, ...variant } : st.plan;
+      const variant = (st.plan.variants || []).find(v => v.id === st.variant), plan = variant ? { ...st.plan, ...variant } : st.plan;
+      // Research publishes its spend guide's gains as the guide words them ('Infantry Lethality').
+      if (plan.researchGains) { const add = E.fromResearchGains(plan.researchGains); return { ...plan, additive: add, overviewAdditive: add }; }
+      return plan;
     },
     save() { A.writePrefs(this.prefs); },
 
@@ -191,4 +193,6 @@ export function mountReportStats(root, data) {
     root.removeAttribute('x-ignore');
     Alpine.initTree(root);
   });
+  // A mount the page rendered late (inside an x-if) missed the dictionary's first pass.
+  globalThis.I18N?.onReady(() => globalThis.I18N.refresh(root));
 }

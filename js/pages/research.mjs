@@ -33,6 +33,14 @@ Alpine.data('researchPage', () => ({
   ...words,
   tree: 'battle', scope: 'reach', target: null, view: 'mine', picking: null, seal: null, filled: 0,
   get mine() { Alpine.store('ledger').v; return read(); },
+  // The report stats widget shows what the spend guide's research would add to your report.
+  init() { this.$watch('spend', () => this.publishPlan()); this.publishPlan(); },
+  publishPlan() {
+    const bus = globalThis.ReportStats, gains = this.spend.raw;
+    if (!bus) return;
+    if (gains && Object.keys(gains).length) bus.publish({ source: 'research', label: this.say('title', 'Research') + ' · ' + this.say('reach', 'Your reach'), researchGains: gains });
+    else bus.clear('research');
+  },
   get ready() { return Alpine.store('ledger').ready; },
   get writable() { return Boolean(Alpine.store('ledger').store); },
   say(key, fallback, values) { return this.t('research.' + key, fallback, values); },
@@ -243,7 +251,7 @@ Alpine.data('researchPage', () => ({
     if (kvk.troopRate !== null && this.general) rows.push({ label: this.say('kvk.troops', 'The general minutes you added, as T{tier} troops on day 4', { tier: kvk.troopTier }), value: this.fmt(Math.round(Math.min(this.general, result.minutes) * kvk.troopRate)) });
     if (kvk.forgone) rows.push({ label: this.say('kvk.forgone', 'Given up for stats that last'), value: '−' + this.fmt(Math.round(kvk.forgone)), loss: true });
     return {
-      steps: steps.slice(0, 15), more: steps.length > 15 ? this.say('spend.more', 'and {n} more steps', { n: this.fmt(steps.length - 15) }) : '', gains, opened: opened.join(' · '), notes,
+      raw: result.gains, steps: steps.slice(0, 15), more: steps.length > 15 ? this.say('spend.more', 'and {n} more steps', { n: this.fmt(steps.length - 15) }) : '', gains, opened: opened.join(' · '), notes,
       total: !minutes ? '—' : this.say('spend.total', '{n} steps · {time}', { n: this.fmt(result.steps.length), time: minutesText(result.minutes) }),
       sub: !minutes ? this.say('spend.none', 'No speedups to plan with.') : this.say('spend.of', 'of {budget} of speedups', { budget: minutesText(minutes) }),
       cost: this.costs({ cost: result.cost }, true),

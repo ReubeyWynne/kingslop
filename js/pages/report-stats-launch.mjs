@@ -41,12 +41,15 @@ globalThis.ReportStats = {
   clear(source) {
     if (!state.plan || (source && state.plan.source !== source)) return;
     state.plan = null; state.variant = null;
-  }
+  },
+  // An inline mount that a page renders later (inside an x-if) asks for the widget here.
+  mount(el) { mountInline(el); }
 };
 globalThis.addEventListener('report-stats:prefs-change', () => { state.debuffed = debuffed(); });
 
 const dock = document.getElementById('report-stats-dock');
 let loading = null;
+const mountedInline = new WeakSet();
 // The widget's module, loaded once for the dock and every inline mount.
 function load(el) {
   loading ||= import(new URL(el.dataset.reportStatsModule, document.baseURI).href).then(async mod => {
@@ -123,6 +126,9 @@ if (dock) {
 }
 
 // Inline mounts: the same widget in the page's own flow.
-for (const el of document.querySelectorAll('[data-report-stats-inline]')) {
-  void load(el).then(mod => { if (mod) mod.mountReportStats(el, mod.DATA); });
+function mountInline(el) {
+  if (!el || !el.hasAttribute('data-report-stats-inline') || mountedInline.has(el)) return;
+  mountedInline.add(el);
+  void load(el).then(mod => { if (mod && el.isConnected) mod.mountReportStats(el, mod.DATA); });
 }
+for (const el of document.querySelectorAll('[data-report-stats-inline]')) mountInline(el);

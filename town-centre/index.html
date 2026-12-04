@@ -254,6 +254,10 @@ self: town
     <output class="town-status" hidden aria-live="polite" data-status x-data="resultPanel('town')" @player-status.document="panelHear($event)" x-text="panelText" :hidden="!panelText" data-status-scope="town"></output>
   </section>
 
+{% assign p = site.data.pages[self] %}  <section class="section town-report" id="town-report" aria-labelledby="report-stats-title-town">
+    <div class="rpt-inline" x-data="reportStats('inline')" x-ignore data-report-stats-inline data-report-stats-module="{{ p.depth }}{{ site.reportStats }}" data-depth="{{ p.depth }}" data-self="{{ p.canonicalPath | remove: '/' }}">{% include report-stats-body.html suffix='-town' %}</div>
+  </section>
+
   <section class="section town-points" id="town-points" aria-labelledby="town-points-title">
     <h2 id="town-points-title" data-i18n="town.pointsTitle">Event points</h2>
     {% include empty-state.html needs="inventory" key="empty.town" text="Count what's in your bag to see the event points it can score." import=true fill="#town-bag" %}

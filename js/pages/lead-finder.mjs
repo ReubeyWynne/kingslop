@@ -45,7 +45,6 @@ const t = key => BH().tr('leads.' + key, EN[key]);
 const fill = (key, values) => BH().fill(t(key), values);
 const fmt = n => BH().fmt(n);
 const pct = x => fmt(Math.round(x * 100));
-const sign = x => { const r = Math.round(x * 10) / 10; return (r < 0 ? '−' : '+') + fmt(Math.abs(r)) + '%'; };
 const typeName = type => BH().tr('sim.calc.' + type, type);
 const inputLabel = id => t('input.' + id);
 const names = ids => ids.map(inputLabel).join(' · ');
@@ -56,7 +55,12 @@ const statValue = v => {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 && n <= 100000 && Math.abs(Math.round(n * 10) - n * 10) < 1e-6 ? n : null;
 };
-function writePrefs(v) { A.writePrefs(v); }
+// The page's own writes are not news to it: the change listener below skips them.
+let writing = false;
+function writePrefs(v) { writing = true; try { A.writePrefs(v); } finally { writing = false; } }
+const JOBS = ['bear', 'rally', 'garrison'];
+// What the ranking reads from the shared choices: a change elsewhere to any of these runs it again.
+const ranked = v => JSON.stringify([v.city, v.usePets, v.joiners, v.rallyCap]);
 
 // The best lineup's troop mix, for the Bear Hunt page's march builder.
 export const leadMix = Alpine.reactive({ mix: null });
@@ -113,6 +117,17 @@ Alpine.data('leadFinder', (self, here) => ({
     this.overviewEdits = {};
     this.tierPicked = false;
     this.ticket = 0;
+    // On the Heroes page the report stats widget sits in the best lineup's place and shares
+    // the job (its role), the city buffs, the pets switch and the seated lineup.
+    this.shared = self === 'heroes';
+    if (this.shared && JOBS.includes(this.prefs.role)) this.job = this.prefs.role;
+    globalThis.addEventListener('report-stats:prefs-change', () => {
+      if (writing) return;
+      const was = ranked(this.prefs), job = this.job;
+      this.prefs = A.prefs();
+      if (this.shared && JOBS.includes(this.prefs.role)) this.job = this.prefs.role;
+      if (ranked(this.prefs) !== was || this.job !== job) this.run();
+    });
     this.ready = true;
     // On a save (here or in another tab) or a language switch, the fields catch up and the ranking runs again.
     Alpine.effect(() => { Alpine.store('ledger').v; Alpine.store('i18n').v; queueMicrotask(() => { this.load(); this.run(); }); });
@@ -130,6 +145,20 @@ Alpine.data('leadFinder', (self, here) => ({
     if (this.cap !== '' && Number.isSafeInteger(cap) && cap >= 15 && cap <= 1e8) prefs.rallyCap = cap; else delete prefs.rallyCap;
     writePrefs(prefs);
     this.run(true);
+  },
+  pickJob() {
+    if (this.shared) { this.prefs.role = this.job; writePrefs(this.prefs); }
+    this.run();
+  },
+  // The best lineup takes the widget's seats each time the ranking names a new one.
+  seatBest(lineup) {
+    if (!this.shared) return;
+    const keys = Object.fromEntries(TYPES.map((type, i) => [type, lineup[i] ? lineup[i].key : null])), key = this.job + JSON.stringify(keys);
+    if (key === this.seated) return;
+    this.seated = key;
+    if (JSON.stringify(this.prefs.lineup) === JSON.stringify(keys)) return;
+    this.prefs.lineup = keys;
+    writePrefs(this.prefs);
   },
   resetJoiners() { delete this.prefs.joiners[this.job]; writePrefs(this.prefs); this.run(); },
   pickTier() { this.tierPicked = true; this.run(); },
@@ -266,7 +295,7 @@ Alpine.data('leadFinder', (self, here) => ({
       }),
       verdict: job !== 'bear' ? fill('beats', { n: fmt(wonOf(r)), total: fmt(r.foes.length) })
         : !next ? t('only') : r.score / next.score - 1 < 0.005 ? t('tie') : fill('ahead', { n: fmt(Math.round((r.score / next.score - 1) * 1000) / 10) }),
-      seats: seats(r.lineup, data), mix: null, damage: null, rail: null, panel: []
+      seats: seats(r.lineup, data), mix: null, damage: null, rail: null
     };
     if (job === 'bear') {
       best.mix = TYPES.map((type, i) => ({ type, style: '--part: ' + r.mix[i], pct: fmt(Math.round(r.mix[i] * 100)) + '%', name: typeName(type) }));
@@ -289,9 +318,8 @@ Alpine.data('leadFinder', (self, here) => ({
         note: fill('damageNote', { n: fill('troops', { n: fmt(march) }), cap: fmt(rc.cap), est: rc.estimated ? t('estimated') : '', valora: valora ? fill('valora', { n: fmt(valora) }) : '' })
       };
     } else best.rail = rail(r, data);
-    const p = L.reportPanel(L.layered(L.panel(you.overview, r.lineup, data, you.gear, you.town), { city: you.city, pet: you.pets }, { city: L.blank(), pet: L.blank() }), r.lineup, job === 'garrison' ? 'defender' : 'rally', data);
-    best.panel = TYPES.map((type, i) => ({ name: typeName(type), unknown: inputs.typeShort(type) ? '' : null, cells: ['atk', 'let', 'def', 'hea'].map(field => sign(p[field][i])) }));
     this.best = best;
+    this.seatBest(r.lineup);
     this.list = results.slice(1, TOP).map((row, at) => ({
       rank: fmt(at + 2), seats: seats(row.lineup, data),
       bear: job === 'bear',

@@ -133,7 +133,17 @@ Alpine.data('heroGear', () => ({
     }
   },
   get sealText() { return tr(this.seal === 'failed' ? 'saveFailed' : this.guest ? 'guestSaved' : 'saved'); },
-  clearResults() { this.result = null; this.optimum = null; this.planned = null; this.fit = null; this.chestPlan = null; this.chestsFailed = false; },
+  clearResults() { this.result = null; this.optimum = null; this.planned = null; this.fit = null; this.chestPlan = null; this.chestsFailed = false; this.publishPlan(); },
+  // The report stats widget shows the bag's spend and the optimal layout as two versions of one plan.
+  publishPlan() {
+    const bus = globalThis.ReportStats;
+    if (!bus) return;
+    const variants = [];
+    if (this.result && this.result.changes.length) variants.push({ id: 'bag', label: tr('spendNow'), overrides: { gear: copy(this.result.pieces) } });
+    if (this.optimum && this.optimum.changes && this.optimum.changes.length) variants.push({ id: 'optimal', label: tr('optimalShort'), overrides: { gear: copy(this.optimum.pieces) } });
+    if (variants.length) bus.publish({ source: 'hero-gear', label: tr('title'), variants });
+    else bus.clear('hero-gear');
+  },
   changed(options) {
     this.cancelSearch();
     revision++;
@@ -521,6 +531,7 @@ Alpine.data('heroGear', () => ({
         this.result = Object.freeze(data.result.now);
         this.optimum = data.result.optimal ? Object.freeze(data.result.optimal) : null;
         this.planned = data.result.planned ? Object.freeze(data.result.planned) : null;
+        this.publishPlan();
       };
       worker.onerror = fail;
       worker.postMessage(Object.assign(copy(this.state), { chests: this.chests }));

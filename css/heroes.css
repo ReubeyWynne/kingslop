@@ -192,7 +192,7 @@
 .lead-best-inner, .lead-answer-mix, .lead-answer-rail { display: contents; }
 .lead-best-body { display: grid; gap: 1.2rem 2rem; margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--signal-line); }
 @media (min-width: 48rem) { .lead-best-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-.lead-answer-note, .lead-panel-note { margin: .5rem 0 0; font-size: var(--ui-xs); font-style: italic; color: var(--ink-muted); }
+.lead-answer-note { margin: .5rem 0 0; font-size: var(--ui-xs); font-style: italic; color: var(--ink-muted); }
 
 /* Lineups wear the roster's portraits: troop mark, widget, stars and tier notches. */
 .lead-heroes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
@@ -240,11 +240,6 @@
 .lead-damage-split svg { width: 1rem; height: 1rem; fill: none; stroke: var(--ink-dim); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
 
 /* What the battle report's Bonus Details should show with this lineup out. */
-.lead-panel-table { width: 100%; margin-top: .5rem; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
-.lead-panel-table thead th { padding: 0 0 .3rem; font-size: var(--ui-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); text-align: end; }
-.lead-panel-table tbody th { width: 5.2rem; padding: .35rem .5rem .35rem 0; font-size: var(--ui-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); text-align: start; }
-.lead-panel-table tbody tr { border-top: 1px solid var(--signal-tint); }
-.lead-panel-table td { padding: .35rem 0; font-size: var(--ui-sm); color: var(--ink); text-align: end; }
 
 /* The next four: the band label's numeral, small portraits, the answer beneath. */
 .lead-next-title { margin-top: var(--space-m); }
@@ -292,8 +287,7 @@
   .lead-heroes-big .lead-hero-name b { font-size: var(--ui-sm); letter-spacing: .03em; }
   .lead-rail-big { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lead-mix-key b { font-size: var(--step-1); }
-  .lead-panel-table tbody th { width: 4.2rem; letter-spacing: .03em; }
-  .lead-foe-list li { grid-template-columns: minmax(0, 1fr); }
+    .lead-foe-list li { grid-template-columns: minmax(0, 1fr); }
   .lead-foe-list .lead-foe-kit { grid-column: 1; }
 }
 

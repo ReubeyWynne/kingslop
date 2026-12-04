@@ -84,11 +84,15 @@
 }
 .rpt-close:hover { color: var(--ink); }
 
+/* ─── Inline: the same body in a page's own flow ──────── */
+.rpt-inline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; min-inline-size: 0; max-inline-size: 36rem; }
+.rpt-inline [hidden] { display: none !important; }
+
 /* ─── Body ─────────────────────────────────────────────── */
 .rpt-head { display: flex; align-items: center; gap: 0.6rem; min-block-size: 2.8rem; }
-.rpt-head h2 { flex: 1; min-inline-size: 0; margin: 0; color: var(--ink); font: 600 var(--ui-lg) / 1.15 var(--display-2); text-transform: none; letter-spacing: 0.02em; }
-.rpt-head h2::before { content: none; }
-.rpt-head h2:focus { outline: none; }
+.rpt-head :is(h2, h3) { flex: 1; min-inline-size: 0; margin: 0; color: var(--ink); font: 600 var(--ui-lg) / 1.15 var(--display-2); text-transform: none; letter-spacing: 0.02em; }
+.rpt-head :is(h2, h3)::before { content: none; }
+.rpt-head :is(h2, h3):focus { outline: none; }
 .rpt-context { display: grid; gap: 0.55rem; }
 .rpt-seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; }
 .rpt-seat-pick { display: flex; align-items: center; gap: 0.3rem; min-inline-size: 0; }
