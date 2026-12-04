@@ -9,6 +9,7 @@
     "js/pages/widgets.mjs",
     "js/unit-input.js",
     "js/pages/screen-import-launch.mjs",
+    "js/pages/report-stats-launch.mjs",
     "js/simulator-draft.mjs",
     "js/server-age.js",
     "js/pages/site-guide.mjs"

@@ -281,10 +281,30 @@ function fromResearchGains(gains) {
   return out;
 }
 
-export { TYPES, STATS, LONG, ROLES, WIDGET_ROLE, addGrid, diff, autoLineup, asLineup, seat, appointmentsLayer,
+
+// ── The data the engine needs, cut from the site's _data files ──
+// heroes: _data/heroes.json, combat: _data/combat.json, pets: _data/pets.json,
+// megafauna: _data/megafauna.json. The widget's bundle carries this and nothing more:
+// the lead finder's shape (js/lead-data.liquid) without hero skills or the stock opponents.
+function slimData(site) {
+  var heroes = {}, combat = site.combat, megafauna = site.megafauna;
+  site.heroes.heroes.forEach(function (h) { heroes[h.key] = { name: h.name, type: h.type, generation: h.generation, ceiling: h.ceiling }; });
+  return {
+    curve: site.heroes.curve, heroes: heroes,
+    widgets: combat.widgets, widgetSkill: combat.widgetSkill,
+    pets: combat.layers.pet.map(function (layer) {
+      var pet = site.pets.pets.filter(function (p) { return p.id === layer.pet; })[0];
+      return { id: layer.pet, name: pet.name, stat: layer.stat, side: layer.side, generation: pet.generation, maxLevel: pet.maxLevel, values: pet.skill.ladder[pet.skill.ladder.length - 1].values.map(parseFloat) };
+    }),
+    megafauna: { generations: megafauna.generations, overview: megafauna.overview },
+    appointments: combat.appointments, turret: combat.layers.turret
+  };
+}
+
+export { slimData, TYPES, STATS, LONG, ROLES, WIDGET_ROLE, addGrid, diff, autoLineup, asLineup, seat, appointmentsLayer,
   turretLayer, incomingLayer, ownLayers, fromStore, evaluate, project, islandCell, fromIslandDiff, fromResearchGains };
 
 // The same exports as one object: what require() returns to the CommonJS checks.
-const api = { TYPES, STATS, LONG, ROLES, WIDGET_ROLE, addGrid, diff, autoLineup, asLineup, seat, appointmentsLayer,
+const api = { slimData, TYPES, STATS, LONG, ROLES, WIDGET_ROLE, addGrid, diff, autoLineup, asLineup, seat, appointmentsLayer,
   turretLayer, incomingLayer, ownLayers, fromStore, evaluate, project, islandCell, fromIslandDiff, fromResearchGains };
 export { api as default, api as 'module.exports' };

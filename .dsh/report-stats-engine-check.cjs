@@ -244,4 +244,11 @@ const game = { atk: [631.5, 654.9, 698.6], def: [554.5, 574.5, 593.4], let: [468
   assert.deepEqual(E.evaluate(empty, {}, data).missing, ['inf', 'cav', 'arc']);
 }
 
-console.log('Report stats engine: shared prefs, widget codes, empty saves, overview and Squads\', heroes, gear and Truegold, appointments, layer cancellation, the Bear, plan amplification, overrides, Island and Research plans pass.');
+// ── The widget's bundle carries slimData's cut of the data, and it gives the same figures ──
+{
+  const slim = E.slimData({ heroes: catalogue, combat, pets: petData, megafauna });
+  assert.ok(JSON.stringify(slim).length < 12000, 'the cut stays small');
+  for (const role of E.ROLES) each(E.evaluate(owner, { role, city: { attack: 20 }, incoming: { city: { defense: 10 } } }, slim).report, (v, t, s) => near(v, E.evaluate(owner, { role, city: { attack: 20 }, incoming: { city: { defense: 10 } } }, data).report[t][s], `slim ${role} ${t} ${s}`));
+}
+
+console.log('Report stats engine: shared prefs, widget codes, empty saves, overview and Squads\', heroes, gear and Truegold, appointments, layer cancellation, the Bear, plan amplification, overrides, Island and Research plans and the slim data pass.');
