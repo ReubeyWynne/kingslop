@@ -2222,5 +2222,6 @@ window.__BH_I18N_DATA["ja"] = {
   "stats.fieldCommander": "野戦司令官",
   "stats.inOverview": "ボーナス概要に反映済み",
   "stats.turrets": "砲塔",
+  "stats.apply": "自軍に反映",
 }
 ;

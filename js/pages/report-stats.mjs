@@ -65,6 +65,8 @@ function controller(mode) {
       const variant = (st.plan.variants || []).find(v => v.id === st.variant), plan = variant ? { ...st.plan, ...variant } : st.plan;
       // Research publishes its spend guide's gains as the guide words them ('Infantry Lethality').
       if (plan.researchGains) { const add = E.fromResearchGains(plan.researchGains); return { ...plan, additive: add, overviewAdditive: add }; }
+      // The Island publishes its draft's buff points and the saved buffs.
+      if (plan.island) { const add = E.fromIslandDiff(plan.island.draft, plan.island.saved, plan.island.scale) || {}; return { ...plan, additive: add, overviewAdditive: add }; }
       return plan;
     },
     save() { A.writePrefs(this.prefs); },
@@ -105,6 +107,19 @@ function controller(mode) {
       return st.plan ? { label: st.plan.label || '', variants: st.plan.variants || [], variant: st.variant, include: st.include } : null;
     },
     pickVariant(id) { Alpine.store('reportStats').variant = id; },
+
+    // ── The Battle Simulator takes the projection as its own side ──
+    get applicable() { return Alpine.store('reportStats').applicable; },
+    applyToSide() {
+      const r = this.r && this.r.shown;
+      if (!r) return;
+      const round = v => Math.round(v * 10) / 10;
+      globalThis.ReportStats.apply({
+        role: r.role,
+        stats: Object.fromEntries(STATS.map(s => [s, TYPES.map(t => round(r.sheet[t][s]))])),
+        lineup: r.copies.map(c => c ? { key: c.key, widget: c.widget, levels: c.levels.slice() } : null)
+      });
+    },
     togglePlan() { const st = Alpine.store('reportStats'); st.include = !st.include; },
 
     // ── The grid ──

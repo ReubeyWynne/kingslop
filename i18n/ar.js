@@ -2219,4 +2219,5 @@ window.__BH_I18N_DATA["ar"] = {
   "stats.fieldCommander": "القائد الميداني",
   "stats.inOverview": "موجود بالفعل في ملخص المكافآت",
   "stats.turrets": "الأبراج",
+  "stats.apply": "طبّق على جانبك",
 };

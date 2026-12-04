@@ -72,4 +72,20 @@ function dayStrips(wrap, events) {
   return wrap;
 }
 
-pointsPanel('heroPoints', EMPTY, present, dayStrips);
+/* The report stats widget shows the heroes this spend raises: their stars and widgets as
+   the plan leaves them (js/report-stats-engine.mjs overrides.heroes). */
+function publish(snapshot) {
+  const bus = globalThis.ReportStats;
+  if (!bus) return;
+  const heroes = {};
+  if (snapshot) Object.entries(HeroSpend.plan(snapshot).heroes).forEach(([key, hero]) => {
+    const next = {};
+    if (hero.shards && hero.shards.to > hero.shards.from) next.stars = hero.shards.to;
+    if (hero.widget && hero.widget.to > hero.widget.from) next.widget = hero.widget.to;
+    if (Object.keys(next).length) heroes[key] = next;
+  });
+  if (Object.keys(heroes).length) bus.publish({ source: 'hero-points', label: globalThis.BH.tr('directory.title', 'Heroes') + ' · ' + globalThis.BH.tr('planner.kvk', 'KvK points'), overrides: { heroes } });
+  else bus.clear('hero-points');
+}
+
+pointsPanel('heroPoints', EMPTY, snapshot => { publish(snapshot); return present(snapshot); }, dayStrips);

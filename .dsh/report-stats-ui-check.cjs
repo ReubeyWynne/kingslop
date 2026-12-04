@@ -149,6 +149,51 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
     await page.click('#stats-launch');
     await page.waitForSelector('#report-stats-dock:not([x-ignore]) .rpt-grid tbody tr');
     assert.equal(await page.locator('#report-stats-dock').getByRole('button', { name: 'Garrison', exact: true }).getAttribute('aria-pressed'), 'true', 'the dock and the page share the role');
+
+    // Heroes, Buildings, Pets and the KvK planner: stars and widgets, Truegold, Advances, prep.
+    await page.evaluate(() => {
+      const L = PlayerLedger.shared();
+      L.setBalance(HeroSpend.shardId('amadeus'), 300); L.setBalance(HeroSpend.widgetId('amadeus'), 100);
+      L.setBuilding('town-center', 'TG1-4'); L.setPet('giant-rhino', { level: 15, advanced: false });
+    });
+    const published = async (route, source) => {
+      await page.goto(origin + route + '?lang=en');
+      await page.waitForFunction(s => Alpine.store('reportStats')?.plan?.source === s, source);
+      return plan();
+    };
+    await published('/heroes/', 'hero-points');
+    assert.deepEqual(await page.evaluate(() => Alpine.store('reportStats').plan.overrides.heroes.amadeus), { stars: 25, widget: 7 });
+    assert.match(await page.locator('#leads-report .rpt-plan-label').textContent(), /Heroes/, 'the Lead Finder\'s widget shows the plan');
+    await published('/buildings/', 'building-paths');
+    assert.equal(await page.evaluate(() => Alpine.store('reportStats').plan.overrides.town), 'TG 2');
+    await page.click('#stats-launch');
+    await page.waitForFunction(() => document.querySelectorAll('#report-stats-dock .rpt-grid td[data-delta="gain"]').length === 6, null, { timeout: 5000 });
+    await published('/pets/', 'pet-den');
+    assert.deepEqual(await page.evaluate(() => Alpine.store('reportStats').plan.overrides.pets), { 'giant-rhino': 20 });
+    const kvk = await published('/kvk-planner/', 'kvk-planner');
+    assert.equal(kvk.label, 'KvK planner');
+    assert.ok(Object.values(kvk.additive).some(r => r.atk > 0), 'governor gains from the prep plan');
+
+    // The Battle Simulator takes the projection as your side.
+    await page.goto(origin + '/battle-simulator/?lang=en');
+    await page.waitForFunction(() => Alpine.store('reportStats')?.applicable);
+    await page.click('#stats-launch');
+    await page.waitForSelector('#report-stats-dock:not([x-ignore]) .rpt-grid tbody tr');
+    await page.locator('#report-stats-dock').getByRole('button', { name: 'Rally', exact: true }).click();
+    await page.locator('#report-stats-dock').getByRole('button', { name: 'Apply to your side' }).click();
+    const sheet = await page.evaluate(() => { const f = Alpine.$data(document.querySelector('[x-data^="simulator"]')).f; return { atk: f['sim-atk-inf'], hero: f['sim-hero-cav'], role: f['sim-fight-role'] }; });
+    assert.equal(sheet.hero, 'petra', 'the seated heroes');
+    assert.ok(Number(sheet.atk) > 0, 'the projected attack');
+    assert.ok(['rally', 'solo'].includes(sheet.role), 'the role follows the mode');
+
+    // A guest sheet is someone else's account: its choices last for the visit only.
+    const kept = await page.evaluate(() => localStorage.getItem('ks.lead-finder.v1'));
+    await page.goto(origin + '/hero-gear/?lang=en&guest');
+    await page.click('#stats-launch');
+    await page.waitForSelector('#report-stats-dock:not([x-ignore]) .rpt-grid tbody tr');
+    await page.locator('#report-stats-dock').getByRole('button', { name: 'Solo', exact: true }).click();
+    assert.equal(await page.locator('#report-stats-dock').getByRole('button', { name: 'Solo', exact: true }).getAttribute('aria-pressed'), 'true', 'the guest sees its choice');
+    assert.equal(await page.evaluate(() => localStorage.getItem('ks.lead-finder.v1')), kept, 'and the save keeps its own');
     await context.close();
   }
 
@@ -168,5 +213,5 @@ withBrowser({ root: path.resolve('_site') }, async ({ browser, origin }) => {
   await context.close();
 
   assert.deepEqual(errors, []);
-  console.log('Report stats UI: lazy load, rally figures, opponent debuffs, the Bear, plans and variants, overview, edges, Escape and close, reload, #report-stats and the 360px masthead pass at 390px and 1280px; Hero Gear, Governor Gear and Research publish their plans; the Town Centre carries the widget inline.');
+  console.log('Report stats UI: lazy load, rally figures, opponent debuffs, the Bear, plans and variants, overview, edges, Escape and close, reload, #report-stats and the 360px masthead pass at 390px and 1280px; Hero Gear, Governor Gear, Research, Heroes, Buildings, Pets and the KvK planner publish their plans; the Town Centre carries the widget inline; the Battle Simulator takes the projection as your side; a guest\'s choices stay out of the save.');
 });

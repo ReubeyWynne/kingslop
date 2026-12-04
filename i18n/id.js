@@ -2233,5 +2233,6 @@ window.__BH_I18N_DATA["id"] = {
   "stats.fieldCommander": "Komandan Lapangan",
   "stats.inOverview": "Sudah ada di Ringkasan Bonus saya",
   "stats.turrets": "Menara",
+  "stats.apply": "Terapkan ke pihakmu",
 }
 ;

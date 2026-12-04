@@ -235,9 +235,22 @@ function present(roster) {
   return { rows, unread, events, total: rows.length ? say.say('total', { points: words.fmt(total) }) : '—', open: rows.length > 0 && unread.length > 0 ? '' : null };
 }
 
+// The report stats widget shows each tamed pet at its next Advance's level, where its combat
+// skill steps up (js/report-stats-engine.mjs overrides.pets).
+function publishAdvances(roster) {
+  const bus = globalThis.ReportStats, pets = {};
+  if (!bus) return;
+  PetPlan.PETS.forEach(pet => {
+    const copy = roster[pet.id], next = copy && copy.level !== null ? PetPlan.nextAdvance(pet, copy) : null;
+    if (next && next.level > copy.level) pets[pet.id] = next.level;
+  });
+  if (Object.keys(pets).length) bus.publish({ source: 'pet-den', label: say.say('title') + ' · ' + say.say('eventNext'), overrides: { pets } });
+  else bus.clear('pet-den');
+}
+
 Alpine.data('petAdvances', () => ({
   view: present({}),
-  init() { Alpine.effect(() => { Alpine.store('i18n').v; this.view = present(read(Alpine.store('ledger').store).roster); }); },
+  init() { Alpine.effect(() => { Alpine.store('i18n').v; const roster = read(Alpine.store('ledger').store).roster; this.view = present(roster); publishAdvances(roster); }); },
   // The shared event table is built by event-points.js, so it is placed rather than bound.
   placeEvents(el) { const events = this.view.events; el.replaceChildren(...(events.length ? [globalThis.EventPoints.table(globalThis.BH, events, 'hero-event-points')] : [])); }
 }));

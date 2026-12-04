@@ -67,6 +67,26 @@ function moveScore(id, grid, roles, bear) {
 const store = () => Alpine.store('ledger').store;
 let cached = { key: null, value: null };
 
+/* The report stats widget shows the account after the prep these routes spend: governor gains
+   as flat percentages, hero stars and widgets, the hero gear the hammers and mithril buy, and a
+   Town Centre raised by the Truegold plan (js/report-stats-engine.mjs). */
+const GOV_STATS = { gear: ['atk', 'def'], charms: ['let', 'hea'] };
+function publishPrep(routes, best, label) {
+  const bus = globalThis.ReportStats;
+  if (!bus) return;
+  const additive = {}, heroes = {}, overrides = {};
+  routes.forEach(route => route.gains.forEach(g => {
+    if (g.kind === 'governor') GOV_STATS[g.part].forEach(s => { (additive[g.troop] ||= {})[s] = (additive[g.troop][s] || 0) + g.percent; });
+    else if (g.kind === 'stars') (heroes[g.id] ||= {}).stars = g.to;
+    else if (g.kind === 'widget') (heroes[g.id] ||= {}).widget = g.to;
+    else if (g.kind === 'building' && g.id === 'town-center') overrides.town = g.to;
+    else if (g.kind === 'gear' && best.gear && best.gear.plan && best.gear.plan.pieces) overrides.gear = best.gear.plan.pieces;
+  }));
+  if (Object.keys(heroes).length) overrides.heroes = heroes;
+  if (Object.keys(additive).length || Object.keys(overrides).length) bus.publish({ source: 'kvk-planner', label, additive, overviewAdditive: additive, overrides });
+  else bus.clear('kvk-planner');
+}
+
 Alpine.data('kvkPlanner', () => ({
   ...words,
   event: 'prep', seal: null,
@@ -97,6 +117,7 @@ Alpine.data('kvkPlanner', () => ({
     const best = Town.forLedger(store() || globalThis.PlayerLedger.current()).best(this.event), event = this.event;
     const wheel = A.roulette(snapshot, spending);
     const routes = K.keep(snapshot, best, event);
+    publishPrep(routes, best, this.say('title'));
     const missing = best.unknown.map(id => this.missingName(id)).filter((name, at, list) => list.indexOf(name) === at);
     return Object.assign({
       ...this.account(snapshot, read, roles, focus, spending, troops),

@@ -2995,5 +2995,6 @@ window.__BH_I18N_DATA["en"] = {
   "stats.fieldCommander": "Field Commander",
   "stats.inOverview": "Already in my Bonus Overview",
   "stats.turrets": "Turrets",
+  "stats.apply": "Apply to your side",
 }
 ;

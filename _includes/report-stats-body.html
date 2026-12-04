@@ -44,6 +44,7 @@
   </table>
 </div>
 <ul class="inputs rpt-inputs" aria-label="Inputs" data-i18n-key="stats.inputs" data-i18n-attr="aria-label"><template x-for="chip in inputs" :key="chip.id"><li :data-have="chip.have" :data-input="chip.id"><a :href="chip.href" x-text="chip.label"></a></li></template></ul>
+<p class="rpt-apply" hidden :hidden="!applicable"><button type="button" class="btn btn-solid" @click="applyToSide()" data-i18n="stats.apply">Apply to your side</button></p>
 <details class="fold rpt-buffs" id="report-stats-buffs{{ include.suffix }}" x-show="report">
   <summary><span data-i18n="stats.buffs">Buffs and debuffs</span> <small x-text="buffSummary"></small> <b class="rpt-debuffed" x-show="incoming" data-i18n="stats.debuffed">Debuffed</b></summary>
   <div class="rpt-buff-body">
