@@ -2222,5 +2222,6 @@ window.__BH_I18N_DATA["de"] = {
   "stats.fieldCommander": "Feldkommandant",
   "stats.inOverview": "Schon in meiner Bonusübersicht",
   "stats.turrets": "Geschütztürme",
+  "stats.apply": "Auf deine Seite übernehmen",
 }
 ;

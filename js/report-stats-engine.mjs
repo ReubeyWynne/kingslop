@@ -14,6 +14,8 @@
                 + the Town Centre's Truegold row (LeadEngine.panel)
                 + any calculator's planned additive change
      report     (100 + base) × widget skills × city × pets × turrets − 100
+     sheet      the report without widget skills or the opponent's debuffs: the Battle
+                Simulator's Bonus Details, which add both in the fight itself
 
    The widget skills are the seated heroes' in their role (LeadEngine.reportPanel): a rally
    or the Bear counts rally widgets, a garrison counts defender widgets, solo counts none.
@@ -191,6 +193,14 @@ function evaluate(account, prefs, data, delta) {
     return s === 'let' ? (100 + v) * (1 + turret.let / 100) - 100 : v;
   });
 
+  // The Battle Simulator's sheet: Bonus Details with your buffs, before widget skills (the
+  // simulator adds them by role from the widget level) and the opponent's debuffs.
+  var plain = LeadEngine.layered(panel, own, none);
+  var sheet = grid(function (t, s) {
+    var v = plain[s][TYPES.indexOf(t)];
+    return s === 'let' ? (100 + v) * (1 + turret.let / 100) - 100 : v;
+  });
+
   var cityNet = net({ city: own.city, pet: LeadEngine.blank() }, { city: foe.city, pet: LeadEngine.blank() });
   var petNet = net({ city: LeadEngine.blank(), pet: own.pet }, { city: LeadEngine.blank(), pet: foe.pet });
   var debuff = net({ city: LeadEngine.blank(), pet: LeadEngine.blank() }, foe);
@@ -202,7 +212,8 @@ function evaluate(account, prefs, data, delta) {
   return {
     role: role, gen: gen, view: p.view,
     lineup: { inf: { key: seats.inf.key, auto: seats.inf.auto }, cav: { key: seats.cav.key, auto: seats.cav.auto }, arc: { key: seats.arc.key, auto: seats.arc.auto } },
-    overview: overview, base: base, report: report,
+    overview: overview, base: base, report: report, sheet: sheet,
+    copies: copies,
     layers: {
       widget: row(function (s) { return widgetPct[s][0]; }),
       city: cityNet, pet: petNet, turret: row(function (s) { return s === 'let' ? turret.let : 0; }),

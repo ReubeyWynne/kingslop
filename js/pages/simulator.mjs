@@ -225,8 +225,26 @@ Alpine.data('simulator', options => {
       globalThis.addEventListener('storage', onStorage);
       // A selection the grid can't afford steps down to the largest one that fits.
       Alpine.effect(() => this.fitBattles());
+      // The report stats widget can hand its projection to your side of the sheet.
+      globalThis.ReportStats?.onApply(payload => this.applyReport(payload));
+    },
+    /* The widget's projection as your side: its Bonus Details (with buffs, without widget
+       skills, which the fight adds from the widget level), the seated heroes and the role.
+       Outside Battle the side fights solo, as useAccount leaves it. */
+    applyReport({ role, stats, lineup }) {
+      this.f['sim-fight-role'] = this.mode === 'battle' ? ({ rally: 'rally', garrison: 'defender' })[role] || 'solo' : 'solo';
+      TYPES.forEach((ty, i) => {
+        const c = lineup[i];
+        this.f['sim-hero-' + ty.key] = c ? c.key : '';
+        this.f['sim-hero-lv-' + ty.key] = String(c ? Math.max(1, ...c.levels) : 5);
+        this.f['sim-hero-sk-' + ty.key] = c ? c.levels.join(',') : '';
+        this.f['sim-hero-gear-' + ty.key] = String(c ? c.widget : 0);
+        STATS.forEach(s => { this.f['sim-' + s.key + '-' + ty.key] = String(stats[s.key][i]); });
+      });
+      this.edited();
     },
     destroy() {
+      globalThis.ReportStats?.onApply(null);
       clearTimeout(queueTimer);
       if (worker) worker.terminate();
       globalThis.removeEventListener(DRAFT_CHANGE, onDraft);

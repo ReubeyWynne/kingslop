@@ -95,6 +95,9 @@ Alpine.data('island', (artBase, examplesSrc) => {
     init() {
       view = this;
       Alpine.effect(() => { Alpine.store('ledger').v; this.readOwns(); });
+      // The report stats widget shows what an Island read from a screenshot would change
+      // against the buffs the save holds (js/report-stats-engine.mjs fromIslandDiff).
+      Alpine.effect(() => { this.rev; Alpine.store('ledger').v; this.publishBuffs(); });
       board = islandBoard(this.$refs.board, this.$refs.canvas, this, model, artBase, { pop: this.$refs.pop, confirm: this.$refs.confirm, quick: this.$refs.quick, deck: this.$refs.deck, drop: this.$refs.drop });
       if (!read(TAUGHT_KEY, false)) this.say('Tap open ground to see what fits there', true);
       this.setFull(this.full);
@@ -110,6 +113,17 @@ Alpine.data('island', (artBase, examplesSrc) => {
       if (board) board.destroy();
     },
 
+    publishBuffs() {
+      const bus = globalThis.ReportStats, saved = Alpine.store('ledger').snapshot?.island?.buffs;
+      if (!bus) return;
+      if (!buffSources || !saved) { bus.clear('island'); return; }
+      const draft = {}, percent = {};
+      buffSources.forEach((source, id) => { draft[id] = { points: source.points }; });
+      Object.entries(saved).forEach(([id, value]) => { percent[id] = value / 100; });
+      const changed = Object.keys(Object.assign({}, draft, percent)).filter(id => id >= 10101 && id <= 10116).some(id => (draft[id] ? draft[id].points / islandBuffs.scale / 100 : 0) !== (percent[id] || 0));
+      if (changed) bus.publish({ source: 'island', label: globalThis.BH.tr('import.island.title', 'The Island'), island: { draft, saved: percent, scale: islandBuffs.scale * 100 } });
+      else bus.clear('island');
+    },
     get savedBuffRows() {
       this.rev;
       const island = Alpine.store('ledger').snapshot?.island;

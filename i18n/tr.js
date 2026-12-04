@@ -2221,5 +2221,6 @@ window.__BH_I18N_DATA["tr"] = {
   "stats.fieldCommander": "Saha Komutanı",
   "stats.inOverview": "Bonus özetimde zaten var",
   "stats.turrets": "Kuleler",
+  "stats.apply": "Senin tarafına uygula",
 }
 ;

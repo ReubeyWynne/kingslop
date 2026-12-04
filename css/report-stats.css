@@ -126,6 +126,7 @@
 .rpt-grid [data-dim] { color: var(--ink-muted); }
 
 .rpt-inputs { margin: 0; }
+.rpt-apply { margin: 0; }
 .rpt-buffs summary small { color: var(--ink-muted); font-size: var(--ui-xs); text-transform: none; letter-spacing: 0; }
 .rpt-debuffed { color: var(--oxblood); font-size: var(--ui-xs); letter-spacing: 0.1em; }
 .rpt-buff-body { display: grid; gap: 0.8rem; padding-block-start: 0.6rem; }

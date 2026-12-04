@@ -2222,5 +2222,6 @@ window.__BH_I18N_DATA["zh-Hans"] = {
   "stats.fieldCommander": "战地指挥官",
   "stats.inOverview": "已在我的加成总览中",
   "stats.turrets": "炮塔",
+  "stats.apply": "应用到我方",
 }
 ;

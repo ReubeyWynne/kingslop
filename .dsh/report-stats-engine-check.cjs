@@ -105,6 +105,11 @@ const game = { atk: [631.5, 654.9, 698.6], def: [554.5, 574.5, 593.4], let: [468
   const bear = E.evaluate(owner, { role: 'bear' }, data), solo = E.evaluate(owner, { role: 'solo' }, data);
   each(bear.report, (v, t, s) => near(v, r.report[t][s], `bear = rally with no buffs: ${t} ${s}`));
   each(solo.report, (v, t, s) => near(v, solo.base[t][s], `solo has no widget skills: ${t} ${s}`));
+  // The simulator's sheet: the rally's base with its buffs, before widget skills and debuffs.
+  each(r.sheet, (v, t, s) => near(v, solo.report[t][s], `the sheet leaves widget skills to the fight: ${t} ${s}`));
+  const hit = E.evaluate(owner, { role: 'rally', city: { attack: 20 }, incoming: { city: { attack: 20 } } }, data), buffed = E.evaluate(owner, { role: 'solo', city: { attack: 20 } }, data);
+  each(hit.sheet, (v, t, s) => near(v, buffed.report[t][s], `the sheet leaves the opponent's debuffs to the fight: ${t} ${s}`));
+  assert.deepEqual(r.copies.map(c => c && c.key), ['amadeus', 'petra', 'marlin'], 'the seated copies');
   // A picked seat holds when owned and of that type; else the strongest owned takes it.
   const picked = E.evaluate(owner, { role: 'rally', lineup: { inf: 'zoe', cav: 'marlin', arc: 'nobody' } }, data);
   assert.deepEqual(picked.lineup, { inf: { key: 'zoe', auto: false }, cav: { key: 'petra', auto: true }, arc: { key: 'marlin', auto: true } });
@@ -251,4 +256,4 @@ const game = { atk: [631.5, 654.9, 698.6], def: [554.5, 574.5, 593.4], let: [468
   for (const role of E.ROLES) each(E.evaluate(owner, { role, city: { attack: 20 }, incoming: { city: { defense: 10 } } }, slim).report, (v, t, s) => near(v, E.evaluate(owner, { role, city: { attack: 20 }, incoming: { city: { defense: 10 } } }, data).report[t][s], `slim ${role} ${t} ${s}`));
 }
 
-console.log('Report stats engine: shared prefs, widget codes, empty saves, overview and Squads\', heroes, gear and Truegold, appointments, layer cancellation, the Bear, plan amplification, overrides, Island and Research plans and the slim data pass.');
+console.log('Report stats engine: shared prefs, widget codes, empty saves, overview and Squads\', heroes, gear and Truegold, appointments, layer cancellation, the Bear, plan amplification, overrides, Island and Research plans, the simulator\'s sheet and the slim data pass.');

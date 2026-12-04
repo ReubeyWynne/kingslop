@@ -2223,5 +2223,6 @@ window.__BH_I18N_DATA["es"] = {
   "stats.fieldCommander": "Comandante de campo",
   "stats.inOverview": "Ya está en mi resumen de bonificaciones",
   "stats.turrets": "Torretas",
+  "stats.apply": "Aplicar a tu lado",
 }
 ;

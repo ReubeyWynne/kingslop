@@ -55,6 +55,15 @@ function words(api) {
   return { api, t, name, levelName, duration, item, arrow };
 }
 
+// The report stats widget shows a plan that raises the Town Centre's Truegold tier: TG 2, 4
+// and 5 add to every march (js/lead-engine.mjs townLayer); higher tiers are not known yet.
+function publishTown(result) {
+  const bus = globalThis.ReportStats, to = result && result.want && result.want['town-center'];
+  if (!bus) return;
+  if (to && tier(to) > tier((result.current || {})['town-center'] || '')) bus.publish({ source: 'building-paths', label: globalThis.BH.tr('reqs.title', 'Building requirements') + ' · ' + to, overrides: { town: to } });
+  else bus.clear('building-paths');
+}
+
 Alpine.data('buildingPaths', () => ({
   goals: [], cs: null, memory: {}, saveState: 'saved', picking: null, message: '', view: null,
   focusLevel: null, focusBack: null, guest: false,
@@ -116,6 +125,7 @@ Alpine.data('buildingPaths', () => ({
   present() {
     const api = globalThis.BH, say = words(api), t = say.t, cs = JSON.parse(JSON.stringify(this.cs)), goals = this.goals.map(g => ({ building: g.building, level: g.level }));
     const levels = this.have(), result = E.plan(D, goals, levels);
+    publishTown(result);
     if (result.state === 'unknown') return null;
     const boost = E.boost(cs), paid = list => E.discount(list, cs.saul);
     const time = steps => E.timed(steps, boost).time;

@@ -2222,5 +2222,6 @@ window.__BH_I18N_DATA["ko"] = {
   "stats.fieldCommander": "야전 사령관",
   "stats.inOverview": "이미 내 보너스 개요에 있음",
   "stats.turrets": "포탑",
+  "stats.apply": "내 진영에 적용",
 }
 ;

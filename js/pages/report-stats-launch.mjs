@@ -24,11 +24,12 @@ function debuffed() {
 }
 
 Alpine.store('reportStats', {
-  v: 0, expanded: false, plan: null, variant: null, include: true, debuffed: debuffed(),
+  v: 0, expanded: false, plan: null, variant: null, include: true, debuffed: debuffed(), applicable: false,
   // A plan is on show: the trigger wears a mark.
   get planned() { return Boolean(this.plan) && this.include; }
 });
 const state = Alpine.store('reportStats');
+let applyTo = null;
 
 globalThis.ReportStats = {
   publish(plan) {
@@ -43,7 +44,11 @@ globalThis.ReportStats = {
     state.plan = null; state.variant = null;
   },
   // An inline mount that a page renders later (inside an x-if) asks for the widget here.
-  mount(el) { mountInline(el); }
+  mount(el) { mountInline(el); },
+  // A page that can take the projected stats (the Battle Simulator's own side) offers them a
+  // home: the widget then shows "Apply to your side" and hands them over here.
+  onApply(fn) { applyTo = typeof fn === 'function' ? fn : null; state.applicable = Boolean(applyTo); },
+  apply(payload) { if (applyTo) applyTo(payload); }
 };
 globalThis.addEventListener('report-stats:prefs-change', () => { state.debuffed = debuffed(); });
 
